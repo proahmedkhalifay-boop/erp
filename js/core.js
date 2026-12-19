@@ -30,7 +30,7 @@ function num(n, d) {
   const v = Number(n || 0);
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: d == null ? 3 : d }).format(v);
 }
-function today() { return new Date().toISOString().slice(0, 10); }
+function today() { try { return new Date().toLocaleDateString("en-CA"); } catch (e) { return new Date().toISOString().slice(0, 10); } }
 
 function toast(msg, kind) {
   const t = document.createElement("div");

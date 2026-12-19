@@ -99,7 +99,7 @@ const server = http.createServer((req, res) => {
       const inject = `<script>localStorage.setItem("sm.session", ${JSON.stringify(JSON.stringify(sup))});</script>
         <script src="js/config.js"></script>
         <script>CFG.SUPABASE_URL=location.origin;CFG.SUPABASE_ANON_KEY="demo-key";</script>`;
-      html = html.replace(`<script src="js/config.js"></script>`, inject);
+      html = html.replace(/<script src="js\/config\.js[^"]*"><\/script>/, inject);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(html);
     }
@@ -108,7 +108,7 @@ const server = http.createServer((req, res) => {
       const inject = `<script>localStorage.setItem("sm.session", ${JSON.stringify(JSON.stringify(SESSION))});localStorage.setItem("sm.warehouse", JSON.stringify("wh-1"));</script>
         <script src="js/config.js"></script>
         <script>CFG.SUPABASE_URL=location.origin;CFG.SUPABASE_ANON_KEY="demo-key";</script>`;
-      html = html.replace(`<script src="js/config.js"></script>`, inject);
+      html = html.replace(/<script src="js\/config\.js[^"]*"><\/script>/, inject);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(html);
     }
