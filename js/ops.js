@@ -101,7 +101,7 @@ async function renderCash(mount) {
   try {
     const rows = await rest("cash_movements", { filters: "store_id=eq." + storeId(), order: "move_date.desc", limit: 40 });
     mount.querySelector("#cash-list").innerHTML = rows.map(r => `<tr>
-        <td>${esc(String(r.move_date).slice(0, 16).replace("T", " "))}</td>
+        <td>${esc(fmtDT(r.move_date))}</td>
         <td>${r.kind === "in" ? '<span class="badge badge-green">داخل</span>' : r.kind === "out" ? '<span class="badge badge-red">خارج</span>' : '<span class="badge badge-gray">تحويل</span>'}</td>
         <td>${r.account === "bank" ? "بنك" : "خزينة"}</td>
         <td><b>${money(r.amount)}</b></td><td class="wrap">${esc(r.note || "—")}</td></tr>`).join("")
@@ -171,8 +171,8 @@ async function renderPeriods(mount) {
 
 /* ================= التقارير ================= */
 async function renderReports(mount) {
-  const from = LS.get("sm.rep.from", today().slice(0, 8) + "01");
-  const to = LS.get("sm.rep.to", today());
+  const from = today().slice(0, 8) + "01";
+  const to = today();
   mount.innerHTML = `<div class="panel"><div class="panel-head">
       <h3>${ic("chart")} التقارير</h3><div class="spacer"></div>
       <label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" value="${esc(from)}"></label>
@@ -245,7 +245,7 @@ async function renderReports(mount) {
         const loadMoves = async () => {
           const r = await rpc("api_report_item_moves", { p_item: sel.value, p_from: f, p_to: t2 });
           body.querySelector("#mv-body").innerHTML = `<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الكمية</th><th>المخزن</th></tr></thead><tbody>
-            ${(r.rows || []).map(x => `<tr><td>${esc(String(x.moved_at).slice(0, 16).replace("T", " "))}</td>
+            ${(r.rows || []).map(x => `<tr><td>${esc(fmtDT(x.moved_at))}</td>
               <td>${esc(x.kind)}</td><td>${num(x.qty, 3)}</td><td>${esc(x.warehouse || "—")}</td></tr>`).join("")
             || `<tr><td colspan="4"><div class="empty">مفيش حركة</div></td></tr>`}</tbody></table>`;
         };

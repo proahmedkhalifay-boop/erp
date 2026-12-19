@@ -150,7 +150,7 @@ async function loadInvList(mount, kind) {
     });
     box.innerHTML = rows.map(r => `<tr>
         <td dir="ltr">${esc(r.invoice_no || r.id.slice(0, 8))}</td>
-        <td>${esc(String(isPurchase ? r.purchase_date : r.return_date).slice(0, 16).replace("T", " "))}</td>
+        <td>${esc(fmtDT(isPurchase ? r.purchase_date : r.return_date))}</td>
         <td><b>${money(r.total)}</b></td>
         <td>${money(r.paid || 0)}</td>
         <td>${money(r.due || 0)}</td></tr>`).join("") || `<tr><td colspan="5"><div class="empty">مفيش فواتير</div></td></tr>`;

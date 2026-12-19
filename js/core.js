@@ -31,6 +31,17 @@ function num(n, d) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: d == null ? 3 : d }).format(v);
 }
 const STORE_TZ = "Africa/Cairo";
+function fmtDT(v) {
+  if (!v) return "—";
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return String(v).slice(0, 16).replace("T", " ");
+  try {
+    const p = new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
+      .formatToParts(d).reduce((a, x) => (a[x.type] = x.value, a), {});
+    return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
+  } catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
+}
+
 function today() {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ }).format(new Date()); }
   catch (e) { return new Date().toISOString().slice(0, 10); }
