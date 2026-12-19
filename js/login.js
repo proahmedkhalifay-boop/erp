@@ -24,6 +24,7 @@ function initLogin() {
     adminMode = !adminMode;
     $("#admin-mode").textContent = adminMode ? "رجوع لدخول المحل" : "دخول الأدمن الأعلى";
     $("#in-store-code").closest(".field").classList.toggle("hidden", adminMode);
+    $("#in-store-code").required = !adminMode;
     $("#in-warehouse").closest(".field").classList.toggle("hidden", adminMode);
     $("#store-preview").classList.add("hidden");
     $("#page-title").textContent = adminMode ? "دخول الأدمن الأعلى" : "دخول المحل";
