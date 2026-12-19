@@ -14,7 +14,7 @@ const S = {
 };
 
 const TABLES = ["warehouses", "categories", "units", "items", "item_units", "item_barcodes",
-  "customers", "suppliers", "store_settings", "stores", "app_users", "plans"];
+  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock"];
 
 /* ---------- أدوات عامة ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -145,7 +145,7 @@ async function refreshTable(table) {
 }
 
 async function refreshAll(tables) {
-  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings"];
+  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock"];
   if (!tables && S.session && S.session.user.role === "super_admin") list = list.concat(["stores", "app_users", "plans"]);
   let ok = 0;
   for (const t of list) {
@@ -180,6 +180,10 @@ async function flushOutbox() {
       else if (item.kind === "update") await rest(item.table, { method: "PATCH", filters: "id=eq." + item.id, body: item.payload, prefer: "return=representation" });
       else if (item.kind === "delete") await rest(item.table, { method: "DELETE", filters: "id=eq." + item.id });
       else if (item.kind === "rpc") await rpc(item.fn, item.args);
+      else if (item.kind === "sale") {
+        const r = await rpc("api_post_sale", { p: item.payload });
+        if (!r || !r.ok) { if (r && r.error === "forbidden") continue; throw new Error((r && r.message) || "sale failed"); }
+      }
     } catch (e) {
       if (e.status && e.status >= 400 && e.status < 500) { toast("عملية لم تُقبل: " + e.message, "err"); continue; }
       remain.push(item);

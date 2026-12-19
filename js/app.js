@@ -2,18 +2,24 @@
 const NAV = [
   { group: "الرئيسية" },
   { id: "dashboard", label: "لوحة التحكم", icon: "home" },
-  { group: "البيانات الأساسية" },
+  { group: "البيع والشراء" },
+  { id: "pos", label: "الكاشير", icon: "cart", roles: ["super_admin","store_manager","cashier"] },
+  { id: "purchases", label: "فاتورة مشتريات", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "return-sale", label: "مرتجع بيع", icon: "receipt", roles: ["super_admin","store_manager","cashier"] },
+  { id: "return-purchase", label: "مرتجع شراء", icon: "receipt", roles: ["super_admin","store_manager","warehouse"] },
+  { group: "المخزون" },
   { id: "items", label: "الأصناف", icon: "box" },
-  { id: "warehouses", label: "المخازن", icon: "store" },
-  { id: "categories", label: "الأقسام", icon: "folder" },
-  { id: "units", label: "الوحدات", icon: "scale" },
-  { id: "customers", label: "العملاء", icon: "users" },
-  { id: "suppliers", label: "الموردين", icon: "truck" },
-  { group: "العمليات" },
-  { id: "sales", label: "المبيعات", icon: "receipt", soon: true },
-  { id: "purchases", label: "المشتريات", icon: "bag", soon: true },
-  { id: "stock", label: "الجرد والحركة", icon: "chart", soon: true },
-  { id: "accounts", label: "الحسابات", icon: "wallet", soon: true },
+  { id: "stocktake", label: "الجرد", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
+  { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "units", label: "الوحدات", icon: "scale", roles: ["super_admin","store_manager"] },
+  { group: "الحسابات والتقارير" },
+  { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
+  { id: "reports", label: "التقارير", icon: "chart", roles: ["super_admin","store_manager","accountant"] },
+  { id: "periods", label: "الفترات المالية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
+  { group: "البيانات" },
+  { id: "customers", label: "العملاء", icon: "users", roles: ["super_admin","store_manager","cashier","accountant"] },
+  { id: "suppliers", label: "الموردين", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { group: "الإدارة" },
   { id: "users", label: "المستخدمين", icon: "user", roles: ["super_admin", "store_manager"] },
   { id: "settings", label: "الإعدادات", icon: "settings", roles: ["super_admin", "store_manager"] },
@@ -106,6 +112,14 @@ function route() {
     units: ["الوحدات", "قطعة / كرتونة / كيلو / لتر"],
     customers: ["العملاء", "أرصدة العملاء"],
     suppliers: ["الموردين", "أرصدة الموردين"],
+    pos: ["الكاشير", "بيع سريع بالباركود — يشتغل أوفلاين"],
+    purchases: ["فاتورة مشتريات", "تسجيل شراء وتحديث المتوسط المرجح"],
+    "return-sale": ["مرتجع بيع", "إرجاع صنف من عميل"],
+    "return-purchase": ["مرتجع شراء", "إرجاع صنف لمورد"],
+    stocktake: ["الجرد", "فعلي مقابل دفتري واعتماد المدير"],
+    cash: ["الخزينة والمصروفات", "حركة الخزينة وتقفيل اليوم"],
+    reports: ["التقارير", "مبيعات، الأكثر مبيعًا، أرباح، مخزون، حركة صنف"],
+    periods: ["الفترات المالية", "فتح وتقفيل الفترات"],
     users: ["المستخدمين", "الصلاحيات والأدوار"],
     settings: ["الإعدادات", "باركود الميزان، العملة، الفواتير"],
     "admin-stores": ["المحلات", "إدارة كل المحلات على النظام"],
@@ -116,6 +130,14 @@ function route() {
   $("#page-sub").textContent = t[1];
 
   if (key === "dashboard") return renderDashboard(page);
+  if (key === "pos") return renderPOS(page);
+  if (key === "purchases") return renderInvoiceScreen(page, "purchase");
+  if (key === "return-sale") return renderInvoiceScreen(page, "return_sale");
+  if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
+  if (key === "stocktake") return renderStocktake(page);
+  if (key === "cash") return renderCash(page);
+  if (key === "reports") return renderReports(page);
+  if (key === "periods") return renderPeriods(page);
   if (key === "items") { renderItems(page); if (param) openItem(param, () => route()); return; }
   if (ENTITIES[key]) return renderList(key, page);
   if (key === "users") return openUsers(null);
