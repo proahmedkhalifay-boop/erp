@@ -14,7 +14,7 @@ const S = {
 };
 
 const TABLES = ["warehouses", "categories", "units", "items", "item_units", "item_barcodes",
-  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock"];
+  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings"];
 
 /* ---------- أدوات عامة ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -31,6 +31,11 @@ function num(n, d) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: d == null ? 3 : d }).format(v);
 }
 const STORE_TZ = "Africa/Cairo";
+function screenCfg(screen) {
+  const row = (cacheGet("screen_settings") || []).find(x => x.screen === screen && x.store_id === storeId());
+  return (row && row.settings) || {};
+}
+
 function fmtDT(v) {
   if (!v) return "—";
   const d = new Date(v);
@@ -160,7 +165,7 @@ async function refreshTable(table) {
 }
 
 async function refreshAll(tables) {
-  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock"];
+  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock", "screen_settings"];
   if (!tables && S.session && S.session.user.role === "super_admin") list = list.concat(["stores", "app_users", "plans"]);
   let ok = 0;
   for (const t of list) {

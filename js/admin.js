@@ -26,6 +26,7 @@ function renderAdminStores(mount) {
               : '<span class="badge badge-red">موقوف</span>'}</td>
             <td>${esc(s.subscription_end || "—")}</td>
             <td><div class="row-actions">
+              <button class="icon-btn" data-settings title="إعدادات المحل">${ic("settings")}</button>
               <button class="icon-btn" data-users title="المستخدمين">${ic("user")}</button>
               <button class="icon-btn" data-toggle title="إيقاف/تنشيط">${s.status === "suspended" ? ic("play") : ic("pause")}</button>
             </div></td></tr>`;
@@ -42,6 +43,10 @@ function renderAdminStores(mount) {
 
   mount.querySelector("#refresh").onclick = async () => { await refreshAll(["stores", "app_users", "plans"]); renderAdminStores(mount); };
   mount.querySelector("#add-store").onclick = () => openStoreForm(() => renderAdminStores(mount));
+  mount.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => {
+    LS.set("sm.adminStore", b.closest("tr").dataset.id);
+    location.hash = "#/settings";
+  });
   mount.querySelectorAll("[data-users]").forEach(b => b.onclick = () => {
     const sid = b.closest("tr").dataset.id;
     openUsers(sid);
@@ -63,8 +68,8 @@ function openStoreForm(after) {
   const m = modal({
     title: "محل جديد",
     body: `<div class="grid2">
-        <label class="field"><span>كود المحل *</span><input data-k="code" placeholder="SM003"></label>
         <label class="field"><span>اسم المحل *</span><input data-k="name" placeholder="سوبر ماركت …"></label>
+        <label class="field"><span>كود المحل * <small class="muted">(بيتولد من الاسم — تقدر تغيّره)</small></span><input data-k="code" placeholder="سوبر ماركت النور"></label>
         <label class="field"><span>اسم المالك</span><input data-k="owner_name"></label>
         <label class="field"><span>تليفون</span><input data-k="phone" dir="ltr"></label>
         <label class="field" style="grid-column:1/-1"><span>العنوان</span><input data-k="address"></label>
@@ -79,6 +84,14 @@ function openStoreForm(after) {
       </div>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>إنشاء المحل</button>`
   });
+  const nameInp = m.body.querySelector('[data-k="name"]'), codeInp = m.body.querySelector('[data-k="code"]');
+  if (nameInp && codeInp) {
+    nameInp.oninput = () => {
+      if (codeInp.dataset.touched) return;
+      codeInp.value = nameInp.value.trim().replace(/\s+/g, " ").slice(0, 24);
+    };
+    codeInp.oninput = () => { codeInp.dataset.touched = "1"; };
+  }
   m.foot.querySelector("[data-save]").onclick = async () => {
     const g = k => { const el = m.body.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ""; };
     if (!g("code") || !g("name")) { toast("كود المحل واسمه مطلوبين", "err"); return; }

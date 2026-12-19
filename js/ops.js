@@ -178,8 +178,11 @@ async function renderPeriods(mount) {
 
 /* ================= التقارير ================= */
 async function renderReports(mount) {
-  const from = today().slice(0, 8) + "01";
+  const range = screenCfg("reports").default_range || "month";
   const to = today();
+  const from = range === "today" ? to
+    : range === "week" ? new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ }).format(new Date(Date.now() - 6 * 864e5))
+    : to.slice(0, 8) + "01";
   mount.innerHTML = `<div class="panel"><div class="panel-head">
       <h3>${ic("chart")} التقارير</h3><div class="spacer"></div>
       <label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" value="${esc(from)}"></label>

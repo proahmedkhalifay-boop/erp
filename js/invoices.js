@@ -153,6 +153,10 @@ function drawInv() {
   const t = invTotals();
   const el = document.getElementById("inv-total");
   if (el) el.textContent = money(t.total);
+  if (screenCfg("invoices").default_paid_full === true && INV.lines.length) {
+    const paidEl = document.getElementById("inv-paid");
+    if (paidEl && Number(paidEl.value || 0) === 0) { INV.paid = t.total; paidEl.value = t.total; }
+  }
 }
 
 async function loadInvList(mount, kind) {

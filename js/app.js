@@ -205,58 +205,173 @@ function scaleSummary() {
 }
 
 /* ---------- الإعدادات ---------- */
+const SCREEN_DEFS = [
+  { key: "pos", label: "الكاشير", opts: [
+    { k: "allow_discount", label: "السماح بخصم على الفاتورة", def: true },
+    { k: "allow_credit", label: "السماح بالبيع الآجل", def: true },
+    { k: "auto_print", label: "طباعة الإيصال بعد كل بيع", def: true },
+    { k: "show_zero_stock", label: "إظهار الأصناف اللي مخزونها صفر", def: true }
+  ]},
+  { key: "invoices", label: "المشتريات والمرتجعات", opts: [
+    { k: "default_paid_full", label: "المدفوع = الإجمالي افتراضيًا", def: false }
+  ]},
+  { key: "reports", label: "التقارير", opts: [
+    { k: "default_range", label: "الفترة الافتراضية", options: [["month", "من أول الشهر"], ["today", "اليوم"], ["week", "آخر ٧ أيام"]], def: "month" }
+  ]}
+];
+
+function screenCfgStore(storeKey, screen) {
+  const row = (cacheGet("screen_settings") || []).find(x => x.screen === screen && (!storeKey || x.store_id === storeKey));
+  return (row && row.settings) || {};
+}
+
+function typedConfirm(word, msg, okLabel) {
+  return new Promise(resolve => {
+    const m = modal({
+      title: "تأكيد",
+      body: `<p>${esc(msg)}</p><label class="field"><span>اكتب «${esc(word)}» للتأكيد</span><input id="tc-inp" autocomplete="off"></label>`,
+      footer: `<button class="btn btn-ghost" data-no>إلغاء</button><button class="btn btn-danger" data-yes disabled>${esc(okLabel || "تنفيذ")}</button>`
+    });
+    const inp = m.body.querySelector("#tc-inp"), yes = m.foot.querySelector("[data-yes]");
+    inp.oninput = () => { yes.disabled = inp.value.trim() !== word; };
+    m.foot.querySelector("[data-no]").onclick = () => { m.close(); resolve(false); };
+    yes.onclick = () => { m.close(); resolve(true); };
+    setTimeout(() => inp.focus(), 50);
+  });
+}
+
 function renderSettings(mount) {
-  const s = (cacheGet("store_settings") || [])[0] || {};
+  const me = S.session.user || {};
+  const isSuper = me.role === "super_admin";
+  const stores = cacheGet("stores") || [];
+  let storeKey = isSuper ? (LS.get("sm.adminStore", "") || (stores[0] && stores[0].id) || "") : storeId();
+  if (isSuper && !stores.some(x => x.id === storeKey)) storeKey = (stores[0] && stores[0].id) || "";
+  const s = ((cacheGet("store_settings") || []).find(x => x.store_id === storeKey)) || {};
+
   mount.innerHTML = `
-    <div class="panel">
-      <div class="panel-head"><h3>${ic("settings")} إعدادات المحل</h3></div>
-      <div class="panel-body" style="padding:18px">
-        <h3 style="font-size:15px;margin-bottom:10px">باركود الميزان (قابل للتعديل)</h3>
-        <div class="grid3">
-          <label class="field"><span>مفعّل</span><select data-k="scale_barcode_enabled">
-            <option value="true" ${s.scale_barcode_enabled !== false ? "selected" : ""}>مفعّل</option>
-            <option value="false" ${s.scale_barcode_enabled === false ? "selected" : ""}>موقوف</option></select></label>
-          <label class="field"><span>بادئة الباركود (اختياري)</span><input data-k="scale_barcode_prefix" dir="ltr" value="${esc(s.scale_barcode_prefix || "")}"></label>
-          <label class="field"><span>نوع القيمة</span><select data-k="scale_value_type">
-            <option value="weight" ${s.scale_value_type !== "price" ? "selected" : ""}>وزن (جرام)</option>
-            <option value="price" ${s.scale_value_type === "price" ? "selected" : ""}>سعر (قرش)</option></select></label>
-          <label class="field"><span>عدد أرقام كود الصنف</span><input data-k="scale_item_digits" type="number" value="${esc(s.scale_item_digits || 7)}"></label>
-          <label class="field"><span>عدد أرقام الوزن/السعر</span><input data-k="scale_value_digits" type="number" value="${esc(s.scale_value_digits || 5)}"></label>
-          <label class="field"><span>وحدة الوزن</span><input data-k="scale_weight_unit" value="${esc(s.scale_weight_unit || "kg")}"></label>
-        </div>
-        <div class="alert alert-green">مثال: كود الصنف <b dir="ltr">1000123</b> ووزن <b dir="ltr">01250</b> = باركود <b dir="ltr">100012301250</b> = ١.٢٥٠ كجم.</div>
+    ${isSuper ? `<div class="panel"><div class="panel-head"><h3>${ic("buildings")} المحل</h3><div class="spacer"></div>
+      <select id="st-store" style="min-width:240px">${stores.map(x => `<option value="${esc(x.id)}" ${x.id === storeKey ? "selected" : ""}>${esc(x.name)} — ${esc(x.code)}</option>`).join("")}</select></div></div>` : ""}
+    <div class="tabs" id="set-tabs">
+      <button class="tab active" data-tab="general">عام وباركود</button>
+      <button class="tab" data-tab="screens">إعدادات الشاشات</button>
+      ${isSuper ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
+    </div>
+    <div id="set-body"></div>`;
 
-        <h3 style="font-size:15px;margin:18px 0 10px">الفواتير والضريبة</h3>
-        <div class="grid3">
-          <label class="field"><span>بادئة الفاتورة</span><input data-k="invoice_prefix" value="${esc(s.invoice_prefix || "INV")}"></label>
-          <label class="field"><span>العملة</span><input data-k="currency" value="${esc(s.currency || "EGP")}"></label>
-          <label class="field"><span>ضريبة افتراضية %</span><input data-k="default_tax_rate" type="number" step="0.01" value="${esc(s.default_tax_rate || 0)}"></label>
-        </div>
-        <button class="btn btn-primary" id="save-settings">حفظ الإعدادات</button>
-      </div>
-    </div>`;
+  const body = mount.querySelector("#set-body");
 
-  mount.querySelector("#save-settings").onclick = async () => {
-    const g = k => mount.querySelector(`[data-k="${k}"]`).value;
-    const payload = {
-      scale_barcode_enabled: g("scale_barcode_enabled") === "true",
-      scale_barcode_prefix: g("scale_barcode_prefix"),
-      scale_value_type: g("scale_value_type"),
-      scale_item_digits: Number(g("scale_item_digits") || 7),
-      scale_value_digits: Number(g("scale_value_digits") || 5),
-      scale_weight_unit: g("scale_weight_unit") || "kg",
-      invoice_prefix: g("invoice_prefix") || "INV",
-      currency: g("currency") || "EGP",
-      default_tax_rate: Number(g("default_tax_rate") || 0)
+  const drawGeneral = () => {
+    body.innerHTML = `
+      <div class="panel">
+        <div class="panel-head"><h3>${ic("settings")} إعدادات المحل</h3></div>
+        <div class="panel-body" style="padding:18px">
+          <h3 style="font-size:15px;margin-bottom:10px">باركود الميزان (قابل للتعديل)</h3>
+          <div class="grid3">
+            <label class="field"><span>مفعّل</span><select data-k="scale_barcode_enabled">
+              <option value="true" ${s.scale_barcode_enabled !== false ? "selected" : ""}>مفعّل</option>
+              <option value="false" ${s.scale_barcode_enabled === false ? "selected" : ""}>موقوف</option></select></label>
+            <label class="field"><span>بادئة الباركود (اختياري)</span><input data-k="scale_barcode_prefix" dir="ltr" value="${esc(s.scale_barcode_prefix || "")}"></label>
+            <label class="field"><span>نوع القيمة</span><select data-k="scale_value_type">
+              <option value="weight" ${s.scale_value_type !== "price" ? "selected" : ""}>وزن (جرام)</option>
+              <option value="price" ${s.scale_value_type === "price" ? "selected" : ""}>سعر (قرش)</option></select></label>
+            <label class="field"><span>عدد أرقام كود الصنف</span><input data-k="scale_item_digits" type="number" value="${esc(s.scale_item_digits || 7)}"></label>
+            <label class="field"><span>عدد أرقام الوزن/السعر</span><input data-k="scale_value_digits" type="number" value="${esc(s.scale_value_digits || 5)}"></label>
+            <label class="field"><span>وحدة الوزن</span><input data-k="scale_weight_unit" value="${esc(s.scale_weight_unit || "kg")}"></label>
+          </div>
+          <div class="alert alert-green">مثال: كود الصنف <b dir="ltr">1000123</b> ووزن <b dir="ltr">01250</b> = باركود <b dir="ltr">100012301250</b> = ١.٢٥٠ كجم.</div>
+          <h3 style="font-size:15px;margin:18px 0 10px">الفواتير والضريبة</h3>
+          <div class="grid3">
+            <label class="field"><span>بادئة الفاتورة</span><input data-k="invoice_prefix" value="${esc(s.invoice_prefix || "INV")}"></label>
+            <label class="field"><span>العملة</span><input data-k="currency" value="${esc(s.currency || "EGP")}"></label>
+            <label class="field"><span>ضريبة افتراضية %</span><input data-k="default_tax_rate" type="number" step="0.01" value="${esc(s.default_tax_rate || 0)}"></label>
+          </div>
+          <button class="btn btn-primary" id="save-settings">حفظ الإعدادات</button>
+        </div>
+      </div>`;
+    body.querySelector("#save-settings").onclick = async () => {
+      const g = k => body.querySelector(`[data-k="${k}"]`).value;
+      const payload = {
+        scale_barcode_enabled: g("scale_barcode_enabled") === "true",
+        scale_barcode_prefix: g("scale_barcode_prefix"),
+        scale_value_type: g("scale_value_type"),
+        scale_item_digits: Number(g("scale_item_digits") || 7),
+        scale_value_digits: Number(g("scale_value_digits") || 5),
+        scale_weight_unit: g("scale_weight_unit") || "kg",
+        invoice_prefix: g("invoice_prefix") || "INV",
+        currency: g("currency") || "EGP",
+        default_tax_rate: Number(g("default_tax_rate") || 0)
+      };
+      try {
+        const out = await rest("store_settings", { method: "PATCH", filters: "store_id=eq." + storeKey, body: payload, prefer: "return=representation" });
+        cacheSet("store_settings", out || []);
+        toast("تم حفظ الإعدادات ✅");
+      } catch (e) { toast(e.message, "err"); }
     };
-    try {
-      const out = await rest("store_settings", {
-        method: "PATCH", filters: "store_id=eq." + storeId(), body: payload, prefer: "return=representation"
-      });
-      cacheSet("store_settings", out || []);
-      toast("تم حفظ الإعدادات ✅");
-    } catch (e) { toast(e.message, "err"); }
   };
+
+  const drawScreens = () => {
+    body.innerHTML = SCREEN_DEFS.map(def => {
+      const cur = screenCfgStore(storeKey, def.key);
+      return `<div class="panel"><div class="panel-head"><h3>${ic("settings")} ${esc(def.label)}</h3><div class="spacer"></div>
+        <button class="btn btn-primary btn-sm" data-save-screen="${def.key}">حفظ</button></div>
+        <div class="panel-body" style="padding:16px"><div class="grid2">
+          ${def.opts.map(o => {
+            const val = cur[o.k] !== undefined ? cur[o.k] : o.def;
+            return `<label class="field"><span>${esc(o.label)}</span>
+              ${o.options
+                ? `<select data-s="${def.key}.${o.k}">${o.options.map(([v, l]) => `<option value="${v}" ${String(val) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`
+                : `<select data-s="${def.key}.${o.k}"><option value="true" ${val !== false ? "selected" : ""}>مفعّل</option><option value="false" ${val === false ? "selected" : ""}>موقوف</option></select>`}
+            </label>`;
+          }).join("")}
+        </div></div></div>`;
+    }).join("");
+    body.querySelectorAll("[data-save-screen]").forEach(b => b.onclick = async () => {
+      const key = b.dataset.saveScreen, def = SCREEN_DEFS.find(d => d.key === key), obj = {};
+      def.opts.forEach(o => {
+        const el = body.querySelector(`[data-s="${key}.${o.k}"]`);
+        obj[o.k] = o.options ? el.value : (el.value === "true");
+      });
+      try {
+        const r = await rpc("api_screen_settings_set", { p_screen: key, p_settings: obj, p_store: storeKey || null });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+        await refreshAll(["screen_settings"]);
+        toast("تم حفظ إعدادات " + def.label + " ✅");
+      } catch (e) { toast(e.message, "err"); }
+    });
+  };
+
+  const drawDanger = () => {
+    const actions = [
+      { mode: "transactions", title: "تصفير الحركات", desc: "يمسح الفواتير والمشتريات والمرتجعات والجرد وحركات المخزون والخزينة، ويرجّع المخزون صفر. الأصناف والعملاء والموردين بيفضلوا زي ما هما.", btn: "تصفير الحركات" },
+      { mode: "items", title: "حذف الأصناف", desc: "يمسح كل الأصناف بباركوداتها ووحداتها ومخزونها، بعد تصفير الحركات.", btn: "حذف الأصناف" },
+      { mode: "everything", title: "تصفير كل حاجة", desc: "كل الحركات + الأصناف + العملاء والموردين. المحل يفضل موجود بمستخدمينه ومخازنه.", btn: "تصفير كل حاجة" }
+    ];
+    body.innerHTML = `<div class="alert alert-red">العمليات دي مالهاش رجعة. مخصصة للأدمن الأعلى فقط، ومحتاجة تأكيد كتابة.</div>` +
+      actions.map(a => `<div class="panel"><div class="panel-head"><h3>${esc(a.title)}</h3><div class="spacer"></div>
+        <button class="btn btn-danger btn-sm" data-danger="${a.mode}">${esc(a.btn)}</button></div>
+        <div class="panel-body" style="padding:16px"><p class="muted">${esc(a.desc)}</p></div></div>`).join("");
+    body.querySelectorAll("[data-danger]").forEach(b => b.onclick = async () => {
+      const mode = b.dataset.danger;
+      const ok = await typedConfirm("تصفير", "هيتم تنفيذ: " + b.textContent.trim() + " على المحل المختار. الإجراء نهائي.", "تنفيذ");
+      if (!ok) return;
+      try {
+        const r = await rpc("api_admin_reset_store", { p_store: storeKey, p_mode: mode });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التنفيذ");
+        await refreshAll(["items", "item_stock", "item_barcodes", "item_units", "customers", "suppliers", "sales", "purchases", "periods", "screen_settings"]);
+        toast("تم التنفيذ ✅");
+        route();
+      } catch (e) { toast(e.message, "err"); }
+    });
+  };
+
+  const draw = tab => { if (tab === "screens") drawScreens(); else if (tab === "danger") drawDanger(); else drawGeneral(); };
+  mount.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+    mount.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === b));
+    draw(b.dataset.tab);
+  });
+  const sel = mount.querySelector("#st-store");
+  if (sel) sel.onchange = () => { LS.set("sm.adminStore", sel.value); renderSettings(mount); };
+  draw("general");
 }
 
 /* ---------- تشغيل ---------- */

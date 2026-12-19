@@ -17,6 +17,7 @@ function cartTotals() {
 }
 
 function renderPOS(mount) {
+  const pcfg = screenCfg("pos");
   const items = cacheGet("items").filter(i => i.active !== false);
   const custs = cacheGet("customers");
   mount.innerHTML = `
@@ -38,13 +39,13 @@ function renderPOS(mount) {
             <select id="pos-customer"><option value="">عميل نقدي</option>
               ${custs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
           <div class="row-between"><span>الإجمالي قبل الخصم</span><b id="t-sub">0.00</b></div>
-          <label class="field" style="margin:8px 0"><span>خصم</span>
-            <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>
+          ${pcfg.allow_discount === false ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
+            <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
           <div class="row-between total"><span>الإجمالي</span><b id="t-total">0.00</b></div>
           <div class="pay-row">
             <button class="btn btn-ghost" data-pay="cash">كاش</button>
             <button class="btn btn-ghost" data-pay="card">فيزا</button>
-            <button class="btn btn-ghost" data-pay="credit">آجل</button>
+            ${pcfg.allow_credit === false ? "" : `<button class="btn btn-ghost" data-pay="credit">آجل</button>`}
           </div>
           <button class="btn btn-primary btn-block" id="pos-pay">دفع وطباعة</button>
           <p class="muted" id="pos-net">${S.online ? "متصل" : "أوفلاين — الفاتورة هتتحفظ وتترحّل لما النت يرجع"}</p>
@@ -55,7 +56,8 @@ function renderPOS(mount) {
   const grid = mount.querySelector("#pos-grid");
   const drawGrid = (q) => {
     const term = (q || "").trim().toLowerCase();
-    const list = items.filter(i => !term || i.name.toLowerCase().includes(term) || (i.code || "").includes(term)).slice(0, 60);
+    const list = items.filter(i => (pcfg.show_zero_stock !== false || stockOf(i.id) !== 0))
+      .filter(i => !term || i.name.toLowerCase().includes(term) || (i.code || "").includes(term)).slice(0, 60);
     grid.innerHTML = list.map(i => `<button class="prod" data-id="${esc(i.id)}">
         <span class="prod-name">${esc(i.name)}</span>
         <span class="prod-price">${money(i.sale_price)}</span>
@@ -93,7 +95,8 @@ function renderPOS(mount) {
   };
 
   mount.querySelector("#cart-clear").onclick = () => { posClear(); drawCart(); };
-  mount.querySelector("#pos-discount").oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
+  const discEl = mount.querySelector("#pos-discount");
+  if (discEl) discEl.oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
   mount.querySelector("#pos-customer").onchange = (e) => { CART.customerId = e.target.value || null; };
   mount.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => {
     CART.method = b.dataset.pay;
@@ -191,7 +194,7 @@ async function checkout(mount) {
     toast("تم البيع — فاتورة " + r.invoice_no);
     posClear();
     drawCart();
-    printReceipt(snapshot);
+    if (screenCfg("pos").auto_print !== false) printReceipt(snapshot);
     refreshAll(["items", "item_stock", "sales"]).then(() => route());
   } catch (e) {
     // أوفلاين: نحفظ في طابور
@@ -200,7 +203,7 @@ async function checkout(mount) {
     toast("النت قطع — الفاتورة اتحفظت وهتترحّل لوحدها", "warn");
     posClear();
     drawCart();
-    printReceipt(snapshot);
+    if (screenCfg("pos").auto_print !== false) printReceipt(snapshot);
   }
 }
 
