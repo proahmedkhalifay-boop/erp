@@ -103,6 +103,10 @@ function pickWarehouse(list) {
 
 async function logout() {
   try { await rpc("api_logout", {}); } catch (e) {}
+  adminMode = false;
+  const codeField = $("#in-store-code");
+  if (codeField) { codeField.closest(".field").classList.remove("hidden"); codeField.required = true; }
+  const ab = $("#admin-mode"); if (ab) ab.textContent = "دخول الأدمن الأعلى";
   S.session = null; S.cache = {};
   LS.del("sm.session");
   $("#app").classList.add("hidden");
