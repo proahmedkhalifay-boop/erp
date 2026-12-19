@@ -1,0 +1,15 @@
+{
+  "name": "نظام إدارة السوبر ماركت",
+  "short_name": "سوبر ماركت",
+  "description": "نظام إدارة سوبر ماركت: أصناف، مخازن، مبيعات، حسابات — يعمل أوفلاين",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B3D2E",
+  "theme_color": "#0B3D2E",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

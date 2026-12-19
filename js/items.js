@@ -1,0 +1,228 @@
+/* items.js — شاشة الأصناف: بيانات + باركودات + وحدات + فك باركود الميزان */
+function renderItems(mount) {
+  const rows = cacheGet("items");
+  const cats = cacheGet("categories");
+  mount.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <h3>${ic("box")} الأصناف</h3><span class="badge badge-green">${rows.length}</span>
+        <div class="spacer"></div>
+        <div class="toolbar">
+          <div class="search"><input id="q" placeholder="بحث بالاسم أو الكود أو الباركود…"></div>
+          <button class="btn btn-ghost btn-sm" id="scale-test">${ic("barcode")} اختبار باركود الميزان</button>
+          <button class="btn btn-primary btn-sm" id="add">${ic("plus")} صنف جديد</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>الصنف</th><th>الكود</th><th>القسم</th><th>المخزن</th>
+            <th>شراء</th><th>بيع</th><th>باركودات</th><th>وحدات</th><th>حالة</th><th>إجراءات</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  const draw = (filter) => {
+    const q = (filter || "").trim().toLowerCase();
+    const bcs = cacheGet("item_barcodes");
+    const ius = cacheGet("item_units");
+    const list = rows.filter(r => {
+      if (!q) return true;
+      if ((r.name || "").toLowerCase().includes(q) || (r.code || "").toLowerCase().includes(q)) return true;
+      return bcs.some(b => b.item_id === r.id && (b.barcode || "").includes(q));
+    });
+    const tb = mount.querySelector("#rows");
+    if (!list.length) {
+      tb.innerHTML = `<tr><td colspan="10"><div class="empty">مفيش أصناف — ابدأ بـ «صنف جديد»</div></td></tr>`;
+      return;
+    }
+    tb.innerHTML = list.map(r => {
+      const nb = bcs.filter(b => b.item_id === r.id).length;
+      const nu = ius.filter(u => u.item_id === r.id).length;
+      return `<tr data-id="${esc(r.id)}">
+        <td class="wrap"><b>${esc(r.name)}</b></td>
+        <td>${esc(r.code || "—")}</td>
+        <td>${esc(refName("categories", r.category_id))}</td>
+        <td>${esc(refName("warehouses", r.default_warehouse_id))}</td>
+        <td>${money(r.purchase_price)}</td>
+        <td><b>${money(r.sale_price)}</b></td>
+        <td><span class="badge badge-gray">${nb}</span></td>
+        <td><span class="badge badge-gray">${nu}</span></td>
+        <td>${r.active ? '<span class="badge badge-green">مفعّل</span>' : '<span class="badge badge-gray">موقوف</span>'}</td>
+        <td><div class="row-actions">
+          <button class="icon-btn" data-open title="فتح">${ic("open")}</button>
+          <button class="icon-btn" data-del title="حذف">${ic("trash")}</button>
+        </div></td></tr>`;
+    }).join("");
+
+    tb.querySelectorAll("[data-open]").forEach(b => b.onclick = () =>
+      openItem(b.closest("tr").dataset.id, () => draw(mount.querySelector("#q").value)));
+    tb.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const id = b.closest("tr").dataset.id;
+      if (!(await confirmBox("حذف الصنف وباركوداته ووحداته؟", "حذف"))) return;
+      try { await deleteRow("items", id); toast("تم الحذف"); route(); } catch (e) { toast(e.message, "err"); }
+    });
+  };
+
+  mount.querySelector("#q").oninput = e => draw(e.target.value);
+  mount.querySelector("#add").onclick = () => openItem(null, () => route());
+  mount.querySelector("#scale-test").onclick = scaleTest;
+  draw("");
+}
+
+/* فك باركود الميزان */
+function scaleTest() {
+  const m = modal({
+    title: "اختبار باركود الميزان",
+    body: `<p class="muted">امسح باركود الميزان أو اكتبه — النظام هيفك كود الصنف والوزن ويحسب السعر.</p>
+      <label class="field"><span>الباركود</span><input id="sc-bc" autofocus placeholder="مثال: 100012301250"></label>
+      <div id="sc-out"></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+  });
+  const inp = m.body.querySelector("#sc-bc");
+  inp.onkeydown = async (e) => {
+    if (e.key !== "Enter") return;
+    const out = m.body.querySelector("#sc-out");
+    out.innerHTML = `<div class="alert alert-amber">جارٍ الفحص…</div>`;
+    try {
+      const r = await rpc("api_scale_parse", { p_barcode: inp.value.trim() });
+      if (!r || !r.ok) {
+        out.innerHTML = `<div class="alert alert-red">مش قادر أفك الباركود (${esc(r && r.error || "خطأ")})${r && r.item_code ? " — كود الصنف: " + esc(r.item_code) : ""}</div>`;
+        return;
+      }
+      out.innerHTML = `<div class="alert alert-green">
+        <div><b>${esc(r.name)}</b></div>
+        <div>الكمية: <b>${num(r.qty, 3)} ${esc(r.unit || "")}</b> — السعر: <b>${money(r.price)}</b></div>
+        <div class="muted">القيمة المقروءة من الباركود: ${num(r.raw, 3)}</div></div>`;
+    } catch (err) {
+      out.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
+    }
+  };
+}
+
+/* شاشة الصنف: تبويبات بيانات / باركودات / وحدات */
+function openItem(id, after) {
+  const isNew = !id;
+  const item = isNew ? { active: true } : cacheGet("items").find(r => r.id === id);
+  if (!item) return;
+  const ent = ENTITIES.items;
+
+  const m = modal({
+    title: isNew ? "صنف جديد" : item.name,
+    wide: true,
+    body: `<div class="tabs">
+        <button class="tab active" data-tab="data">البيانات</button>
+        <button class="tab" data-tab="bc" ${isNew ? "disabled" : ""}>الباركودات</button>
+        <button class="tab" data-tab="un" ${isNew ? "disabled" : ""}>الوحدات والأسعار</button>
+      </div>
+      <div id="tab-body"></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>
+             <button class="btn btn-primary" data-save>حفظ البيانات</button>`
+  });
+
+  const tabBody = m.body.querySelector("#tab-body");
+  const showTab = (t) => {
+    m.body.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+    if (t === "data") {
+      tabBody.innerHTML = `<div class="grid2">${ent.fields.map(f => fieldInput(f, item[f.key])).join("")}</div>
+        ${!S.online ? `<div class="alert alert-amber">أوفلاين — التعديل هيتزامن لما النت يرجع.</div>` : ""}`;
+    } else if (t === "bc") renderBarcodes(tabBody, item, () => showTab("bc"));
+    else renderItemUnits(tabBody, item, () => showTab("un"));
+  };
+
+  m.body.querySelectorAll(".tab").forEach(b => b.onclick = () => { if (!b.disabled) showTab(b.dataset.tab); });
+
+  m.foot.querySelector("[data-save]").onclick = async () => {
+    const active = m.body.querySelector(".tab.active").dataset.tab;
+    if (active !== "data") { showTab("data"); return; }
+    const vals = formValues(tabBody, ent.fields);
+    const missing = ent.fields.filter(f => f.required && !vals[f.key]);
+    if (missing.length) { toast("مطلوب: " + missing.map(f => f.label).join(", "), "err"); return; }
+    try {
+      const saved = await saveRow("items", Object.assign({}, isNew ? {} : item, vals), isNew);
+      m.close(); toast(isNew ? "تمت إضافة الصنف ✅" : "تم الحفظ ✅");
+      if (after) after(); else route();
+    } catch (e) { toast(e.message, "err"); }
+  };
+
+  showTab("data");
+}
+
+function renderBarcodes(mount, item, redraw) {
+  const list = cacheGet("item_barcodes").filter(b => b.item_id === item.id);
+  const units = cacheGet("units");
+  mount.innerHTML = `
+    <div class="alert alert-green">الصنف الواحد يقبل أكتر من باركود: باركود ثابت من الشركة + باركودات الميزان المتغيرة.</div>
+    <table><thead><tr><th>الباركود</th><th>النوع</th><th>الوحدة</th><th>أساسي</th><th></th></tr></thead>
+      <tbody>${list.map(b => `<tr data-id="${esc(b.id)}">
+        <td dir="ltr">${esc(b.barcode)}</td>
+        <td>${b.kind === "scale" ? '<span class="badge badge-amber">ميزان</span>' : b.kind === "supplier" ? '<span class="badge badge-gray">مورد</span>' : '<span class="badge badge-green">ثابت</span>'}</td>
+        <td>${esc(refName("units", b.unit_id))}</td>
+        <td>${b.is_primary ? "✔" : ""}</td>
+        <td><button class="icon-btn" data-del>🗑️</button></td></tr>`).join("") ||
+        `<tr><td colspan="5"><div class="empty">مفيش باركودات</div></td></tr>`}</tbody></table>
+    <div class="grid3" style="margin-top:12px">
+      <label class="field"><span>باركود جديد</span><input id="nb-barcode" dir="ltr" placeholder="امسح أو اكتب"></label>
+      <label class="field"><span>النوع</span><select id="nb-kind">
+        <option value="fixed">ثابت</option><option value="scale">ميزان</option><option value="supplier">مورد</option></select></label>
+      <label class="field"><span>الوحدة</span><select id="nb-unit"><option value="">—</option>
+        ${units.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("")}</select></label>
+    </div>
+    <button class="btn btn-primary btn-sm" id="nb-add">${ic("plus")} إضافة باركود</button>`;
+
+  mount.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    try { await deleteRow("item_barcodes", b.closest("tr").dataset.id); redraw(); toast("تم الحذف"); }
+    catch (e) { toast(e.message, "err"); }
+  });
+  mount.querySelector("#nb-add").onclick = async () => {
+    const barcode = mount.querySelector("#nb-barcode").value.trim();
+    if (!barcode) { toast("اكتب الباركود", "err"); return; }
+    const row = {
+      item_id: item.id, barcode, kind: mount.querySelector("#nb-kind").value,
+      unit_id: mount.querySelector("#nb-unit").value || null,
+      is_primary: !cacheGet("item_barcodes").some(b => b.item_id === item.id)
+    };
+    try { await saveRow("item_barcodes", row, true); redraw(); toast("تمت الإضافة ✅"); }
+    catch (e) { toast(e.message, "err"); }
+  };
+}
+
+function renderItemUnits(mount, item, redraw) {
+  const list = cacheGet("item_units").filter(u => u.item_id === item.id);
+  const units = cacheGet("units");
+  mount.innerHTML = `
+    <div class="alert alert-green">لكل وحدة معامل تحويل وسعر مستقل — مثال: كرتونة = ١٢ قطعة بسعر مختلف.</div>
+    <table><thead><tr><th>الوحدة</th><th>المعامل</th><th>سعر بيع</th><th>سعر شراء</th><th>أساسية</th><th>الافتراضية للبيع</th><th></th></tr></thead>
+      <tbody>${list.map(u => `<tr data-id="${esc(u.id)}">
+        <td>${esc(refName("units", u.unit_id))}</td><td>${num(u.factor, 4)}</td>
+        <td>${u.sale_price == null ? "—" : money(u.sale_price)}</td>
+        <td>${u.purchase_price == null ? "—" : money(u.purchase_price)}</td>
+        <td>${u.is_base ? "✔" : ""}</td><td>${u.is_default_sale ? "✔" : ""}</td>
+        <td><button class="icon-btn" data-del>🗑️</button></td></tr>`).join("") ||
+        `<tr><td colspan="7"><div class="empty">مفيش وحدات</div></td></tr>`}</tbody></table>
+    <div class="grid3" style="margin-top:12px">
+      <label class="field"><span>الوحدة</span><select id="nu-unit">
+        ${units.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>المعامل</span><input id="nu-factor" type="number" step="0.001" value="1"></label>
+      <label class="field"><span>سعر البيع</span><input id="nu-sale" type="number" step="0.01"></label>
+    </div>
+    <button class="btn btn-primary btn-sm" id="nu-add">${ic("plus")} إضافة وحدة</button>`;
+
+  mount.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    try { await deleteRow("item_units", b.closest("tr").dataset.id); redraw(); toast("تم الحذف"); }
+    catch (e) { toast(e.message, "err"); }
+  });
+  mount.querySelector("#nu-add").onclick = async () => {
+    const row = {
+      item_id: item.id, unit_id: mount.querySelector("#nu-unit").value,
+      factor: Number(mount.querySelector("#nu-factor").value || 1),
+      sale_price: Number(mount.querySelector("#nu-sale").value || 0) || null,
+      is_base: !cacheGet("item_units").some(u => u.item_id === item.id)
+    };
+    if (!row.unit_id) { toast("اختر الوحدة", "err"); return; }
+    try { await saveRow("item_units", row, true); redraw(); toast("تمت الإضافة ✅"); }
+    catch (e) { toast(e.message, "err"); }
+  };
+}

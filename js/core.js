@@ -1,0 +1,234 @@
+/* core.js — الحالة، الاتصال بـ Supabase، الكاش الأوفلاين، طابور المزامنة، واجهة مساعدة */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+const S = {
+  session: LS.get("sm.session", null),   // {token, user, store, warehouses}
+  warehouseId: LS.get("sm.warehouse", null),
+  online: navigator.onLine,
+  cache: {},                              // table -> rows
+  syncing: false
+};
+
+const TABLES = ["warehouses", "categories", "units", "items", "item_units", "item_barcodes",
+  "customers", "suppliers", "store_settings", "stores", "app_users", "plans"];
+
+/* ---------- أدوات عامة ---------- */
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+
+function money(n) {
+  const v = Number(n || 0);
+  return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) + " " + CFG.CURRENCY;
+}
+function num(n, d) {
+  const v = Number(n || 0);
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: d == null ? 3 : d }).format(v);
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+
+function toast(msg, kind) {
+  const t = document.createElement("div");
+  t.className = "toast" + (kind ? " " + kind : "");
+  t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transform = "translateY(8px)"; }, 2600);
+  setTimeout(() => t.remove(), 3100);
+}
+
+function modal({ title, body, footer, wide }) {
+  const back = document.createElement("div");
+  back.className = "modal-back";
+  back.innerHTML = `<div class="modal" ${wide ? 'style="max-width:820px"' : ""}>
+      <div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close>✕</button></div>
+      <div class="modal-body">${body}</div>
+      ${footer ? `<div class="modal-foot">${footer}</div>` : ""}
+    </div>`;
+  $("#modal-root").appendChild(back);
+  const close = () => back.remove();
+  back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-close]")) close(); });
+  return { el: back, body: $(".modal-body", back), foot: $(".modal-foot", back), close };
+}
+
+function confirmBox(msg, okLabel) {
+  return new Promise((resolve) => {
+    const m = modal({
+      title: "تأكيد",
+      body: `<p>${esc(msg)}</p>`,
+      footer: `<button class="btn btn-ghost" data-no>إلغاء</button>
+               <button class="btn btn-danger" data-yes>${esc(okLabel || "تأكيد")}</button>`
+    });
+    m.foot.querySelector("[data-no]").onclick = () => { m.close(); resolve(false); };
+    m.foot.querySelector("[data-yes]").onclick = () => { m.close(); resolve(true); };
+  });
+}
+
+/* ---------- الاتصال ---------- */
+function apiReady() { return CFG.SUPABASE_URL.indexOf("YOUR-PROJECT") === -1 && CFG.SUPABASE_ANON_KEY.indexOf("YOUR-ANON") === -1; }
+function token() { return S.session ? S.session.token : null; }
+
+function headers(extra) {
+  const h = {
+    "apikey": CFG.SUPABASE_ANON_KEY,
+    "Authorization": "Bearer " + CFG.SUPABASE_ANON_KEY,
+    "Content-Type": "application/json"
+  };
+  if (token()) h["x-store-token"] = token();
+  return Object.assign(h, extra || {});
+}
+
+async function rpc(fn, args) {
+  if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
+  const res = await fetch(CFG.SUPABASE_URL + "/rest/v1/rpc/" + fn, {
+    method: "POST", headers: headers(), body: JSON.stringify(args || {})
+  });
+  const txt = await res.text();
+  let data; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+  if (!res.ok) throw new Error((data && (data.message || data.hint)) || ("خطأ " + res.status));
+  return data;
+}
+
+async function rest(table, { select = "*", filters = "", order = "", limit = 0, method = "GET", body = null, prefer = "" } = {}) {
+  if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
+  let url = CFG.SUPABASE_URL + "/rest/v1/" + table + "?select=" + encodeURIComponent(select);
+  if (filters) url += "&" + filters;
+  if (order) url += "&order=" + encodeURIComponent(order);
+  if (limit) url += "&limit=" + limit;
+  const res = await fetch(url, {
+    method,
+    headers: headers(prefer ? { Prefer: prefer } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.hint || data.details)) || ("خطأ " + res.status);
+    const err = new Error(msg); err.status = res.status; err.data = data; throw err;
+  }
+  return data;
+}
+
+/* ---------- الكاش + المزامنة ---------- */
+function cacheGet(table) {
+  if (!S.cache[table]) S.cache[table] = LS.get("sm.cache." + table, []);
+  return S.cache[table];
+}
+function cacheSet(table, rows) { S.cache[table] = rows; LS.set("sm.cache." + table, rows); }
+
+function cacheMerge(table, rows) {
+  const byId = new Map(cacheGet(table).map(r => [r.id, r]));
+  (rows || []).forEach(r => byId.set(r.id, Object.assign(byId.get(r.id) || {}, r)));
+  cacheSet(table, Array.from(byId.values()));
+}
+
+function cacheRemove(table, id) { cacheSet(table, cacheGet(table).filter(r => r.id !== id)); }
+
+function storeId() { return S.session && S.session.store ? S.session.store.id : null; }
+
+async function refreshTable(table) {
+  if (!apiReady() || !token()) return cacheGet(table);
+  const filters = table === "stores" || table === "app_users" || table === "plans"
+    ? "" : "store_id=eq." + storeId();
+  const rows = await rest(table, { filters, order: "created_at.asc", limit: 2000 });
+  cacheSet(table, rows);
+  return rows;
+}
+
+async function refreshAll(tables) {
+  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings"];
+  if (!tables && S.session && S.session.user.role === "super_admin") list = list.concat(["stores", "app_users", "plans"]);
+  let ok = 0;
+  for (const t of list) {
+    try { await refreshTable(t); ok++; } catch (e) { /* أوفلاين — نكمل بالكاش */ }
+  }
+  setNet(ok > 0);
+  await flushOutbox();
+  return ok;
+}
+
+/* ---------- طابور الكتابة (أوفلاين) ---------- */
+function outbox() { return LS.get("sm.outbox", []); }
+function outboxSet(q) { LS.set("sm.outbox", q); renderOutboxBadge(); }
+function queueOp(op) { const q = outbox(); q.push(Object.assign({ op_id: uid(), ts: Date.now() }, op)); outboxSet(q); }
+function renderOutboxBadge() {
+  const n = outbox().length;
+  const pill = $("#net-pill");
+  if (!pill) return;
+  if (n) { pill.textContent = "بانتظار المزامنة: " + n; pill.classList.add("warn"); }
+  else { pill.textContent = S.online ? "متصل" : "أوفلاين"; pill.classList.toggle("warn", !S.online); }
+}
+
+async function flushOutbox() {
+  if (!apiReady() || !token() || S.syncing) return;
+  const q = outbox();
+  if (!q.length) { renderOutboxBadge(); return; }
+  S.syncing = true;
+  const remain = [];
+  for (const item of q) {
+    try {
+      if (item.kind === "insert") await rest(item.table, { method: "POST", body: item.payload, prefer: "return=representation" });
+      else if (item.kind === "update") await rest(item.table, { method: "PATCH", filters: "id=eq." + item.id, body: item.payload, prefer: "return=representation" });
+      else if (item.kind === "delete") await rest(item.table, { method: "DELETE", filters: "id=eq." + item.id });
+      else if (item.kind === "rpc") await rpc(item.fn, item.args);
+    } catch (e) {
+      if (e.status && e.status >= 400 && e.status < 500) { toast("عملية لم تُقبل: " + e.message, "err"); continue; }
+      remain.push(item);
+    }
+  }
+  S.syncing = false;
+  outboxSet(remain);
+  if (q.length && !remain.length) toast("تمت مزامنة " + q.length + " عملية ✅");
+}
+
+/* ---------- كتابة موحدة ---------- */
+async function saveRow(table, row, isNew) {
+  const now = new Date().toISOString();
+  const payload = Object.assign({}, row);
+  if (isNew) {
+    payload.id = payload.id || uid();
+    payload.created_at = payload.created_at || now;
+    payload.updated_at = now;
+    if (table !== "stores" && table !== "app_users" && table !== "plans") payload.store_id = storeId();
+    cacheMerge(table, [payload]);
+    if (!S.online) { queueOp({ kind: "insert", table, payload }); return payload; }
+    try {
+      const out = await rest(table, { method: "POST", body: payload, prefer: "return=representation" });
+      if (out && out[0]) cacheMerge(table, out);
+      return (out && out[0]) || payload;
+    } catch (e) { queueOp({ kind: "insert", table, payload }); setNet(false); throw e; }
+  }
+  payload.updated_at = now;
+  delete payload.created_at;
+  cacheMerge(table, [Object.assign({ id: row.id }, payload)]);
+  if (!S.online) { queueOp({ kind: "update", table, id: row.id, payload }); return row; }
+  try {
+    const out = await rest(table, { method: "PATCH", filters: "id=eq." + row.id, body: payload, prefer: "return=representation" });
+    if (out && out[0]) cacheMerge(table, out);
+    return (out && out[0]) || row;
+  } catch (e) { queueOp({ kind: "update", table, id: row.id, payload }); setNet(false); throw e; }
+}
+
+async function deleteRow(table, id) {
+  cacheRemove(table, id);
+  if (!S.online) { queueOp({ kind: "delete", table, id }); return; }
+  try { await rest(table, { method: "DELETE", filters: "id=eq." + id }); }
+  catch (e) { queueOp({ kind: "delete", table, id }); setNet(false); throw e; }
+}
+
+/* ---------- حالة الشبكة ---------- */
+function setNet(online) {
+  S.online = online;
+  const dot = $("#net-dot"), txt = $("#net-text"), pill = $("#net-pill");
+  if (dot) dot.classList.toggle("off", !online);
+  if (txt) txt.textContent = online ? "متصل — البيانات بتتزامن" : "أوفلاين — الشغل محفوظ وبيروح لوحده لما النت يرجع";
+  if (pill) { pill.textContent = online ? "متصل" : "أوفلاين"; pill.classList.toggle("warn", !online); }
+  renderOutboxBadge();
+}
+
+window.addEventListener("online", () => { setNet(true); flushOutbox().then(() => refreshAll()); });
+window.addEventListener("offline", () => setNet(false));

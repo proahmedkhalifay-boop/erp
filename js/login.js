@@ -1,0 +1,108 @@
+/* login.js — دخول المحل + الأدمن الأعلى */
+let adminMode = false;
+
+function setLoginError(msg) {
+  const box = $("#login-error");
+  if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
+  box.classList.remove("hidden"); box.textContent = msg;
+}
+
+function initLogin() {
+  if (!apiReady()) {
+    setLoginError("قاعدة البيانات لسه متربطتش (config.js). البيانات التجريبية هتشتغل بعد ربط مشروع Supabase.");
+  }
+
+  $("#toggle-pass").innerHTML = ic("eye");
+  $("#toggle-pass").onclick = () => {
+    const inp = $("#in-password");
+    inp.type = inp.type === "password" ? "text" : "password";
+  };
+
+  $("#admin-mode").onclick = () => {
+    adminMode = !adminMode;
+    $("#admin-mode").textContent = adminMode ? "رجوع لدخول المحل" : "دخول الأدمن الأعلى";
+    $("#in-store-code").closest(".field").classList.toggle("hidden", adminMode);
+    $("#in-warehouse").closest(".field").classList.toggle("hidden", adminMode);
+    $("#store-preview").classList.add("hidden");
+    $("#page-title").textContent = adminMode ? "دخول الأدمن الأعلى" : "دخول المحل";
+    setLoginError("");
+  };
+
+  $("#in-store-code").addEventListener("blur", previewStore);
+
+  $("#login-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("#login-submit");
+    setLoginError("");
+    btn.disabled = true; btn.textContent = "جارٍ الدخول…";
+    try {
+      const username = $("#in-username").value.trim();
+      const password = $("#in-password").value;
+      let res;
+      if (adminMode) {
+        res = await rpc("api_login_super", { p_username: username, p_password: password });
+      } else {
+        res = await rpc("api_login", {
+          p_store_code: $("#in-store-code").value.trim(),
+          p_username: username, p_password: password,
+          p_device: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "web"
+        });
+      }
+      if (!res || !res.ok) { setLoginError((res && res.message) || "تعذر الدخول"); return; }
+      await finishLogin(res);
+    } catch (err) {
+      setLoginError(err.message || "تعذر الاتصال بالسيرفر — اتأكد من النت");
+    } finally {
+      btn.disabled = false; btn.textContent = "دخول";
+    }
+  };
+}
+
+async function previewStore() {
+  const code = $("#in-store-code").value.trim();
+  const box = $("#store-preview");
+  if (!code || !apiReady()) { box.classList.add("hidden"); return; }
+  // البحث عبر دالة الدخول غير ممكن قبل كلمة السر، فنعرض الكود كما هو
+  box.classList.remove("hidden");
+  box.innerHTML = `هتدخل بكود المحل <b>${esc(code)}</b> — اكتب اسم المستخدم وكلمة السر اللي الإدارة بعتتهم لك.`;
+}
+
+async function finishLogin(res) {
+  S.session = { token: res.token, user: res.user, store: res.store, warehouses: res.warehouses || [] };
+  LS.set("sm.session", S.session);
+
+  if (!adminMode && (res.warehouses || []).length) {
+    const saved = LS.get("sm.warehouse", null);
+    const list = res.warehouses;
+    if (list.length === 1) S.warehouseId = list[0].id;
+    else if (saved && list.some(w => w.id === saved)) S.warehouseId = saved;
+    else {
+      S.warehouseId = await pickWarehouse(list);
+    }
+    LS.set("sm.warehouse", S.warehouseId);
+    try { await rpc("api_set_warehouse", { p_warehouse_id: S.warehouseId }); } catch (e) {}
+  }
+  $("#in-password").value = "";
+  await bootApp();
+}
+
+function pickWarehouse(list) {
+  return new Promise((resolve) => {
+    const m = modal({
+      title: "اختر المخزن",
+      body: `<p class="muted">الشغل هيتسجل على المخزن اللي تختاره، وتقدر تغيّره من فوق في أي وقت.</p>
+        <div class="grid2">${list.map(w => `<button class="btn btn-ghost" data-wh="${esc(w.id)}" style="justify-content:flex-start">
+          <b>${esc(w.name)}</b></button>`).join("")}</div>`
+    });
+    m.body.querySelectorAll("[data-wh]").forEach(b => b.onclick = () => { m.close(); resolve(b.dataset.wh); });
+  });
+}
+
+async function logout() {
+  try { await rpc("api_logout", {}); } catch (e) {}
+  S.session = null; S.cache = {};
+  LS.del("sm.session");
+  $("#app").classList.add("hidden");
+  $("#login-screen").classList.remove("hidden");
+  $("#login-form").reset();
+}
