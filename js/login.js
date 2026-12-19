@@ -82,7 +82,7 @@ async function finishLogin(res) {
       S.warehouseId = await pickWarehouse(list);
     }
     LS.set("sm.warehouse", S.warehouseId);
-    try { await rpc("api_set_warehouse", { p_warehouse_id: S.warehouseId }); } catch (e) {}
+    rpc("api_set_warehouse", { p_warehouse_id: S.warehouseId }).catch(() => {});
   }
   $("#in-password").value = "";
   await bootApp();
