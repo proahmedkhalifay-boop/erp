@@ -132,8 +132,23 @@ function drawInv() {
       <td><b>${money(l.qty * l.unit_price)}</b></td>
       <td><button class="icon-btn" data-x="${i}">${ic("trash", 14)}</button></td>
     </tr>`).join("") || `<tr><td colspan="6"><div class="empty">مفيش أصناف — استخدم البحث فوق</div></td></tr>`;
-  tb.querySelectorAll("[data-q]").forEach(inp => inp.onchange = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); drawInv(); });
-  tb.querySelectorAll("[data-p]").forEach(inp => inp.onchange = () => { INV.lines[+inp.dataset.p].unit_price = Number(inp.value || 0); drawInv(); });
+  const paint = () => {
+    tb.querySelectorAll("[data-q]").forEach(inp => {
+      const l = INV.lines[+inp.dataset.q]; if (!l) return;
+      const cell = inp.closest("tr").children[4];
+      if (cell) cell.innerHTML = `<b>${money(l.qty * l.unit_price)}</b>`;
+    });
+    const tt = invTotals(); const el2 = document.getElementById("inv-total");
+    if (el2) el2.textContent = money(tt.total);
+  };
+  tb.querySelectorAll("[data-q]").forEach(inp => {
+    inp.oninput = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); paint(); };
+    inp.onchange = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); drawInv(); };
+  });
+  tb.querySelectorAll("[data-p]").forEach(inp => {
+    inp.oninput = () => { INV.lines[+inp.dataset.p].unit_price = Number(inp.value || 0); paint(); };
+    inp.onchange = () => { INV.lines[+inp.dataset.p].unit_price = Number(inp.value || 0); drawInv(); };
+  });
   tb.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { INV.lines.splice(+b.dataset.x, 1); drawInv(); });
   const t = invTotals();
   const el = document.getElementById("inv-total");
