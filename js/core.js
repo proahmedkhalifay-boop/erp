@@ -30,7 +30,11 @@ function num(n, d) {
   const v = Number(n || 0);
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: d == null ? 3 : d }).format(v);
 }
-function today() { try { return new Date().toLocaleDateString("en-CA"); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+const STORE_TZ = "Africa/Cairo";
+function today() {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0, 10); }
+}
 
 function toast(msg, kind) {
   const t = document.createElement("div");
