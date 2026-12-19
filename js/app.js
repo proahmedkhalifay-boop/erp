@@ -378,7 +378,8 @@ function renderSettings(mount) {
 document.addEventListener("DOMContentLoaded", async () => {
   initLogin();
   window.addEventListener("hashchange", route);
-  setNet(navigator.onLine);
+  // الحالة الحقيقية بتيجي من refreshAll؛ navigator.onLine مش موثوق في بعض المتصفحات
+  setNet(true);
   if (S.session && S.session.token) {
     try {
       const me = await rpc("api_me", {});
