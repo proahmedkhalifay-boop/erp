@@ -13,24 +13,28 @@ async function renderStocktake(mount) {
       const r = await rpc("api_stocktake_new", { p_warehouse: S.warehouseId });
       if (!r || !r.ok) { toast((r && r.message) || "تعذر إنشاء الجرد", "err"); return; }
       toast("تم إنشاء جرد جديد — اكتب الكميات الفعلية");
-      openStocktake(r.stocktake_id);
+      await loadList();
+      openStocktake(r.stocktake_id, loadList);
     } catch (e) { toast(e.message, "err"); }
   };
 
-  try {
-    const rows = await rest("stocktakes", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 15 });
-    const whs = cacheGet("warehouses");
-    mount.querySelector("#st-list").innerHTML = rows.map(r => {
-      const w = whs.find(x => x.id === r.warehouse_id);
-      return `<tr><td>${esc(r.take_date)}</td><td>${esc(w ? w.name : "—")}</td>
-        <td>${r.status === "approved" ? '<span class="badge badge-green">معتمد</span>' : '<span class="badge badge-amber">مسودة</span>'}</td>
-        <td>—</td><td><button class="btn btn-ghost btn-sm" data-open="${esc(r.id)}">فتح</button></td></tr>`;
-    }).join("") || `<tr><td colspan="5"><div class="empty">مفيش جرد لسه</div></td></tr>`;
-    mount.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStocktake(b.dataset.open));
-  } catch (e) { mount.querySelector("#st-list").innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت</div></td></tr>`; }
+  const loadList = async () => {
+    try {
+      const rows = await rest("stocktakes", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 15 });
+      const whs = cacheGet("warehouses");
+      mount.querySelector("#st-list").innerHTML = rows.map(r => {
+        const w = whs.find(x => x.id === r.warehouse_id);
+        return `<tr><td>${esc(r.take_date)}</td><td>${esc(w ? w.name : "—")}</td>
+          <td>${r.status === "approved" ? '<span class="badge badge-green">معتمد</span>' : '<span class="badge badge-amber">مسودة</span>'}</td>
+          <td>${money(r.diff_value || 0)}</td><td><button class="btn btn-ghost btn-sm" data-open="${esc(r.id)}">فتح</button></td></tr>`;
+      }).join("") || `<tr><td colspan="5"><div class="empty">مفيش جرد لسه</div></td></tr>`;
+      mount.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStocktake(b.dataset.open, loadList));
+    } catch (e) { mount.querySelector("#st-list").innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت</div></td></tr>`; }
+  };
+  await loadList();
 }
 
-async function openStocktake(id) {
+async function openStocktake(id, afterChange) {
   const body = document.getElementById("st-body");
   if (!body) return;
   try {
@@ -63,14 +67,17 @@ async function openStocktake(id) {
     if (saveBtn) saveBtn.onclick = async () => {
       const r = await rpc("api_stocktake_save", { p_id: id, p_lines: collect() });
       toast(r && r.ok ? "تم الحفظ ✅" : "تعذر الحفظ", r && r.ok ? "" : "err");
-      openStocktake(id);
+      openStocktake(id, afterChange);
+      if (afterChange) afterChange();
     };
     if (apprBtn) apprBtn.onclick = async () => {
       if (!(await confirmBox("اعتماد الجرد؟ الكميات هتتظبط على الفعلي وتتسجل تسوية.", "اعتماد"))) return;
       await rpc("api_stocktake_save", { p_id: id, p_lines: collect() });
       const r = await rpc("api_stocktake_approve", { p_id: id });
       if (!r || !r.ok) { toast((r && r.message) || "تعذر الاعتماد", "err"); return; }
-      toast("تم اعتماد الجرد ✅"); openStocktake(id); refreshAll(["items", "item_stock"]);
+      toast("تم اعتماد الجرد ✅"); openStocktake(id, afterChange);
+      if (afterChange) afterChange();
+      refreshAll(["items", "item_stock"]);
     };
   } catch (e) { body.innerHTML = `<div class="alert alert-red">${esc(e.message)}</div>`; }
 }
