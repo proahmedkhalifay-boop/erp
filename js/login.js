@@ -8,6 +8,8 @@ function setLoginError(msg) {
 }
 
 function initLogin() {
+  $("#brand-mark").innerHTML = ic("cart", 26);
+  $("#brand-mark-sm").innerHTML = ic("cart", 20);
   if (!apiReady()) {
     setLoginError("قاعدة البيانات لسه متربطتش (config.js). البيانات التجريبية هتشتغل بعد ربط مشروع Supabase.");
   }

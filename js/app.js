@@ -43,9 +43,12 @@ async function bootApp() {
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;
 
-  await refreshAll();
-  $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
+  // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   if (location.hash) route(); else location.hash = "#/dashboard";
+  refreshAll().then(() => {
+    $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
+    route();
+  }).catch(() => {});
   setTimeout(renderOutboxBadge, 100);
 }
 

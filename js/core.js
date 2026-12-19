@@ -82,10 +82,14 @@ function headers(extra) {
   return Object.assign(h, extra || {});
 }
 
+function timeoutSignal(ms) {
+  try { const c = new AbortController(); setTimeout(() => c.abort(), ms || 15000); return c.signal; } catch (e) { return undefined; }
+}
+
 async function rpc(fn, args) {
   if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
   const res = await fetch(CFG.SUPABASE_URL + "/rest/v1/rpc/" + fn, {
-    method: "POST", headers: headers(), body: JSON.stringify(args || {})
+    method: "POST", headers: headers(), body: JSON.stringify(args || {}), signal: timeoutSignal(15000)
   });
   const txt = await res.text();
   let data; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
@@ -102,7 +106,8 @@ async function rest(table, { select = "*", filters = "", order = "", limit = 0, 
   const res = await fetch(url, {
     method,
     headers: headers(prefer ? { Prefer: prefer } : {}),
-    body: body ? JSON.stringify(body) : undefined
+    body: body ? JSON.stringify(body) : undefined,
+    signal: timeoutSignal(15000)
   });
   const txt = await res.text();
   let data; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
