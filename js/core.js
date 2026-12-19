@@ -159,7 +159,9 @@ async function refreshTable(table) {
   if (!apiReady() || !token()) return cacheGet(table);
   const filters = table === "stores" || table === "app_users" || table === "plans"
     ? "" : "store_id=eq." + storeId();
-  const rows = await rest(table, { filters, order: "created_at.asc", limit: 2000 });
+  let rows;
+  try { rows = await rest(table, { filters, order: "created_at.asc", limit: 2000 }); }
+  catch (e) { rows = await rest(table, { filters, limit: 2000 }); }
   cacheSet(table, rows);
   return rows;
 }
