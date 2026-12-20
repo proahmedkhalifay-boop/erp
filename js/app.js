@@ -410,6 +410,7 @@ function renderSettings(mount) {
       <button class="tab active" data-tab="general">عام وباركود</button>
       <button class="tab" data-tab="screens">إعدادات الشاشات</button>
       <button class="tab" data-tab="print">إعدادات الطباعة</button>
+      <button class="tab" data-tab="account">حسابي</button>
       <button class="tab" data-tab="security">الأمان</button>
       ${canReset ? `<button class="tab" data-tab="backup">النسخ الاحتياطي</button>` : ""}
       ${canReset ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
@@ -663,6 +664,62 @@ function renderSettings(mount) {
   };
 
 
+
+  const drawAccount = () => {
+    const me = S.session.user || {};
+    body.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("user")} حسابي</h3></div>
+        <div class="panel-body" style="padding:16px">
+          <div class="alert alert-green">ده حسابك إنت: <b>${esc(me.full_name || "")}</b> — اسم المستخدم الحالي <b dir="ltr">${esc(me.username || "")}</b>.</div>
+          <div class="grid2">
+            <label class="field"><span>اسم المستخدم الجديد</span><input id="ac-user" dir="ltr" value="${esc(me.username || "")}"></label>
+            <label class="field"><span>كلمة السر الحالية (مطلوبة للتأكيد)</span>
+              <div class="pass-row"><input id="ac-cur" type="password" autocomplete="current-password">
+                <button type="button" class="icon-btn" data-eye="ac-cur">${ic("eye")}</button></div></label>
+            <label class="field"><span>كلمة السر الجديدة (٨ حروف على الأقل)</span>
+              <div class="pass-row"><input id="ac-new" type="password" autocomplete="new-password">
+                <button type="button" class="icon-btn" data-eye="ac-new">${ic("eye")}</button></div></label>
+            <label class="field"><span>تأكيد كلمة السر الجديدة</span>
+              <div class="pass-row"><input id="ac-new2" type="password" autocomplete="new-password">
+                <button type="button" class="icon-btn" data-eye="ac-new2">${ic("eye")}</button></div></label>
+          </div>
+          <button class="btn btn-primary" id="ac-save">حفظ التعديلات</button>
+          <hr style="margin:20px 0;border:0;border-top:1px solid var(--line)">
+          <h3 style="font-size:15px;margin-bottom:8px">كود استعادة كلمة السر</h3>
+          <p class="muted" style="margin-bottom:8px">لو نسيت كلمة السر، استخدم الكود ده من صفحة الدخول (صالح ٣٠ دقيقة ومرة واحدة). احفظه في مكان آمن.</p>
+          <button class="btn btn-ghost btn-sm" id="ac-recovery">توليد كود استعادة</button>
+          <div id="ac-code" style="margin-top:10px"></div>
+        </div></div>`;
+
+    body.querySelectorAll("[data-eye]").forEach(b => b.onclick = () => {
+      const inp = body.querySelector("#" + b.dataset.eye);
+      inp.type = inp.type === "password" ? "text" : "password";
+    });
+    body.querySelector("#ac-save").onclick = async () => {
+      const cur = body.querySelector("#ac-cur").value;
+      const nu = body.querySelector("#ac-user").value.trim();
+      const n1 = body.querySelector("#ac-new").value;
+      const n2 = body.querySelector("#ac-new2").value;
+      if (!cur) { toast("اكتب كلمة السر الحالية للتأكيد", "err"); return; }
+      if (n1 && n1 !== n2) { toast("كلمة السر الجديدة والتأكيد مش متطابقين", "err"); return; }
+      if (n1 && n1.length < 8) { toast("كلمة السر الجديدة لازم ٨ حروف على الأقل", "err"); return; }
+      try {
+        const r = await rpc("api_account_update", { p_current_password: cur, p_new_username: nu || null, p_new_password: n1 || null });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+        S.session.user.username = nu || S.session.user.username;
+        LS.set("sm.session", S.session);
+        toast("اتحفظ ✅ — استخدم البيانات الجديدة في الدخول الجاي");
+        body.querySelector("#ac-cur").value = ""; body.querySelector("#ac-new").value = ""; body.querySelector("#ac-new2").value = "";
+      } catch (e) { toast(e.message, "err"); }
+    };
+    body.querySelector("#ac-recovery").onclick = async () => {
+      try {
+        const r = await rpc("api_recovery_code", {});
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التوليد");
+        body.querySelector("#ac-code").innerHTML = `<div class="alert alert-amber">الكود: <b dir="ltr" style="font-size:20px;letter-spacing:3px">${esc(r.code)}</b> — صالح ${r.expires_in_minutes} دقيقة. اكتبه في مكان آمن.</div>`;
+      } catch (e) { toast(e.message, "err"); }
+    };
+  };
+
   const drawSecurity = async () => {
     body.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("key")} الأمان</h3></div>
         <div class="panel-body" style="padding:16px">
@@ -786,6 +843,7 @@ function renderSettings(mount) {
   const draw = tab => {
     if (tab === "screens") drawScreens();
     else if (tab === "print") renderPrintTab(body, storeKey);
+    else if (tab === "account") drawAccount();
     else if (tab === "security") drawSecurity();
     else if (tab === "backup") drawBackup();
     else if (tab === "danger") drawDanger();
@@ -803,6 +861,7 @@ function renderSettings(mount) {
 /* ---------- تشغيل ---------- */
 document.addEventListener("DOMContentLoaded", async () => {
   initLogin();
+  try { restoreSession(); } catch (e) {}
   window.addEventListener("hashchange", route);
   // الحالة الحقيقية بتيجي من refreshAll؛ navigator.onLine مش موثوق في بعض المتصفحات
   setNet(true);

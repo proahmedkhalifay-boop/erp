@@ -7,6 +7,14 @@ function setLoginError(msg) {
   box.classList.remove("hidden"); box.textContent = msg;
 }
 
+function restoreSession() {
+  if (S.session) return;
+  try {
+    const raw = sessionStorage.getItem("sm.session");
+    if (raw) S.session = JSON.parse(raw);
+  } catch (e) {}
+}
+
 function initLogin() {
   const bm = document.getElementById("brand-mark");
   if (bm) bm.innerHTML = "";
@@ -34,6 +42,8 @@ function initLogin() {
   };
 
   $("#in-store-code").addEventListener("blur", previewStore);
+
+  $("#forgot-pass").onclick = () => openForgotPassword();
 
   $("#login-form").onsubmit = async (e) => {
     e.preventDefault();
@@ -95,7 +105,10 @@ async function previewStore() {
 
 async function finishLogin(res) {
   S.session = { token: res.token, user: res.user, store: res.store, warehouses: res.warehouses || [] };
-  LS.set("sm.session", S.session);
+  const remember = !document.getElementById("remember-me") || document.getElementById("remember-me").checked;
+  LS.set("sm.remember", remember);
+  if (remember) { LS.set("sm.session", S.session); try { sessionStorage.removeItem("sm.session"); } catch (e) {} }
+  else { LS.del("sm.session"); try { sessionStorage.setItem("sm.session", JSON.stringify(S.session)); } catch (e) {} }
 
   if (!adminMode && (res.warehouses || []).length) {
     const saved = LS.get("sm.warehouse", null);
@@ -135,4 +148,39 @@ async function logout() {
   $("#app").classList.add("hidden");
   $("#login-screen").classList.remove("hidden");
   $("#login-form").reset();
+}
+
+/* نسيت كلمة السر: كود استعادة */
+function openForgotPassword() {
+  const adminModeNow = $("#in-store-code").closest(".field").classList.contains("hidden");
+  const m = modal({
+    title: "استعادة كلمة السر",
+    body: `<p class="muted" style="margin-bottom:10px">اكتب الكود اللي طلعته من الإعدادات ← حسابي ← «توليد كود استعادة»، وكلمة سر جديدة.</p>
+      ${adminModeNow ? "" : `<label class="field"><span>كود المحل</span><input id="fp-store" value="${esc($("#in-store-code").value || "")}" dir="ltr"></label>`}
+      <label class="field"><span>اسم المستخدم</span><input id="fp-user" value="${esc($("#in-username").value || "")}" dir="ltr"></label>
+      <label class="field"><span>كود الاستعادة</span><input id="fp-code" inputmode="numeric" maxlength="6" dir="ltr" placeholder="123456"></label>
+      <label class="field"><span>كلمة السر الجديدة</span>
+        <div class="pass-row"><input id="fp-new" type="password" autocomplete="new-password">
+          <button type="button" class="icon-btn" id="fp-eye">${ic("eye")}</button></div></label>
+      <div id="fp-msg"></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="fp-go">تعيين كلمة السر</button>`
+  });
+  m.body.querySelector("#fp-eye").onclick = () => {
+    const i = m.body.querySelector("#fp-new");
+    i.type = i.type === "password" ? "text" : "password";
+  };
+  m.foot.querySelector("#fp-go").onclick = async () => {
+    const msg = m.body.querySelector("#fp-msg");
+    try {
+      const r = await rpc("api_recovery_use", {
+        p_store_code: adminModeNow ? "" : (m.body.querySelector("#fp-store") || {}).value || "",
+        p_username: m.body.querySelector("#fp-user").value.trim(),
+        p_code: m.body.querySelector("#fp-code").value.trim(),
+        p_new_password: m.body.querySelector("#fp-new").value
+      });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التعيين");
+      msg.innerHTML = `<div class="alert alert-green">تم تعيين كلمة السر ✅ — ادخل بيها دلوقتي.</div>`;
+      setTimeout(() => { m.close(); $("#in-password").focus(); }, 1200);
+    } catch (e) { msg.innerHTML = `<div class="alert alert-red">${esc(e.message)}</div>`; }
+  };
 }

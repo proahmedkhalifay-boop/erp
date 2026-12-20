@@ -22,68 +22,144 @@ function permBoxes(selected, prefix) {
   return PERMS.map(([k, label]) => `<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0">
     <input type="checkbox" data-perm="${k}" ${selected[k] ? "checked" : ""}> ${esc(label)}</label>`).join("");
 }
-function renderAdminStores(mount) {
-  const stores = cacheGet("stores");
-  const users = cacheGet("app_users");
-  mount.innerHTML = `
-    <div class="cards" id="adm-stats"></div>
-    <div class="panel">
-      <div class="panel-head"><h3>${ic("buildings")} المحلات</h3><span class="badge badge-green">${stores.length}</span>
-        <div class="spacer"></div>
-        <div class="toolbar"><button class="btn btn-ghost btn-sm" id="refresh">${ic("refresh")} تحديث</button>
-        <button class="btn btn-primary btn-sm" id="add-store">${ic("plus")} محل جديد</button></div>
+async function renderAdminStores(mount) {
+  mount.innerHTML = `<div class="panel"><div class="panel-body" style="padding:16px"><div class="muted">جارٍ التحميل…</div></div></div>`;
+  let data = null;
+  try {
+    const r = await rpc("api_admin_stores_summary", {});
+    if (r && r.ok) data = r;
+  } catch (e) { /* أوفلاين */ }
+  if (!data) { mount.innerHTML = `<div class="alert alert-amber">محتاج نت لجلب بيانات المحلات</div>`; return; }
+  const rows = data.rows || [];
+  const st = LS.get("sm.storeFilter", { q: "", status: "all" });
+
+  const statusOf = (x) => {
+    if (x.status === "suspended") return ["موقوف", "badge-red"];
+    if (x.days_left == null) return ["نشط", "badge-green"];
+    if (x.days_left < 0) return ["منتهي", "badge-red"];
+    if (x.days_left <= 30) return ["قرب يخلص", "badge-amber"];
+    return ["نشط", "badge-green"];
+  };
+
+  const draw = () => {
+    const q = (st.q || "").toLowerCase();
+    const list = rows.filter(x => {
+      if (st.status !== "all") {
+        const key = statusOf(x)[0];
+        if (st.status === "active" && key !== "نشط") return false;
+        if (st.status === "expiring" && key !== "قرب يخلص") return false;
+        if (st.status === "expired" && key !== "منتهي") return false;
+        if (st.status === "suspended" && key !== "موقوف") return false;
+      }
+      if (!q) return true;
+      return [x.name, x.code, x.owner_name, x.owner_email, x.owner_phone].filter(Boolean).some(v => String(v).toLowerCase().includes(q));
+    });
+    mount.innerHTML = `
+      <div class="cards">
+        <div class="card stat"><span class="label">إجمالي المحلات</span><span class="value">${data.count}</span><span class="hint">على النظام</span></div>
+        <div class="card stat"><span class="label">نشطة</span><span class="value">${data.active}</span><span class="hint">اشتراك ساري</span></div>
+        <div class="card stat"><span class="label">قرب تنتهي</span><span class="value">${data.expiring}</span><span class="hint">أقل من ٣٠ يوم</span></div>
+        <div class="card stat"><span class="label">منتهية</span><span class="value">${data.expired}</span><span class="hint">محتاجة تجديد</span></div>
+        <div class="card stat"><span class="label">إيراد الاشتراكات</span><span class="value">${money(data.revenue)}</span><span class="hint">إجمالي المسجل</span></div>
       </div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>المحل</th><th>الكود</th><th>المالك</th><th>الباقة</th><th>مستخدمين</th><th>الحالة</th><th>ينتهي</th><th>إجراءات</th></tr></thead>
-        <tbody>${stores.map(s => {
-          const plan = cacheGet("plans").find(p => p.id === s.plan_id);
-          const n = users.filter(u => u.store_id === s.id).length;
-          return `<tr data-id="${esc(s.id)}">
-            <td class="wrap"><b>${esc(s.name)}</b></td>
-            <td><span class="badge badge-gray">${esc(s.code)}</span></td>
-            <td>${esc(s.owner_name || "—")}</td>
-            <td>${esc(plan ? plan.name : "—")}</td>
-            <td>${n} / ${s.max_users}</td>
-            <td>${s.status === "active" ? '<span class="badge badge-green">نشط</span>'
-              : s.status === "trial" ? '<span class="badge badge-amber">تجريبي</span>'
-              : '<span class="badge badge-red">موقوف</span>'}</td>
-            <td>${esc(s.subscription_end || "—")}</td>
-            <td><div class="row-actions">
-              <button class="icon-btn" data-settings title="إعدادات المحل">${ic("settings")}</button>
-              <button class="icon-btn" data-users title="المستخدمين">${ic("user")}</button>
-              <button class="icon-btn" data-toggle title="إيقاف/تنشيط">${s.status === "suspended" ? ic("play") : ic("pause")}</button>
-            </div></td></tr>`;
-        }).join("") || `<tr><td colspan="8"><div class="empty">مفيش محلات</div></td></tr>`}</tbody>
-      </table></div>
-    </div>`;
+      ${data.expiring ? `<div class="alert alert-amber">${ic("alert")} ${data.expiring} محل اشتراكه هيخلص خلال ٣٠ يوم — راجعهم قبل ما يتوقفوا.</div>` : ""}
+      <div class="panel">
+        <div class="panel-head"><h3>${ic("buildings")} سجل المحلات والاشتراكات</h3><div class="spacer"></div>
+          <div class="toolbar">
+            <div class="search"><input id="adm-q" placeholder="بحث بالاسم/الكود/صاحب المحل/الإيميل…" value="${esc(st.q || "")}"></div>
+            <select id="adm-filter" style="min-width:150px">
+              <option value="all" ${st.status === "all" ? "selected" : ""}>كل الحالات</option>
+              <option value="active" ${st.status === "active" ? "selected" : ""}>نشط</option>
+              <option value="expiring" ${st.status === "expiring" ? "selected" : ""}>قرب يخلص</option>
+              <option value="expired" ${st.status === "expired" ? "selected" : ""}>منتهي</option>
+              <option value="suspended" ${st.status === "suspended" ? "selected" : ""}>موقوف</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="refresh">${ic("refresh")} تحديث</button>
+            <button class="btn btn-primary btn-sm" id="add-store">${ic("plus")} محل جديد</button>
+          </div></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>المحل</th><th>صاحب المحل</th><th>الإيميل</th><th>التليفون</th><th>من</th><th>إلى</th><th>الباقي</th><th>التكلفة</th><th>الدعم</th><th>الحالة</th><th></th></tr></thead>
+          <tbody>${list.map(x => {
+            const [label, cls] = statusOf(x);
+            const sup = x.support_status === "pending" ? "معلّق" : x.support_status === "late" ? "متأخر" : "تمام";
+            return `<tr data-id="${esc(x.id)}">
+              <td class="wrap"><b>${esc(x.name)}</b><div class="muted" style="font-size:12px">${esc(x.code)} · ${x.users} مستخدم</div></td>
+              <td>${esc(x.owner_name || "—")}</td>
+              <td dir="ltr" style="font-size:12px">${esc(x.owner_email || "—")}</td>
+              <td dir="ltr">${esc(x.owner_phone || "—")}</td>
+              <td>${esc(x.sub_start || "—")}</td>
+              <td>${esc(x.sub_end || "—")}</td>
+              <td>${x.days_left == null ? "—" : (x.days_left < 0 ? "منتهي" : x.days_left + " يوم")}</td>
+              <td>${money(x.sub_price)}</td>
+              <td>${sup}</td>
+              <td><span class="badge ${cls}">${label}</span></td>
+              <td><div class="row-actions">
+                <button class="btn btn-ghost btn-sm" data-edit>تعديل</button>
+                <button class="icon-btn" data-users title="المستخدمين">${ic("user")}</button>
+                <button class="icon-btn" data-settings title="إعدادات المحل">${ic("settings")}</button>
+                <button class="icon-btn" data-toggle title="إيقاف/تنشيط">${x.status === "suspended" ? ic("play") : ic("pause")}</button>
+              </div></td></tr>`;
+          }).join("") || `<tr><td colspan="11"><div class="empty">مفيش محلات مطابقة</div></td></tr>`}</tbody>
+        </table></div>
+      </div>`;
 
-  const active = stores.filter(s => s.status === "active").length;
-  mount.querySelector("#adm-stats").innerHTML = `
-    <div class="card stat"><span class="label">إجمالي المحلات</span><span class="value">${stores.length}</span><span class="hint">على النظام</span></div>
-    <div class="card stat"><span class="label">محلات نشطة</span><span class="value">${active}</span><span class="hint">بتشتغل دلوقتي</span></div>
-    <div class="card stat"><span class="label">إجمالي المستخدمين</span><span class="value">${users.length}</span><span class="hint">كل المحلات</span></div>
-    <div class="card stat"><span class="label">الباقات المتاحة</span><span class="value">${cacheGet("plans").length}</span><span class="hint">قابلة للتعديل</span></div>`;
+    const q1 = mount.querySelector("#adm-q"), f1 = mount.querySelector("#adm-filter");
+    q1.oninput = () => { st.q = q1.value; LS.set("sm.storeFilter", st); draw(); };
+    f1.onchange = () => { st.status = f1.value; LS.set("sm.storeFilter", st); draw(); };
+    mount.querySelector("#refresh").onclick = () => renderAdminStores(mount);
+    mount.querySelector("#add-store").onclick = () => openStoreForm(() => renderAdminStores(mount));
+    mount.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openStoreEdit(rows.find(x => x.id === b.closest("tr").dataset.id), () => renderAdminStores(mount)));
+    mount.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => {
+      LS.set("sm.adminStore", b.closest("tr").dataset.id);
+      location.hash = "#/settings";
+    });
+    mount.querySelectorAll("[data-users]").forEach(b => b.onclick = () => openUsers(b.closest("tr").dataset.id));
+    mount.querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
+      const sid = b.closest("tr").dataset.id;
+      const x = rows.find(r => r.id === sid);
+      const next = x.status === "suspended" ? "active" : "suspended";
+      if (!(await confirmBox(`تغيير حالة «${x.name}» إلى ${next === "active" ? "نشط" : "موقوف"}؟`))) return;
+      try { await saveRow("stores", { id: sid, status: next }, false); toast("تم التحديث"); renderAdminStores(mount); }
+      catch (e) { toast(e.message, "err"); }
+    });
+  };
+  draw();
+}
 
-  mount.querySelector("#refresh").onclick = async () => { await refreshAll(["stores", "app_users", "plans"]); renderAdminStores(mount); };
-  mount.querySelector("#add-store").onclick = () => openStoreForm(() => renderAdminStores(mount));
-  mount.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => {
-    LS.set("sm.adminStore", b.closest("tr").dataset.id);
-    location.hash = "#/settings";
+/* تعديل بيانات الاشتراك والدعم */
+function openStoreEdit(x, after) {
+  const m = modal({
+    title: "تعديل بيانات " + x.name,
+    wide: true,
+    body: `<div class="grid3">
+        <label class="field"><span>اسم المحل</span><input data-k="name" value="${esc(x.name || "")}"></label>
+        <label class="field"><span>اسم صاحب المحل</span><input data-k="owner_name" value="${esc(x.owner_name || "")}"></label>
+        <label class="field"><span>إيميل صاحب المحل</span><input data-k="owner_email" dir="ltr" value="${esc(x.owner_email || "")}"></label>
+        <label class="field"><span>رقم التليفون</span><input data-k="owner_phone" dir="ltr" value="${esc(x.owner_phone || "")}"></label>
+        <label class="field"><span>بداية الاشتراك</span><input data-k="sub_start" type="date" value="${esc(x.sub_start || "")}"></label>
+        <label class="field"><span>نهاية الاشتراك</span><input data-k="sub_end" type="date" value="${esc(x.sub_end || "")}"></label>
+        <label class="field"><span>تكلفة الاشتراك</span><input data-k="sub_price" type="number" step="0.01" value="${esc(x.sub_price || 0)}"></label>
+        <label class="field"><span>حالة الدعم الفني</span><select data-k="support_status">
+          <option value="ok" ${x.support_status === "ok" ? "selected" : ""}>تمام</option>
+          <option value="pending" ${x.support_status === "pending" ? "selected" : ""}>فيه طلب معلّق</option>
+          <option value="late" ${x.support_status === "late" ? "selected" : ""}>متأخر</option></select></label>
+        <label class="field"><span>حالة المحل</span><select data-k="status">
+          <option value="active" ${x.status === "active" ? "selected" : ""}>نشط</option>
+          <option value="trial" ${x.status === "trial" ? "selected" : ""}>تجريبي</option>
+          <option value="suspended" ${x.status === "suspended" ? "selected" : ""}>موقوف</option></select></label>
+      </div>
+      <label class="field"><span>ملاحظات الدعم الفني</span><input data-k="support_notes" value="${esc(x.support_notes || "")}" placeholder="مثال: طلب إضافة فرع جديد — اتكلمنا ٢٠/١٢"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ</button>`
   });
-  mount.querySelectorAll("[data-users]").forEach(b => b.onclick = () => {
-    const sid = b.closest("tr").dataset.id;
-    openUsers(sid);
-  });
-  mount.querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
-    const sid = b.closest("tr").dataset.id;
-    const s = cacheGet("stores").find(x => x.id === sid);
-    const next = s.status === "suspended" ? "active" : "suspended";
-    if (!(await confirmBox(`تغيير حالة «${s.name}» إلى ${STATUS_LABELS[next]}؟`))) return;
+  m.foot.querySelector("[data-save]").onclick = async () => {
+    const payload = { id: x.id };
+    m.body.querySelectorAll("[data-k]").forEach(el => payload[el.dataset.k] = el.value);
     try {
-      await saveRow("stores", { id: sid, status: next }, false);
-      toast("تم التحديث"); renderAdminStores(mount);
+      const r = await rpc("api_admin_store_save", { p: payload });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      toast("اتحفظ ✅"); m.close(); after && after();
     } catch (e) { toast(e.message, "err"); }
-  });
+  };
 }
 
 function openStoreForm(after) {
@@ -162,7 +238,9 @@ async function openUsers(storeId) {
       <div class="grid3" style="margin-top:14px">
         <label class="field"><span>الاسم *</span><input id="nu-name"></label>
         <label class="field"><span>اليوزر *</span><input id="nu-user" dir="ltr"></label>
-        <label class="field"><span>كلمة السر *</span><input id="nu-pass" dir="ltr"></label>
+        <label class="field"><span>كلمة السر *</span>
+          <div class="pass-row"><input id="nu-pass" dir="ltr" type="password">
+            <button type="button" class="icon-btn" data-eye="nu-pass">${ic("eye")}</button></div></label>
         <label class="field"><span>الدور</span><select id="nu-role">
           ${["store_manager", "cashier", "warehouse", "accountant"].map(r => `<option value="${r}">${ROLE_LABELS[r]}</option>`).join("")}
         </select></label>
