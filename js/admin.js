@@ -571,6 +571,8 @@ function planSuggestions(plans) {
   return `<datalist id="plan-suggest">${(plans || []).map(p => `<option value="${esc(p.name)}">${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("")}</datalist>`;
 }
 
+const fd = (v) => (v && String(v).length >= 10 ? String(v).slice(8,10) + "/" + String(v).slice(5,7) + "/" + String(v).slice(0,4) : (v || "—"));
+
 async function renderStorePage(mount, id) {
   const storeId = id || LS.get("sm.adminStore", null);
   if (!storeId) { mount.innerHTML = `<div class="alert alert-amber">اختار محل من السجل الأول</div>`; return; }
@@ -597,7 +599,7 @@ async function renderStorePage(mount, id) {
       <div class="panel-body" style="padding:14px">
         <div class="cards">
           <div class="card stat"><span class="label">الباقة الحالية</span><span class="value" style="font-size:18px">${esc((cur && cur.plan_name) || st.plan_name || "—")}</span>
-            <span class="hint">${cur && cur.start_date ? "من " + esc(cur.start_date) + " إلى " + esc(cur.end_date || "—") : "مفيش فترة مسجلة"}</span></div>
+            <span class="hint">${cur && cur.start_date ? "من " + esc(fd(cur.start_date)) + " إلى " + esc(fd(cur.end_date)) : "مفيش فترة مسجلة"}</span></div>
           <div class="card stat"><span class="label">سعر الباقة</span><span class="value">${money(cur ? cur.price : 0)}</span><span class="hint">الفترة الحالية</span></div>
           <div class="card stat"><span class="label">المدفوع</span><span class="value">${money(cur ? cur.paid : 0)}</span><span class="hint">على الفترة الحالية</span></div>
           <div class="card stat"><span class="label">المتبقي</span><span class="value" style="color:${Number(tot.remaining || 0) > 0 ? "#B45309" : "#0F5132"}">${money(tot.remaining)}</span><span class="hint">مجموع متبقي كل الفترات (${tot.periods || 0} فترة)</span></div>
@@ -612,7 +614,7 @@ async function renderStorePage(mount, id) {
         <thead><tr><th>الباقة</th><th>من</th><th>إلى</th><th>السعر</th><th>المدفوع</th><th>المتبقي</th><th>ملاحظة</th><th></th></tr></thead>
         <tbody>${(d.periods || []).length ? d.periods.map(x => `<tr>
           <td><b>${esc(x.plan_name || "—")}</b> ${x.expired ? `<span class="badge badge-gray">منتهية</span>` : `<span class="badge badge-green">سارية</span>`}</td>
-          <td>${esc(x.start_date || "")}</td><td>${esc(x.end_date || "—")}</td>
+          <td>${esc(fd(x.start_date))}</td><td>${esc(fd(x.end_date))}</td>
           <td>${money(x.price)}</td><td>${money(x.paid)}</td>
           <td>${Number(x.remaining) > 0 ? `<b style="color:#B45309">${money(x.remaining)}</b>` : `<span class="badge badge-green">مسدد</span>`}</td>
           <td class="wrap">${esc(x.note || "")}</td>
@@ -622,7 +624,7 @@ async function renderStorePage(mount, id) {
     <div class="panel"><div class="panel-head"><h3>${ic("wallet")} سجل المدفوعات</h3><div class="spacer"></div><span class="muted">محصّل ${money(tot.paid)} · متبقي ${money(tot.remaining)} · إجمالي ${money(tot.price)}</span></div>
       <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
         <thead><tr><th>التاريخ</th><th>المبلغ</th><th>على فترة</th><th>ملاحظة</th></tr></thead>
-        <tbody>${(d.payments || []).length ? d.payments.map(x => `<tr><td>${esc(x.paid_on || "")}</td><td><b>${money(x.amount)}</b></td>
+        <tbody>${(d.payments || []).length ? d.payments.map(x => `<tr><td>${esc(fd(x.paid_on))}</td><td><b>${money(x.amount)}</b></td>
           <td class="muted">${esc(((d.periods || []).find(p => p.id === x.subscription_id) || {}).plan_name || "—")}</td>
           <td class="wrap">${esc(x.note || "")}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">مفيش مدفوعات مسجلة</div></td></tr>`}</tbody></table></div></div></div>
 
@@ -630,7 +632,7 @@ async function renderStorePage(mount, id) {
       <button class="btn btn-ghost btn-sm" id="sp-support2">+ دعم فني</button></div>
       <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
         <thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
-        <tbody>${(d.support || []).length ? d.support.map(x => `<tr><td>${esc(x.log_date || "")}</td>
+        <tbody>${(d.support || []).length ? d.support.map(x => `<tr><td>${esc(fd(x.log_date))}</td>
           <td><span class="badge ${x.kind === "paid" ? "badge-amber" : "badge-green"}">${esc(SUPPORT_KIND[x.kind] || x.kind)}</span></td>
           <td>${Number(x.amount) > 0 ? money(x.amount) : "—"}</td>
           <td class="wrap">${esc(x.note || "")}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">مفيش سجل دعم فني</div></td></tr>`}</tbody></table></div></div></div>`;
