@@ -600,9 +600,10 @@ async function renderStorePage(mount, id) {
             <span class="hint">${cur && cur.start_date ? "من " + esc(cur.start_date) + " إلى " + esc(cur.end_date || "—") : "مفيش فترة مسجلة"}</span></div>
           <div class="card stat"><span class="label">سعر الباقة</span><span class="value">${money(cur ? cur.price : 0)}</span><span class="hint">الفترة الحالية</span></div>
           <div class="card stat"><span class="label">المدفوع</span><span class="value">${money(cur ? cur.paid : 0)}</span><span class="hint">على الفترة الحالية</span></div>
-          <div class="card stat"><span class="label">المتبقي</span><span class="value" style="color:${cur && Number(cur.remaining) > 0 ? "#B45309" : "#0F5132"}">${money(cur ? cur.remaining : 0)}</span><span class="hint">${Number(tot.remaining || 0) > 0 ? "إجمالي متأخر على كل الفترات " + money(tot.remaining) : "مسدد بالكامل"}</span></div>
-          <div class="card stat"><span class="label">الأيام المتبقية</span><span class="value" style="color:${daysLeft != null && daysLeft < 0 ? "#B91C1C" : daysLeft != null && daysLeft <= 30 ? "#B45309" : "#0F5132"}">${daysLeft == null ? "—" : (daysLeft < 0 ? "منتهي" : daysLeft + " يوم")}</span><span class="hint">${esc(st.owner_name || "")} ${st.owner_phone ? "· " + esc(st.owner_phone) : ""}</span></div>
+          <div class="card stat"><span class="label">المتبقي</span><span class="value" style="color:${Number(tot.remaining || 0) > 0 ? "#B45309" : "#0F5132"}">${money(tot.remaining)}</span><span class="hint">مجموع متبقي كل الفترات (${tot.periods || 0} فترة)</span></div>
+          <div class="card stat"><span class="label">الأيام المتبقية</span><span class="value" style="color:${daysLeft != null && daysLeft < 0 ? "#B91C1C" : daysLeft != null && daysLeft <= 30 ? "#B45309" : "#0F5132"}">${daysLeft == null ? "—" : (daysLeft < 0 ? "منتهي" : daysLeft + " يوم")}</span><span class="hint">على الفترة الحالية</span></div>
         </div>
+        <div class="muted" style="margin-top:10px;font-size:13px">المالك: <b>${esc(st.owner_name || "—")}</b>${st.owner_phone ? ` · <span dir="ltr">${esc(st.owner_phone)}</span>` : ""}${st.owner_email ? ` · <span dir="ltr">${esc(st.owner_email)}</span>` : ""} · كود المحل: <b dir="ltr">${esc(st.code)}</b></div>
         ${daysLeft != null && daysLeft < 0 ? `<div class="alert alert-red">الاشتراك منتهي من ${Math.abs(daysLeft)} يوم — اعمل تجديد.</div>` : daysLeft != null && daysLeft <= 30 ? `<div class="alert alert-amber">${ic("alert")} الاشتراك هيخلص خلال ${daysLeft} يوم.</div>` : ""}
       </div></div>
 
@@ -610,7 +611,7 @@ async function renderStorePage(mount, id) {
       <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
         <thead><tr><th>الباقة</th><th>من</th><th>إلى</th><th>السعر</th><th>المدفوع</th><th>المتبقي</th><th>ملاحظة</th><th></th></tr></thead>
         <tbody>${(d.periods || []).length ? d.periods.map(x => `<tr>
-          <td><b>${esc(x.plan_name || "—")}</b></td>
+          <td><b>${esc(x.plan_name || "—")}</b> ${x.expired ? `<span class="badge badge-gray">منتهية</span>` : `<span class="badge badge-green">سارية</span>`}</td>
           <td>${esc(x.start_date || "")}</td><td>${esc(x.end_date || "—")}</td>
           <td>${money(x.price)}</td><td>${money(x.paid)}</td>
           <td>${Number(x.remaining) > 0 ? `<b style="color:#B45309">${money(x.remaining)}</b>` : `<span class="badge badge-green">مسدد</span>`}</td>
@@ -618,7 +619,7 @@ async function renderStorePage(mount, id) {
           <td><button class="btn btn-ghost btn-sm" data-pay="${esc(x.id)}">دفعة</button></td></tr>`).join("")
           : `<tr><td colspan="8"><div class="empty">مفيش فترات مسجلة — اضغط «تجديد الاشتراك»</div></td></tr>`}</tbody></table></div></div></div>
 
-    <div class="panel"><div class="panel-head"><h3>${ic("wallet")} سجل المدفوعات</h3><div class="spacer"></div><span class="muted">إجمالي محصّل ${money(tot.paid)} من ${money(tot.price)}</span></div>
+    <div class="panel"><div class="panel-head"><h3>${ic("wallet")} سجل المدفوعات</h3><div class="spacer"></div><span class="muted">محصّل ${money(tot.paid)} · متبقي ${money(tot.remaining)} · إجمالي ${money(tot.price)}</span></div>
       <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
         <thead><tr><th>التاريخ</th><th>المبلغ</th><th>على فترة</th><th>ملاحظة</th></tr></thead>
         <tbody>${(d.payments || []).length ? d.payments.map(x => `<tr><td>${esc(x.paid_on || "")}</td><td><b>${money(x.amount)}</b></td>
