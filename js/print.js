@@ -11,6 +11,9 @@ const PRINT_DEF = {
     size: "80", orientation: "portrait",
     margin: { t: 3, r: 3, b: 3, l: 3 },
     font: 11, copies: 1, mono: false,
+    logo_size: 9, logo_align: "start", phones: "", show_phones: true, tax_no: "", show_tax: true,
+    notes_top: "", notes_mid: "", notes_bottom: "",
+    show_day: true, show_date: true, show_time: true, show_cashier: true, show_customer: true, show_invoice_no: true,
     show_logo: true, logo_url: "",
     show_footer: true, footer_text: "",
     show_notes: false, notes_text: "",
@@ -20,6 +23,8 @@ const PRINT_DEF = {
     size: "A4", orientation: "portrait",
     margin: { t: 12, r: 12, b: 12, l: 12 },
     font: 12, copies: 1, mono: false,
+    logo_size: 16, logo_align: "start", phones: "", show_phones: true, tax_no: "", show_tax: true,
+    notes_top: "", notes_mid: "", notes_bottom: "",
     show_logo: true, logo_url: "",
     show_footer: true, footer_text: "",
     show_notes: true, notes_text: "",
@@ -137,9 +142,28 @@ function printQrText(p, data) {
 function printMultiline(s) { return esc(String(s || "")).replace(/\n/g, "<br>"); }
 
 function printLogo(p, name) {
-  if (p.logo_url) return `<img class="pd-logo" src="${esc(p.logo_url)}" alt="">`;
+  const size = Math.max(6, Math.min(45, Number(p.logo_size) || (printIsRoll(p.size) ? 9 : 16)));
+  if (p.logo_url) return `<img class="pd-logo" src="${esc(p.logo_url)}" alt="" style="width:${size}mm;height:${size}mm">`;
   const ch = String(name || "").trim().charAt(0) || "م";
-  return `<div class="pd-logo pd-mono">${esc(ch)}</div>`;
+  return `<div class="pd-logo pd-mono" style="width:${size}mm;height:${size}mm;font-size:${Math.round(size * 1.15)}pt">${esc(ch)}</div>`;
+}
+
+/* أرقام التواصل والسجل الضريبي للمحل (من إعدادات الطباعة، وبترجع لبيانات المحل لو فاضية) */
+function printContacts(p) {
+  const st = (cacheGet("store_settings") || [])[0] || {};
+  let phones = String(p.phones || "").split(/[\n,،;/]+/).map(x => x.trim()).filter(Boolean);
+  if (!phones.length) phones = [st.receipt_phone, st.phone].filter(Boolean);
+  const taxNo = String(p.tax_no || st.tax_no || "").trim();
+  const rows = [];
+  if (p.show_phones !== false && phones.length) rows.push(`<div class="pd-contact" dir="ltr">${phones.map(esc).join(" · ")}</div>`);
+  if (p.show_tax !== false && taxNo) rows.push(`<div class="pd-contact">السجل الضريبي: <span dir="ltr">${esc(taxNo)}</span></div>`);
+  return rows.join("");
+}
+
+/* ملاحظات حرة: فوق / وسط / آخر الورقة */
+function printNoteBlock(txt) {
+  if (!txt) return "";
+  return `<div class="pd-block">${printMultiline(txt)}</div>`;
 }
 
 function printHeadHtml(p, data) {
@@ -149,8 +173,9 @@ function printHeadHtml(p, data) {
   const title = data && data.title ? `<div class="pd-title">${esc(data.title)}</div>` : "";
   if (!(p.show_logo || name || title)) return "";
   const roll = printIsRoll(p.size);
+  const align = ["center", "end"].includes(p.logo_align) ? p.logo_align : "start";
   const mark = `<img class="pd-brand" src="${roll ? "img/logo-mark-black.png" : "img/logo-lockup-black.png"}" alt="El yaqeen ERP system" style="height:${roll ? 7 : 8}mm;width:auto;object-fit:contain">`;
-  return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}</div>${mark}</div>`;
+  return `<div class="pd-head pd-head-${align}">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${printContacts(p)}${title}</div>${mark}</div>`;
 }
 
 function printFootHtml(p, data) {
@@ -167,7 +192,12 @@ function printFootHtml(p, data) {
 }
 
 function printChrome(p, bodyHtml, data) {
-  return `<div class="pd${p && p.mono ? " pd-mono" : ""}">${printHeadHtml(p, data)}<div class="pd-body">${bodyHtml}</div>${printFootHtml(p, data)}</div>`;
+  return `<div class="pd${p && p.mono ? " pd-mono" : ""}">${printHeadHtml(p, data)}
+    ${printNoteBlock(p.notes_top)}
+    <div class="pd-body">${bodyHtml}</div>
+    ${printNoteBlock(p.notes_mid)}
+    ${printFootHtml(p, data)}
+    ${printNoteBlock(p.notes_bottom)}</div>`;
 }
 
 function printCopies(p) { return Math.max(1, Math.min(9, Number(p.copies) || 1)); }
@@ -377,9 +407,32 @@ function printOptsHtml(p, part) {
       <label class="field"><span>محتوى QR</span>${sel("qr_content", [["invoice", "رقم الفاتورة"], ["total", "الإجمالي"], ["store", "اسم وتليفون المحل"], ["url", "رابط النظام"], ["custom", "نص مخصص"]], p.qr_content)}</label>
       <label class="field"><span>حجم QR (مم)</span>${numIn("qr_size", p.qr_size)}</label>
     </div>
+    <div class="grid3" style="margin-top:10px">
+      <label class="field"><span>مقاس اللوجو (مم)</span><input data-p="logo_size" type="number" min="6" max="45" step="1" value="${esc(p.logo_size || (part === "receipt" ? 9 : 16))}"></label>
+      <label class="field"><span>مكان اللوجو</span>${sel("logo_align", [["start", "يمين"], ["center", "وسط"], ["end", "شمال"]], p.logo_align || "start")}</label>
+      <label class="field"><span>أرقام التواصل (سطر أو مفصولة بفاصلة)</span><input data-p="phones" dir="ltr" value="${esc(p.phones || "")}" placeholder="01000000000, 0223456789"></label>
+      <label class="field"><span>إظهار أرقام التواصل</span>${sel("show_phones", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_phones !== false))}</label>
+      <label class="field"><span>السجل / الرقم الضريبي</span><input data-p="tax_no" dir="ltr" value="${esc(p.tax_no || "")}" placeholder="اتركه فاضي لبيانات المحل"></label>
+      <label class="field"><span>إظهار السجل الضريبي</span>${sel("show_tax", [["true", "يظهر لو متسجل"], ["false", "مخفي"]], String(p.show_tax !== false))}</label>
+    </div>
+    <h3 style="font-size:14px;margin:16px 0 8px">ملاحظات وتعليمات حرة (أكتر من سطر)</h3>
+    <div class="grid3">
+      <label class="field"><span>فوق الورقة (قبل الأصناف)</span><textarea data-p="notes_top" rows="3">${esc(p.notes_top || "")}</textarea></label>
+      <label class="field"><span>تحت الأصناف (قبل الإجماليات)</span><textarea data-p="notes_mid" rows="3">${esc(p.notes_mid || "")}</textarea></label>
+      <label class="field"><span>آخر الورقة (تحت التذييل)</span><textarea data-p="notes_bottom" rows="3">${esc(p.notes_bottom || "")}</textarea></label>
+    </div>
+    ${part === "receipt" ? `<h3 style="font-size:14px;margin:16px 0 8px">بيانات الإيصال الحراري (الكاشير)</h3>
+    <div class="grid3">
+      <label class="field"><span>اليوم (مثال: الأحد)</span>${sel("show_day", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_day !== false))}</label>
+      <label class="field"><span>التاريخ</span>${sel("show_date", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_date !== false))}</label>
+      <label class="field"><span>الساعة</span>${sel("show_time", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_time !== false))}</label>
+      <label class="field"><span>اسم البائع / الكاشير</span>${sel("show_cashier", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_cashier !== false))}</label>
+      <label class="field"><span>اسم العميل</span>${sel("show_customer", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_customer !== false))}</label>
+      <label class="field"><span>رقم الفاتورة</span>${sel("show_invoice_no", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_invoice_no !== false))}</label>
+    </div>` : ""}
     <div class="grid2" style="margin-top:10px">
       <label class="field"><span>رابط اللوجو (اتركه فاضي لاسم المحل)</span><input data-p="logo_url" dir="ltr" value="${esc(p.logo_url || "")}" placeholder="https://.../logo.png"></label>
-      <label class="field"><span>نص التذييل (فاضي = تذييل المحل)</span><input data-p="footer_text" value="${esc(p.footer_text || "")}"></label>
+      <label class="field"><span>نص التذييل (لو فاضي بياخد «تذييل الإيصال» من الإعدادات ← عام)</span><input data-p="footer_text" value="${esc(p.footer_text || "")}"></label>
       <label class="field"><span>ملاحظات تُطبع تحت الفاتورة</span><input data-p="notes_text" value="${esc(p.notes_text || "")}" placeholder="مثال: البضاعة المباعة لا تُرد إلا خلال ١٤ يوم"></label>
       <label class="field"><span>نص QR المخصص</span><input data-p="qr_custom" value="${esc(p.qr_custom || "")}"></label>
     </div>`;

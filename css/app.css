@@ -472,3 +472,9 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 .pd-sum .pd-totals{flex:1 1 55%;width:auto;margin:0}
 .pd-sum .pd-tafqit{flex:1 1 45%;margin-top:0;align-self:flex-start}
 @media(max-width:70mm){.pd-sum{display:block}.pd-sum .pd-tafqit{margin-top:6px}}
+/* رأس المستند: مكان اللوجو + بيانات التواصل والملاحظات الحرة */
+.pd-head.pd-head-center{flex-direction:column;align-items:center;text-align:center;gap:3px}
+.pd-head.pd-head-end{flex-direction:row-reverse}
+.pd-contact{font-size:.8em;color:#4B5B55;line-height:1.45}
+.pd-block{font-size:.86em;color:#3F4E48;border:.2mm solid #DCE5E0;border-radius:2mm;padding:5px 8px;margin:6px 0;white-space:normal}
+.pd-block:empty{display:none}

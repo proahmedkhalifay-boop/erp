@@ -564,12 +564,30 @@ async function checkout(mount) {
 }
 
 function printReceipt(sale) {
-  const cfg = (cacheGet("store_settings") || [])[0] || {};
+  const pc = (typeof printCfg === "function" ? (printCfg().receipt || {}) : {});
+  const now = new Date();
+  const dayName = now.toLocaleDateString("ar-EG", { weekday: "long" });
+  const dateStr = now.toLocaleDateString("en-GB");
+  const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const me = (S.session && S.session.user) || {};
+  const cashier = me.full_name || me.username || "";
+  let custName = "";
+  if (sale.customer_id) {
+    const c = (cacheGet("customers") || []).find(x => x.id === sale.customer_id);
+    custName = (c && c.name) || "";
+  }
+  const row = (label, val, ltr) => `<div class="row-between"><span>${label}</span><b${ltr ? ' dir="ltr"' : ""}>${esc(val)}</b></div>`;
+  const meta = [
+    pc.show_day !== false ? row("اليوم", dayName) : "",
+    pc.show_date !== false ? row("التاريخ", dateStr, true) : "",
+    pc.show_time !== false ? row("الساعة", timeStr, true) : "",
+    pc.show_invoice_no !== false && sale.invoice_no ? row("فاتورة", sale.invoice_no, true) : "",
+    pc.show_customer !== false && custName ? row("العميل", custName) : "",
+    pc.show_cashier !== false && cashier ? row("الكاشير", cashier) : ""
+  ].join("");
   const lines = (sale.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td>${num(l.qty, 3)}</td><td>${money(l.qty * l.unit_price - l.discount)}</td></tr>`).join("");
   const html = `<div id="receipt" class="receipt">
-      ${cfg.receipt_phone ? `<p class="muted" dir="ltr">${esc(cfg.receipt_phone)}</p>` : ""}
-      ${cfg.receipt_address ? `<p class="muted">${esc(cfg.receipt_address)}</p>` : ""}
-      <p class="muted">فاتورة: ${esc(sale.invoice_no || "")} — ${esc(new Date().toLocaleString("en-GB"))}</p>
+      ${meta}
       <table><thead><tr><th>الصنف</th><th>كمية</th><th>إجمالي</th></tr></thead><tbody>${lines}</tbody></table>
       <div class="row-between"><span>قبل الخصم</span><b>${money(sale.sub || 0)}</b></div>
       <div class="row-between"><span>خصم</span><b>${money(sale.discount || 0)}</b></div>
@@ -577,7 +595,6 @@ function printReceipt(sale) {
     </div>`;
   printDoc("receipt", html, { title: "فاتورة بيع", invoice_no: sale.invoice_no || "", total: sale.total || 0 });
 }
-
 
 /* حاسبة سريعة جوه الكاشير */
 function openCalculator() {
