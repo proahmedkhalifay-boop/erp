@@ -450,6 +450,10 @@ function renderSettings(mount) {
   const isSuper = me.role === "super_admin";
   const canReset = isSuper || me.role === "store_manager";
   const stores = cacheGet("stores") || [];
+  // قائمة المحلات عند المالك بتتحمّل بعد الدخول — لو لسه فاضية نحمّلها ونعيد الرسم
+  if (isSuper && !stores.length) {
+    refreshAll(["stores"]).then(() => { if (cacheGet("stores").length) renderSettings(mount); }).catch(() => {});
+  }
   let storeKey = isSuper ? (LS.get("sm.adminStore", "") || (stores[0] && stores[0].id) || "") : storeId();
   if (isSuper && !stores.some(x => x.id === storeKey)) storeKey = (stores[0] && stores[0].id) || "";
   const s = ((cacheGet("store_settings") || []).find(x => x.store_id === storeKey)) || {};
