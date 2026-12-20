@@ -11,9 +11,9 @@ function sdStatusPill(s) {
 function sdKindLabel(k) { return k === "order" ? "أمر بيع" : "عرض سعر"; }
 
 async function loadSalesDocs(kind) {
-  const rows = await rest("sales_docs", { filters: "store_id=eq." + storeId() + "&kind=eq." + kind, order: "created_at.desc", limit: 300 });
+  const all = await rest("sales_docs", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 400 });
   const items = await rest("sales_doc_items", { filters: "store_id=eq." + storeId(), limit: 2000 });
-  return { rows, items };
+  return { rows: all.filter(d => d.kind === kind), items, all };
 }
 
 async function renderSalesDocs(mount) {
@@ -33,8 +33,9 @@ async function renderSalesDocs(mount) {
     const box = mount.querySelector("#sd-list");
     box.innerHTML = `<div class="muted" style="padding:10px">جارٍ التحميل…</div>`;
     try {
-      const { rows, items } = await loadSalesDocs(SD.kind);
-      SD.rows = rows; SD.items = items;
+      const { rows, items, all } = await loadSalesDocs(SD.kind);
+      SD.rows = rows; SD.items = items; SD.all = all;
+      const convertedIds = new Set((all || []).filter(x => x.kind === "order" && x.source_id).map(x => x.source_id));
       box.innerHTML = `<div class="table-wrap"><table>
         <thead><tr><th>رقم</th><th>التاريخ</th><th>العميل</th><th>الأصناف</th><th>الإجمالي</th><th>الحالة</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map(d => {
@@ -49,8 +50,9 @@ async function renderSalesDocs(mount) {
             <td style="white-space:nowrap">
               ${d.status === "draft" ? `<button class="btn btn-ghost btn-sm" data-edit="${d.id}">تعديل</button>` : ""}
               ${d.status === "draft" ? `<button class="btn btn-ghost btn-sm" data-confirm="${d.id}">تأكيد</button>` : ""}
-              ${d.kind === "quote" && d.status !== "invoiced" ? `<button class="btn btn-ghost btn-sm" data-toorder="${d.id}">→ أمر بيع</button>` : ""}
-              ${d.status === "confirmed" ? `<button class="btn btn-primary btn-sm" data-invoice="${d.id}">→ فاتورة</button>` : ""}
+              ${d.kind === "quote" && d.status !== "invoiced" && d.status !== "cancelled" && !convertedIds.has(d.id) ? `<button class="btn btn-ghost btn-sm" data-toorder="${d.id}">→ أمر بيع</button>` : ""}
+              ${d.kind === "quote" && convertedIds.has(d.id) ? `<span class="pill">اتحوّل لأمر بيع</span>` : ""}
+              ${d.kind === "order" && d.status === "confirmed" ? `<button class="btn btn-primary btn-sm" data-invoice="${d.id}">→ فاتورة</button>` : ""}
               ${d.status !== "invoiced" && d.status !== "cancelled" ? `<button class="icon-btn" data-cancel="${d.id}" title="إلغاء">✕</button>` : ""}
               <button class="icon-btn" data-print="${d.id}" title="طباعة">🖨</button>
             </td></tr>`;
