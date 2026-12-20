@@ -41,7 +41,7 @@ function renderDocuments(mount) {
           <td>${docBadge(d.status)}${d.status === "void" && d.void_reason ? `<div class="muted" style="font-size:11px">${esc(d.void_reason)}</div>` : ""}</td>
           <td><div class="row-actions">
             <button class="icon-btn" data-open="${i}" title="فتح">${ic("eye")}</button>
-            ${d.status !== "void" && d.doc_type === "sales" ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
+            ${d.status !== "void" && ["sales", "purchases", "vouchers"].includes(d.doc_type) ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
             ${d.status !== "void" ? `<button class="icon-btn" data-void="${i}" title="إلغاء">${ic("trash")}</button>` : ""}
           </div></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">مفيش مستندات في الفترة دي</div></td></tr>`;
       rowsEl.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openDoc(docs[+b.dataset.open], run));
@@ -113,10 +113,20 @@ async function voidDoc(d, after) {
 
 async function editDoc(d, after) {
   let lines = [], sale = {};
+  const isPurchase = d.doc_type === "purchases";
+  const isVoucher = d.doc_type === "vouchers";
   try {
-    lines = await rest("sale_items", { filters: "sale_id=eq." + d.id, limit: 200 });
-    sale = (await rest("sales", { filters: "id=eq." + d.id }))[0] || {};
-  } catch (e) { toast("محتاج نت لتحميل الفاتورة", "err"); return; }
+    if (isPurchase) {
+      lines = await rest("purchase_items", { filters: "purchase_id=eq." + d.id, limit: 200 });
+      sale = (await rest("purchases", { filters: "id=eq." + d.id }))[0] || {};
+    } else if (isVoucher) {
+      sale = (await rest("vouchers", { filters: "id=eq." + d.id }))[0] || {};
+    } else {
+      lines = await rest("sale_items", { filters: "sale_id=eq." + d.id, limit: 200 });
+      sale = (await rest("sales", { filters: "id=eq." + d.id }))[0] || {};
+    }
+  } catch (e) { toast("محتاج نت لتحميل المستند", "err"); return; }
+  if (isVoucher) { return editVoucher(d, sale, after); }
   const items = cacheGet("items");
   const m = modal({
     title: "تعديل " + (d.doc_no || ""),
@@ -172,10 +182,32 @@ async function editDoc(d, after) {
       }))
     };
     try {
-      const r = await rpc("api_doc_update", { p_type: "sales", p_id: d.id, p: payload });
+      const r = await rpc("api_doc_update", { p_type: isPurchase ? "purchases" : "sales", p_id: d.id, p: payload });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التعديل");
       m.close(); toast("تم تعديل الفاتورة وعكس الأثر القديم ✅");
-      await refreshAll(["items", "item_stock", "sales", "cash_movements"]);
+      await refreshAll(["items", "item_stock", "sales", "purchases", "cash_movements"]);
+      if (after) after();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+
+async function editVoucher(d, v, after) {
+  const m = modal({
+    title: "تعديل " + (v.voucher_no || ""),
+    body: `<p class="muted">تعديل المبلغ بيعكس حركة الخزينة القديمة ويطبّق الجديدة.</p>
+      <label class="field"><span>المبلغ</span><input id="ev-amount" type="number" step="0.01" value="${v.amount}"></label>
+      <label class="field"><span>ملاحظات</span><input id="ev-note" value="${esc(v.note || "")}"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ</button>`
+  });
+  m.foot.querySelector("[data-save]").onclick = async () => {
+    const amount = Number(m.body.querySelector("#ev-amount").value || 0);
+    if (amount <= 0) { toast("المبلغ لازم يكون أكبر من صفر", "err"); return; }
+    try {
+      const r = await rpc("api_doc_update", { p_type: "vouchers", p_id: d.id, p: { amount, note: m.body.querySelector("#ev-note").value } });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التعديل");
+      m.close(); toast("تم تعديل السند ✅");
+      await refreshAll(["cash_movements"]);
       if (after) after();
     } catch (e) { toast(e.message, "err"); }
   };
