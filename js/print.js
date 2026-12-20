@@ -149,7 +149,7 @@ function printHeadHtml(p, data) {
   const title = data && data.title ? `<div class="pd-title">${esc(data.title)}</div>` : "";
   if (!(p.show_logo || name || title)) return "";
   const roll = printIsRoll(p.size);
-  const mark = `<img class="pd-brand" src="${roll ? "img/icon-192.png" : "img/logo-lockup.png"}" alt="El yaqeen ERP system" style="height:${roll ? 8 : 9}mm;width:auto;object-fit:contain">`;
+  const mark = `<img class="pd-brand" src="${roll ? "img/logo-mark-black.png" : "img/logo-lockup-black.png"}" alt="El yaqeen ERP system" style="height:${roll ? 7 : 8}mm;width:auto;object-fit:contain">`;
   return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}</div>${mark}</div>`;
 }
 

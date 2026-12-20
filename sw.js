@@ -1,7 +1,7 @@
-const CACHE = "sm-erp-20261223pn";
+const CACHE = "sm-erp-20261223pp";
 const ASSETS = [
   "./", "./index.html", "./customer.html", "./css/app.css", "./manifest.json", "./icon.svg",
-  "./img/logo-icon.png", "./img/logo-lockup.png", "./img/icon-192.png", "./img/icon-512.png", "./img/icon-180.png", "./img/icon-32.png", "./js/config.js", "./js/core.js", "./js/login.js", "./js/entities.js", "./js/crud.js",
+  "./img/logo-icon.png", "./img/logo-lockup.png", "./img/logo-lockup-black.png", "./img/logo-mark-black.png", "./img/icon-192.png", "./img/icon-512.png", "./img/icon-180.png", "./img/favicon.ico", "./js/config.js", "./js/core.js", "./js/login.js", "./js/entities.js", "./js/crud.js",
   "./js/items-io.js", "./js/items.js", "./js/pos.js", "./js/invoices.js", "./js/documents.js",
   "./js/lowstock.js", "./js/reports.js", "./js/money.js", "./js/ops.js", "./js/admin.js",
   "./js/prices.js", "./js/po.js", "./js/transfers.js", "./js/expiry.js", "./js/audit.js",
