@@ -175,13 +175,14 @@ function renderInvoiceScreen(mount, kind) {
     try {
       let r;
       if (isSale) {
-        const paidNow = paidEl ? Number(paidEl.value || 0) : t.total;
+        const paidNow = Math.min(paidEl ? Number(paidEl.value || 0) : t.total, t.total);
+        const rest2 = Math.round((t.total - paidNow) * 100) / 100;
         payload.customer_id = INV.customerId;
-        payload.payment_method = paidNow >= t.total ? "cash" : "credit";
-        payload.paid = Math.min(paidNow, t.total);
-        payload.payments = paidNow > 0
-          ? [{ method: paidNow >= t.total ? "cash" : "credit", amount: Math.min(paidNow, t.total), account_id: payload.account_id }]
-          : [];
+        payload.payment_method = paidNow <= 0 ? "credit" : (rest2 > 0 ? "mixed" : "cash");
+        payload.paid = paidNow;
+        payload.payments = [];
+        if (paidNow > 0) payload.payments.push({ method: "cash", amount: paidNow, account_id: payload.account_id });
+        if (rest2 > 0) payload.payments.push({ method: "credit", amount: rest2 });
         r = await rpc("api_post_sale", { p: payload });
       } else if (isPurchase) {
         payload.supplier_id = INV.supplierId;
