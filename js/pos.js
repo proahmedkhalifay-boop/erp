@@ -288,7 +288,16 @@ function renderPOS(mount) {
   };
   if (discEl) discEl.oninput = applyDisc;
   if (discTypeEl) discTypeEl.onchange = applyDisc;
-  mount.querySelector("#pos-customer").onchange = (e) => {
+  const posCustSel = mount.querySelector("#pos-customer");
+  if (posCustSel && typeof addQuickBtn === "function") {
+    addQuickBtn(posCustSel, "customers", (row) => {
+      posCustSel.value = row.id; CART.customerId = row.id;
+      const cust2 = row, plSel2 = mount.querySelector("#pos-pricelist");
+      if (cust2.price_list_id && plSel2) { plSel2.value = cust2.price_list_id; applyPriceList(); }
+      loadLoyalty();
+    });
+  }
+  posCustSel.onchange = (e) => {
     CART.customerId = e.target.value || null;
     const cust = cacheGet("customers").find(c => c.id === CART.customerId);
     const plSel = mount.querySelector("#pos-pricelist");

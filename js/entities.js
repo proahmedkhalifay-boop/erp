@@ -63,8 +63,9 @@ const ENTITIES = {
   },
   customers: {
     table: "customers", title: "العملاء", icon: "users",
-    sub: "العملاء وأرصدتهم الافتتاحية",
+    sub: "العملاء وأرصدتهم الافتتاحية — الكود بيتولد تلقائي (CUST001)",
     fields: [
+      { key: "code", label: "الكود", type: "text" },
       { key: "name", label: "اسم العميل", type: "text", required: true },
       { key: "phone", label: "تليفون", type: "text" },
       { key: "address", label: "العنوان", type: "text", hideInTable: true },
@@ -76,8 +77,9 @@ const ENTITIES = {
   },
   suppliers: {
     table: "suppliers", title: "الموردين", icon: "truck",
-    sub: "الموردين وأرصدتهم الافتتاحية",
+    sub: "الموردين وأرصدتهم الافتتاحية — الكود بيتولد تلقائي (SUP001)",
     fields: [
+      { key: "code", label: "الكود", type: "text" },
       { key: "name", label: "اسم المورد", type: "text", required: true },
       { key: "phone", label: "تليفون", type: "text" },
       { key: "address", label: "العنوان", type: "text", hideInTable: true },
