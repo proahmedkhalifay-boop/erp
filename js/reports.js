@@ -257,7 +257,8 @@ async function renderReportDetail(mount, key) {
 
   const meta = () => {
     const f = mount.querySelector("#rep-from"), t = mount.querySelector("#rep-to");
-    const period = f && t ? `الفترة: ${f.value} → ${t.value}` : `تاريخ: ${today()}`;
+    const sl = (v) => (v && v.length === 10 ? v.slice(8, 10) + "/" + v.slice(5, 7) + "/" + v.slice(0, 4) : v);
+    const period = f && t ? `الفترة: ${sl(f.value)} → ${sl(t.value)}` : `تاريخ: ${sl(today())}`;
     mount.querySelector("#rep-meta").textContent = `${period} · طُبع في ${fmtDT(new Date().toISOString())}`;
   };
 

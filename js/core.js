@@ -70,7 +70,15 @@ function modal({ title, body, footer, wide }) {
       ${footer ? `<div class="modal-foot">${footer}</div>` : ""}
     </div>`;
   $("#modal-root").appendChild(back);
-  const close = () => back.remove();
+  // مساحة سفلية في جسم النموذج تساوي ارتفاع شريط الأزرار عشان آخر عنصر يبان كامل فوقه
+  const footEl = $(".modal-foot", back), bodyEl = $(".modal-body", back);
+  const padForFoot = () => {
+    if (!footEl || !bodyEl) return;
+    bodyEl.style.paddingBottom = (footEl.offsetHeight + 18) + "px";
+  };
+  padForFoot();
+  window.addEventListener("resize", padForFoot);
+  const close = () => { window.removeEventListener("resize", padForFoot); back.remove(); };
   back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-close]")) close(); });
   return { el: back, body: $(".modal-body", back), foot: $(".modal-foot", back), close };
 }
