@@ -276,6 +276,7 @@ function renderSettings(mount) {
     <div class="tabs" id="set-tabs">
       <button class="tab active" data-tab="general">عام وباركود</button>
       <button class="tab" data-tab="screens">إعدادات الشاشات</button>
+      ${canReset ? `<button class="tab" data-tab="backup">النسخ الاحتياطي</button>` : ""}
       ${canReset ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
     </div>
     <div id="set-body"></div>`;
@@ -364,6 +365,55 @@ function renderSettings(mount) {
     });
   };
 
+  const drawBackup = () => {
+    body.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("folder")} نسخة احتياطية</h3></div>
+        <div class="panel-body" style="padding:16px">
+          <p class="muted">تنزيل نسخة كاملة من بيانات المحل (أصناف، فواتير، مرتجعات، خزينة، سندات، فترات، إعدادات) في ملف واحد.</p>
+          <button class="btn btn-primary btn-sm" id="bk-download">تنزيل نسخة احتياطية</button>
+          ${isSuper ? `<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+          <p class="muted">استعادة نسخة على محل جديد: اختر ملف النسخة، واكتب كود واسم المحل الجديد.</p>
+          <input type="file" id="bk-file" accept=".json" style="margin-bottom:10px">
+          <div class="grid2">
+            <label class="field"><span>كود المحل الجديد</span><input id="bk-code" placeholder="SM010"></label>
+            <label class="field"><span>اسم المحل الجديد</span><input id="bk-name" placeholder="فرع جديد"></label>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="bk-restore" disabled>استعادة النسخة</button>` : ""}
+        </div></div>`;
+    body.querySelector("#bk-download").onclick = async () => {
+      try {
+        const r = await rpc("api_backup_store", { p_store: storeKey || null });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر إنشاء النسخة");
+        const blob = new Blob([JSON.stringify(r, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "backup-" + (storeKey ? storeKey.slice(0, 8) : "store") + "-" + today() + ".json";
+        document.body.appendChild(a); a.click(); a.remove();
+        toast("تم تنزيل النسخة الاحتياطية ✅");
+      } catch (e) { toast(e.message, "err"); }
+    };
+    if (!isSuper) return;
+    let parsed = null;
+    body.querySelector("#bk-file").onchange = async (ev) => {
+      const f = ev.target.files[0];
+      if (!f) return;
+      try { parsed = JSON.parse(await f.text()); body.querySelector("#bk-restore").disabled = false; toast("تم قراءة الملف — اكتب كود واسم المحل"); }
+      catch (e) { parsed = null; toast("الملف مش نسخة صحيحة", "err"); }
+    };
+    body.querySelector("#bk-restore").onclick = async () => {
+      const code = body.querySelector("#bk-code").value.trim(), name = body.querySelector("#bk-name").value.trim();
+      if (!parsed || !code || !name) { toast("اختار الملف واكتب الكود والاسم", "err"); return; }
+      const ok = await typedConfirm("استعادة", "هيتم إنشاء محل جديد بالكود " + code + " ونسخ كل بيانات النسخة عليه. العملية مش بتمس المحل الأصلي.", "استعادة");
+      if (!ok) return;
+      try {
+        const r = await rpc("api_restore_store", { p_backup: parsed, p_code: code, p_name: name });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الاستعادة");
+        toast("تمت الاستعادة ✅ محل " + r.code);
+        await refreshAll(["stores"]);
+        route();
+      } catch (e) { toast(e.message, "err"); }
+    };
+  };
+
   const drawDanger = () => {
     const actions = [
       { mode: "sales", title: "تصفير عمليات البيع والشراء", desc: "يمسح فواتير البيع والمشتريات والمرتجعات، ويشيل تأثيرها من المخزون والخزينة. الأصناف والعملاء والموردين بيفضلوا.", btn: "تصفير البيع والشراء" },
@@ -390,7 +440,12 @@ function renderSettings(mount) {
     });
   };
 
-  const draw = tab => { if (tab === "screens") drawScreens(); else if (tab === "danger") drawDanger(); else drawGeneral(); };
+  const draw = tab => {
+    if (tab === "screens") drawScreens();
+    else if (tab === "backup") drawBackup();
+    else if (tab === "danger") drawDanger();
+    else drawGeneral();
+  };
   mount.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
     mount.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === b));
     draw(b.dataset.tab);

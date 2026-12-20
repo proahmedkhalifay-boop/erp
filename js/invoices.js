@@ -29,6 +29,7 @@ function renderInvoiceScreen(mount, kind) {
             <select id="inv-wh">${cacheGet("warehouses").map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
           ${isPurchase ? `<label class="field"><span>الخزينة / الحساب</span>
             <select id="inv-acc">${cacheGet("accounts").filter(a => a.active !== false).map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>` : `<div></div>`}
+          <label class="field"><span>تاريخ المستند</span><input id="inv-date" type="date" value="${today()}"></label>
           <label class="field"><span>القسم</span>
             <select id="inv-cat"><option value="">كل الأقسام</option>${cacheGet("categories").map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
         </div>
@@ -112,6 +113,12 @@ function renderInvoiceScreen(mount, kind) {
         r = await rpc("api_post_return", { p: payload });
       }
       if (!r || !r.ok) { toast((r && r.message) || "تعذر الترحيل", "err"); return; }
+      const dEl = mount.querySelector("#inv-date");
+      if (dEl && dEl.value && dEl.value !== today()) {
+        const type = isPurchase ? "purchases" : "returns";
+        const docId = isPurchase ? r.purchase_id : r.return_id;
+        try { await rpc("api_set_doc_date", { p_type: type, p_id: docId, p_date: dEl.value }); } catch (e) { toast("اترحلت بس التاريخ ما اتظبطش", "warn"); }
+      }
       toast("تم الترحيل ✅ " + (r.invoice_no || ""));
       invClear(kind); route();
       refreshAll(["items", "item_stock", "suppliers", "customers"]);

@@ -9,6 +9,8 @@ async function renderAccounts(mount) {
     <div class="panel"><div class="panel-head"><h3>${ic("wallet")} السندات</h3><div class="spacer"></div>
       <div class="toolbar">
         ${canManage ? `<button class="btn btn-ghost btn-sm" id="acc-new">${ic("plus")} حساب جديد</button>` : ""}
+        <button class="btn btn-ghost btn-sm" id="v-settle-cust">تحصيل من عميل</button>
+        <button class="btn btn-ghost btn-sm" id="v-settle-sup">دفع لمورد</button>
         <button class="btn btn-primary btn-sm" id="v-receipt">سند قبض</button>
         <button class="btn btn-danger btn-sm" id="v-payment">سند صرف</button>
       </div></div>
@@ -90,6 +92,34 @@ async function renderAccounts(mount) {
     };
   };
 
+  const settle = (partyType) => {
+    const list = partyType === "customer" ? cacheGet("customers") : cacheGet("suppliers");
+    const md = modal({
+      title: partyType === "customer" ? "تحصيل من عميل" : "دفع لمورد",
+      body: `<label class="field"><span>${partyType === "customer" ? "العميل" : "المورد"}</span>
+          <select id="st-party">${list.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
+        <div class="grid2">
+          <label class="field"><span>المبلغ</span><input id="st-amount" type="number" step="0.01" value="0"></label>
+          <label class="field"><span>الحساب</span><select id="st-acc">${accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
+        </div>
+        <label class="field"><span>ملاحظات</span><input id="st-note"></label>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ</button>`
+    });
+    md.foot.querySelector("[data-save]").onclick = async () => {
+      const amount = Number(md.body.querySelector("#st-amount").value || 0);
+      if (amount <= 0) { toast("اكتب مبلغ أكبر من صفر", "err"); return; }
+      try {
+        const r = await rpc("api_settle_party", { p_party_type: partyType, p_party_id: md.body.querySelector("#st-party").value,
+          p_amount: amount, p_account_id: md.body.querySelector("#st-acc").value, p_mode: "cash", p_note: md.body.querySelector("#st-note").value });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+        md.close();
+        toast(`تم ${partyType === "customer" ? "التحصيل" : "الدفع"} ${money(r.applied)} — سند ${r.voucher_no}` + (r.unapplied > 0 ? ` (متبقي غير موزع ${money(r.unapplied)})` : ""));
+        await load();
+      } catch (e) { toast(e.message, "err"); }
+    };
+  };
+  mount.querySelector("#v-settle-cust").onclick = () => settle("customer");
+  mount.querySelector("#v-settle-sup").onclick = () => settle("supplier");
   mount.querySelector("#v-receipt").onclick = () => openVoucher("receipt");
   mount.querySelector("#v-payment").onclick = () => openVoucher("payment");
   const newBtn = mount.querySelector("#acc-new");
