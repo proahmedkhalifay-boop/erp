@@ -206,7 +206,9 @@ async function refreshAll(tables) {
   for (const t of list) {
     try { await refreshTable(t); ok++; } catch (e) { /* أوفلاين — نكمل بالكاش */ }
   }
-  setNet(ok > 0);
+  // نجاح أي جدول = متصل. فشل الكل مش دليل انقطاع (ممكن 429 أو طلب اتقطع) → نسأل فحص الاتصال
+  if (ok > 0) setNet(true);
+  else probeNet();
   await flushOutbox();
   return ok;
 }
