@@ -536,7 +536,7 @@ async function creditGate(customerId, dueAmt) {
       footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="cc-go">كمّل البيع</button>`
     });
     m.foot.querySelector("#cc-go").onclick = () => { m.close(); resolve(true); };
-    m.body.querySelector("[data-close]").onclick = () => { m.close(); resolve(false); };
+    m.foot.querySelector("[data-close]").onclick = () => { m.close(); resolve(false); };
   });
   if (!go) return { ok: false };
   try { await rpc("api_credit_alert_log", { p_customer_id: customerId, p_amount: dueAmt, p_over_by: r.over_by }); } catch (e) {}
