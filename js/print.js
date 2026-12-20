@@ -174,8 +174,8 @@ function printHeadHtml(p, data) {
   if (!(p.show_logo || name || title)) return "";
   const roll = printIsRoll(p.size);
   const align = ["center", "end"].includes(p.logo_align) ? p.logo_align : "start";
-  const mark = `<img class="pd-brand" src="${roll ? "img/logo-mark-black.png" : "img/logo-lockup-black.png"}" alt="El yaqeen ERP system" style="height:${roll ? 7 : 8}mm;width:auto;object-fit:contain">`;
-  return `<div class="pd-head pd-head-${align}">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${printContacts(p)}${title}</div>${mark}</div>`;
+  // علامة المنصة بتتشال من الورقة: لو المحل مش رافع لوجو يظهر بديل واحد بس (أول حرف من اسم المحل)
+  return `<div class="pd-head pd-head-${align}">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${printContacts(p)}${title}</div></div>`;
 }
 
 function printFootHtml(p, data) {
