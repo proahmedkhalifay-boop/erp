@@ -132,6 +132,7 @@ function sdEditor(mount, kind, doc, lines, after) {
           ${items.map(i => `<option value="${esc(i.id)}">${esc(i.name)} — ${money(i.sale_price)}</option>`).join("")}
         </select></label>
         <label class="field"><span>الكمية</span><input id="sd-qty" type="number" step="0.001" value="1"></label>
+        <label class="field"><span>الوحدة</span><select id="sd-unit"></select></label>
       </div>
       <button class="btn btn-ghost btn-sm" id="sd-add" style="margin-top:8px">+ إضافة صنف</button>
       <div class="table-wrap" style="margin-top:12px"><table id="sd-lines"></table></div>
@@ -159,14 +160,28 @@ function sdEditor(mount, kind, doc, lines, after) {
     t.querySelectorAll("[data-d]").forEach(el => el.onchange = () => { draft[+el.dataset.d].discount = Number(el.value || 0); drawLines(); });
   };
 
+  const unitSel = m.body.querySelector("#sd-unit");
+  const fillUnits = () => {
+    if (!unitSel) return;
+    const id = m.body.querySelector("#sd-item").value;
+    const us = (cacheGet("item_units") || []).filter(u => u.item_id === id);
+    unitSel.innerHTML = us.length
+      ? us.map(u => `<option value="${esc(u.id)}">${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""}</option>`).join("")
+      : `<option value="">الوحدة الأساسية</option>`;
+  };
+  m.body.querySelector("#sd-item").onchange = fillUnits;
+  fillUnits();
   m.body.querySelector("#sd-add").onclick = () => {
     const id = m.body.querySelector("#sd-item").value;
     const qty = Number(m.body.querySelector("#sd-qty").value || 1);
     if (!id || qty <= 0) { toast("اختار صنف وكمية", "err"); return; }
     const it = items.find(x => x.id === id) || {};
-    const ex = draft.find(l => l.item_id === id);
+    const iu = unitSel && unitSel.value ? (cacheGet("item_units") || []).find(u => u.id === unitSel.value) : null;
+    const factor = iu ? Number(iu.factor || 1) : 1;
+    const price = iu && iu.sale_price != null ? Number(iu.sale_price) : Number(it.sale_price || 0) * factor;
+    const ex = draft.find(l => l.item_id === id && (l.unit_id || null) === (iu ? iu.unit_id : null));
     if (ex) ex.qty = Math.round((ex.qty + qty) * 1000) / 1000;
-    else draft.push({ item_id: id, unit_id: null, qty, factor: 1, unit_price: Number(it.sale_price || 0), discount: 0, tax: 0 });
+    else draft.push({ item_id: id, unit_id: iu ? iu.unit_id : null, qty, factor, unit_price: price, discount: 0, tax: 0 });
     drawLines();
   };
 
