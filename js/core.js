@@ -153,6 +153,19 @@ function cacheMerge(table, rows) {
 
 function cacheRemove(table, id) { cacheSet(table, cacheGet(table).filter(r => r.id !== id)); }
 
+function scopeIds(table) {
+  const u = (S.session && S.session.user) || {};
+  if (u.role === "super_admin" || u.role === "store_manager") return null;
+  const ids = table === "warehouses" ? u.warehouse_ids : (table === "accounts" ? u.account_ids : null);
+  return (Array.isArray(ids) && ids.length) ? ids : null;
+}
+
+function scopeFilter(table, rows) {
+  const ids = scopeIds(table);
+  if (!ids) return rows;
+  return (rows || []).filter(r => ids.includes(r.id));
+}
+
 function storeId() { return S.session && S.session.store ? S.session.store.id : null; }
 
 async function refreshTable(table) {
@@ -162,6 +175,7 @@ async function refreshTable(table) {
   let rows;
   try { rows = await rest(table, { filters, order: "created_at.asc", limit: 2000 }); }
   catch (e) { rows = await rest(table, { filters, limit: 2000 }); }
+  rows = scopeFilter(table, rows);
   cacheSet(table, rows);
   return rows;
 }
