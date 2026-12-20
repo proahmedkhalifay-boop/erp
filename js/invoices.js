@@ -137,8 +137,12 @@ function renderInvoiceScreen(mount, kind) {
       discount: t.disc, discount_type: INV.discountType, discount_value: Number(INV.discountValue || 0),
       addition_type: INV.additionType, addition_value: Number(INV.additionValue || 0),
       notes: mount.querySelector("#inv-reason").value || null,
-      items: INV.lines.map(l => ({ item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
-        unit_price: l.unit_price, discount: Number(l.discount || 0), addition: Number(l.addition || 0) }))
+      items: INV.lines.map(l => {
+        const line = { item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
+          unit_price: l.unit_price, discount: Number(l.discount || 0), addition: Number(l.addition || 0) };
+        if (l.serials && l.serials.length) line.serials = l.serials;
+        return line;
+      })
     };
     try {
       let r;
@@ -217,7 +221,9 @@ function drawInv() {
       <td><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
       <td><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>
       <td><b>${money(lineTotal)}</b></td>
-      <td><button class="icon-btn" data-x="${i}">${ic("trash", 14)}</button></td>
+      <td>${(cacheGet("items").find(x => x.id === l.item_id) || {}).track_serials && INV.kind === "purchase"
+        ? `<button class="btn btn-ghost btn-sm" data-ser="${i}">سيريال ${(l.serials || []).length}/${Math.ceil(l.qty)}</button>` : ""}
+        <button class="icon-btn" data-x="${i}">${ic("trash", 14)}</button></td>
     </tr>`;
   }).join("") || `<tr><td colspan="7"><div class="empty">مفيش أصناف — استخدم البحث فوق</div></td></tr>`;
   const paint = () => {
@@ -244,6 +250,7 @@ function drawInv() {
     inp.oninput = () => { INV.lines[+inp.dataset.la].addition = Number(inp.value || 0); paint(); };
     inp.onchange = () => { INV.lines[+inp.dataset.la].addition = Number(inp.value || 0); drawInv(); };
   });
+  tb.querySelectorAll("[data-ser]").forEach(b => b.onclick = () => invPickSerials(+b.dataset.ser));
   tb.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { INV.lines.splice(+b.dataset.x, 1); drawInv(); });
   paintSummary();
 }
@@ -263,4 +270,24 @@ async function loadInvList(mount, kind) {
         <td>${money(r.paid || 0)}</td>
         <td>${money(r.due || 0)}</td></tr>`).join("") || `<tr><td colspan="5"><div class="empty">مفيش فواتير</div></td></tr>`;
   } catch (e) { box.innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت لعرض الفواتير</div></td></tr>`; }
+}
+
+/* استلام سيريالات لسطر شراء: لصق قائمة بعدد الكمية */
+function invPickSerials(idx) {
+  const line = INV.lines[idx];
+  if (!line) return;
+  const need = Math.ceil(Number(line.qty || 0));
+  const m = modal({
+    title: `سيريالات — ${line.name}`,
+    body: `<p class="muted">المطلوب ${need} سيريال (سطر لكل سيريال أو مفصولة بفاصلة).</p>
+      <label class="field"><span>السيريالات</span>
+        <textarea id="is-list" rows="6" dir="ltr" placeholder="356789012345678">${esc((line.serials || []).join("\n"))}</textarea></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="is-ok">تأكيد</button>`
+  });
+  m.foot.querySelector("#is-ok").onclick = () => {
+    const list = m.body.querySelector("#is-list").value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
+    if (list.length !== need) { toast(`لازم ${need} سيريال بالظبط (كتبت ${list.length})`, "err"); return; }
+    INV.lines[idx].serials = list;
+    m.close(); drawInv();
+  };
 }
