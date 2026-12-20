@@ -490,3 +490,5 @@ body[data-ctx="journal"] .tab.active{color:#334155}
   box-shadow:-1px 0 0 var(--line,#e5e7eb);
 }
 .tbl-sticky-actions .row-actions{flex-wrap:nowrap}
+
+.btn-danger:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
