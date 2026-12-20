@@ -26,6 +26,7 @@ function cartTotals() {
 }
 
 function renderPOS(mount) {
+  refreshPrintSettingsSoon();
   // لو الأصناف لسه ما اتحملتش (أول دخول أو نت بطيء) نحمّلها الأول وبعدين نرسم
   if (!cacheGet("items").length && !window.__posLoading) {
     window.__posLoading = true;
@@ -561,6 +562,11 @@ async function checkout(mount) {
     drawCart();
     if (screenCfg("pos").auto_print !== false) printReceipt(snapshot);
   }
+}
+
+/* نحدّث إعدادات الطباعة والمحل عند فتح الكاشير عشان أول إيصال يطلع بالإعدادات الصح */
+function refreshPrintSettingsSoon() {
+  try { refreshAll(["screen_settings", "store_settings"]).then(() => { try { printApply(); } catch (e) {} }).catch(() => {}); } catch (e) {}
 }
 
 function printReceipt(sale) {
