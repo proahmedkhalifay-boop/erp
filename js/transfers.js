@@ -51,8 +51,10 @@ async function renderTransfers(mount) {
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الترحيل");
         toast("التحويل اترحّل ✅");
         const t = (cacheGet("transfers") || []).find(x => x.id === tr.dataset.id);
-        printTransferReceipt(t, (cacheGet("transfer_items") || []).filter(l => l.transfer_id === tr.dataset.id), kind, whs, accs, items);
-        renderTransfers(mount);
+        const lines = (cacheGet("transfer_items") || []).filter(l => l.transfer_id === tr.dataset.id);
+        await refreshAll(["transfers", "transfer_items", "item_stock"]);
+        await renderTransfers(mount);
+        setTimeout(() => printTransferReceipt(t, lines, kind, whs, accs, items), 400);
       } catch (e) { toast(e.message, "err"); }
     });
     container.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => {
@@ -117,10 +119,12 @@ async function renderTransfers(mount) {
         if (!posted || !posted.ok) throw new Error((posted && posted.message) || "تعذر الترحيل");
         toast("التحويل " + saved.transfer_no + " اترحّل ✅");
         await refreshAll(["transfers", "transfer_items", "item_stock"]);
-        printTransferReceipt({ transfer_no: saved.transfer_no, received_by: body.querySelector("#tr-recv").value,
+        const receiptData = { transfer_no: saved.transfer_no, received_by: body.querySelector("#tr-recv").value,
           from_warehouse_id: body.querySelector("#tr-from").value, to_warehouse_id: body.querySelector("#tr-to").value,
-          created_at: new Date().toISOString() }, rows.map(r => ({ item_id: r.item_id, qty: r.qty })), "warehouse", whs, accs, items);
-        renderTransfers(mount);
+          created_at: new Date().toISOString() };
+        const receiptLines = rows.map(r => ({ item_id: r.item_id, qty: r.qty }));
+        await renderTransfers(mount);
+        setTimeout(() => printTransferReceipt(receiptData, receiptLines, "warehouse", whs, accs, items), 400);
       } catch (e) { toast(e.message, "err"); }
     };
     drawRows(); wireList(body, "warehouse");
