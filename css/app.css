@@ -146,7 +146,12 @@ td.wrap{white-space:normal;min-width:200px}
   .sidebar.open{transform:none}
   .only-mobile{display:inline-flex}
   .page{padding:14px}
-  .topbar{padding:12px 14px}
+  .topbar{padding:12px 14px;gap:8px}
+  .topbar h2{font-size:16px}
+  .search{flex:1;min-width:0}
+  .search input{min-width:0;width:100%;font-size:13px;padding:8px 30px 8px 10px}
+  .top-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .top-actions .pill{font-size:11px;padding:5px 9px}
   .grid2,.grid3,.grid4{grid-template-columns:1fr}
   .search input{min-width:150px}
   /* جداول طويلة على الموبايل: سكرول أفقي + خط أصغر + أعمدة ثانوية تختفي */
