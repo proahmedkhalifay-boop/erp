@@ -33,6 +33,7 @@ const NAV = [
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "ledger", label: "المحاسبة (قيود مزدوجة)", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "serials", label: "الأرقام التسلسلية", icon: "box", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "assets", label: "الأصول والإهلاك", icon: "buildings", roles: ["super_admin","store_manager","accountant"] },
   { id: "reports", label: "التقارير", icon: "chart", roles: ["super_admin","store_manager","accountant"] },
   { id: "alerts", label: "إشعارات الاستحقاقات", icon: "alert", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "periods", label: "الفترات المالية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
@@ -99,12 +100,12 @@ const NAV_PERM = {
   pos: "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  ledger: "reports.view", serials: "stocktake.do", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
+  ledger: "reports.view", serials: "stocktake.do", assets: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
 const NAV_FEATURE = {
   salesdocs: "salesdocs", availability: "availability", alerts: "alerts", "cost-centers": "cost_centers",
-  ledger: "ledger", serials: "serials", promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
+  ledger: "ledger", serials: "serials", assets: "assets", promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
   expiry: "expiry", transfers: "transfers", reorder: "reorder", recurring: "recurring", bank: "bank"
 };
 
@@ -222,6 +223,7 @@ function route() {
     audit: ["سجل التعديلات", "كل حركة ومن عدّلها"],
     ledger: ["المحاسبة", "شجرة الحسابات والقيود وميزان المراجعة والمركز المالي"],
     serials: ["الأرقام التسلسلية", "IMEI / سيريال + الضمان"],
+    assets: ["الأصول والإهلاك", "سجل الأصول والإهلاك الشهري والاستبعاد"],
     "admin-stores": ["المحلات", "إدارة كل المحلات على النظام"],
     "admin-plans": ["الباقات", "حدود المستخدمين والمخازن"]
   };
@@ -255,6 +257,7 @@ function route() {
   if (key === "audit") return renderAudit(page);
   if (key === "ledger") return renderLedger(page, param);
   if (key === "serials") return renderSerials(page);
+  if (key === "assets") return renderAssets(page);
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
   if (key === "prices") return renderPriceLists(page);
@@ -374,6 +377,7 @@ const SCREEN_DEFS = [
     { k: "bank", label: "التسوية البنكية", def: true },
     { k: "ledger", label: "المحاسبة (قيود مزدوجة)", def: true },
     { k: "serials", label: "الأرقام التسلسلية (IMEI/سيريال)", def: true },
+    { k: "assets", label: "الأصول والإهلاك", def: true },
     { k: "customer_display", label: "شاشة العميل على جهاز تاني", def: true },
     { k: "offline", label: "العمل أوفلاين ومزامنة لاحقة", def: true }
   ]},
