@@ -483,3 +483,10 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 .table-box table{margin:0}
 .table-box thead th{position:sticky;top:0;z-index:2}
 .panel-body > .table-box:last-child{margin-bottom:4px}
+
+/* عمود الأزرار يفضل ظاهر دايمًا في جداول الإدارة */
+.tbl-sticky-actions td:last-child, .tbl-sticky-actions th:last-child{
+  position:sticky; left:0; background:var(--card,#fff); z-index:2;
+  box-shadow:-1px 0 0 var(--line,#e5e7eb);
+}
+.tbl-sticky-actions .row-actions{flex-wrap:nowrap}

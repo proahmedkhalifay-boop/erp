@@ -77,7 +77,7 @@ async function renderAdminStores(mount) {
             <button class="btn btn-ghost btn-sm" id="refresh">${ic("refresh")} تحديث</button>
             <button class="btn btn-primary btn-sm" id="add-store">${ic("plus")} محل جديد</button>
           </div></div>
-        <div class="table-wrap"><table>
+        <div class="table-wrap"><table class="tbl-sticky-actions">
           <thead><tr><th>المحل</th><th>صاحب المحل</th><th class="col-opt">الإيميل</th><th class="col-opt">التليفون</th><th>من</th><th>إلى</th><th>الباقي</th><th>التكلفة</th><th>الدعم</th><th>الحالة</th><th></th></tr></thead>
           <tbody>${list.map(x => {
             const [label, cls] = statusOf(x);
