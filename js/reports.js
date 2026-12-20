@@ -193,6 +193,7 @@ async function renderReportDetail(mount, key) {
         <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" value="${r0.to}"></label>` : ""}
         ${def.needsItem ? `<select id="rep-item" style="min-width:200px">${cacheGet("items").map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>` : ""}
         <button class="btn btn-primary btn-sm" id="rep-run">تشغيل</button>
+        ${def.range ? `<button class="btn btn-ghost btn-sm" id="rep-compare">مقارنة بالفترة السابقة</button>` : ""}
         <button class="btn btn-ghost btn-sm" id="rep-print">طباعة</button>
         <button class="btn btn-ghost btn-sm" id="rep-excel">Excel</button>
         <button class="btn btn-ghost btn-sm" id="rep-pdf">PDF</button>
@@ -204,6 +205,7 @@ async function renderReportDetail(mount, key) {
         <div class="rep-meta" id="rep-meta"></div>
       </div>
       <div id="rep-summary"></div>
+      <div id="rep-chart"></div>
       <div class="table-wrap" style="max-height:none"><table id="rep-table"></table></div>
     </div></div>`;
 
@@ -225,6 +227,32 @@ async function renderReportDetail(mount, key) {
       }).join("")}</tr>`).join("")}</tbody>`;
     mount.querySelector("#rep-summary").innerHTML = (current.summary || []).map(([l, v]) =>
       `<div class="card stat" style="margin-bottom:10px"><span class="label">${esc(l)}</span><span class="value">${money(v)}</span></div>`).join("");
+    drawRepChart();
+  };
+
+  /* رسم بياني بسيط لأول عمود مبلغ */
+  const drawRepChart = () => {
+    const host = mount.querySelector("#rep-chart");
+    if (!host) return;
+    const moneyCol = (current.cols || []).map(c => c[1]).find(k => (current.money || []).includes(k));
+    if (!moneyCol || !current.rows || !current.rows.length) { host.innerHTML = ""; return; }
+    const labelCol = (current.cols || []).find(c => c[2] === "dt" || c[1] === "day" || c[1] === "name") || (current.cols || [])[0];
+    const data = current.rows.slice(0, 40).map(r => ({
+      label: String(r[labelCol[1]] == null ? "" : r[labelCol[1]]).slice(0, 12),
+      value: Number(r[moneyCol] || 0)
+    }));
+    const max = Math.max(1, ...data.map(d => Math.abs(d.value)));
+    const w = Math.max(320, data.length * 34), h = 150, bw = Math.min(26, (w - 20) / data.length - 6);
+    const bars = data.map((d, i) => {
+      const bh = Math.round((Math.abs(d.value) / max) * (h - 40));
+      const x = 10 + i * ((w - 20) / data.length) + (((w - 20) / data.length) - bw) / 2;
+      const y = h - 22 - bh;
+      return `<g><rect x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="3" fill="#0F766E" opacity="0.85"></rect>
+        <title>${esc(d.label)}: ${esc(money(d.value))}</title>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${h - 8}" font-size="9" text-anchor="middle" fill="#5B6B65">${esc(d.label)}</text></g>`;
+    }).join("");
+    host.innerHTML = `<div class="panel" style="margin-top:12px"><div class="panel-head"><h3>${ic("chart")} ${esc(labelCol[0])} مقابل ${esc((current.cols.find(c => c[1] === moneyCol) || ["القيمة"])[0])}</h3></div>
+      <div class="panel-body" style="padding:10px;overflow:auto"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bars}</svg></div></div>`;
   };
 
   const meta = () => {
@@ -245,6 +273,29 @@ async function renderReportDetail(mount, key) {
   const fileBase = () => `report-${def.key}-${((mount.querySelector("#rep-from") || {}).value || repRange().from)}`;
   mount.querySelector("#rep-back").onclick = () => { location.hash = "#/reports"; };
   const runBtn = mount.querySelector("#rep-run"); if (runBtn) runBtn.onclick = run;
+  const cmpBtn = mount.querySelector("#rep-compare");
+  if (cmpBtn) cmpBtn.onclick = async () => {
+    const f = (mount.querySelector("#rep-from") || {}).value || repRange().from;
+    const t = (mount.querySelector("#rep-to") || {}).value || repRange().to;
+    const d1 = new Date(f + "T00:00:00"), d2 = new Date(t + "T00:00:00");
+    const days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+    const prevTo = new Date(d1.getTime() - 86400000);
+    const prevFrom = new Date(prevTo.getTime() - (days - 1) * 86400000);
+    const iso = d => d.toISOString().slice(0, 10);
+    const moneyCol = (current.cols || []).map(c => c[1]).find(k => (current.money || []).includes(k));
+    if (!moneyCol) { toast("التقرير ده مفيهوش عمود مبلغ للمقارنة", "warn"); return; }
+    const sumOf = (res) => (res.rows || []).reduce((a, r) => a + Number(r[moneyCol] || 0), 0);
+    try {
+      const prev = await def.run(iso(prevFrom), iso(prevTo), (mount.querySelector("#rep-item") || {}).value || null);
+      const cur = sumOf(current), old = sumOf(prev);
+      const diff = cur - old;
+      const pct = old ? (diff / Math.abs(old)) * 100 : (cur ? 100 : 0);
+      const box = mount.querySelector("#rep-summary");
+      box.insertAdjacentHTML("afterbegin", `<div class="alert ${diff >= 0 ? "alert-green" : "alert-red"}" style="grid-column:1/-1">
+        مقارنة بالفترة السابقة (${iso(prevFrom)} → ${iso(prevTo)}): كان <b>${money(old)}</b> — دلوقتي <b>${money(cur)}</b> —
+        الفرق <b>${money(diff)}</b> (${pct >= 0 ? "+" : ""}${num(pct, 1)}%)</div>`);
+    } catch (e) { toast(e.message || "تعذر المقارنة", "err"); }
+  };
   mount.querySelector("#rep-print").onclick = () => printPage("doc");
   mount.querySelector("#rep-pdf").onclick = () => printPage("doc");
   mount.querySelector("#rep-excel").onclick = () => {

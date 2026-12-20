@@ -72,6 +72,10 @@ async function bootApp() {
   renderLowBell();
   initGlobalSearch();
   try { printApply(); } catch (e) {}
+  try { applyBranding(); } catch (e) {}
+  if (me.role === "store_manager") {
+    setTimeout(() => { rpc("api_backup_daily", { p_force: false }).catch(() => {}); }, 4000);
+  }
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   if (location.hash) route(); else location.hash = "#/dashboard";
@@ -94,6 +98,12 @@ const NAV_PERM = {
   periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
+const NAV_FEATURE = {
+  salesdocs: "salesdocs", availability: "availability", alerts: "alerts", "cost-centers": "cost_centers",
+  promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
+  expiry: "expiry", transfers: "transfers", reorder: "reorder", recurring: "recurring", bank: "bank"
+};
+
 function can(perm) {
   if (!perm) return true;
   const u = (S.session && S.session.user) || {};
@@ -104,8 +114,10 @@ function can(perm) {
 function renderNav() {
   const role = S.session.user.role;
   const CTXNAV = { pos: "ctx-sale", purchases: "ctx-sale", "return-sale": "ctx-return", "return-purchase": "ctx-return" };
+  const feat = screenCfg("features");
   const shown = NAV.filter(n => !n.roles || n.roles.includes(role))
-    .filter(n => !NAV_PERM[n.id] || can(NAV_PERM[n.id]));
+    .filter(n => !NAV_PERM[n.id] || can(NAV_PERM[n.id]))
+    .filter(n => !NAV_FEATURE[n.id] || feat[NAV_FEATURE[n.id]] !== false);
   const out = [];
   shown.forEach((n, i) => {
     if (n.group) {
@@ -155,6 +167,12 @@ function route() {
   $("#nav").querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("active", a.dataset.id === key));
   const page = $("#page");
   page.innerHTML = "";
+  if (NAV_FEATURE[key] && screenCfg("features")[NAV_FEATURE[key]] === false) {
+    page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
+      <h3 style="margin-bottom:8px">الشاشة متوقفة</h3>
+      <p class="muted">الموديول ده متوقف من إعدادات المحل — المدير يقدر يشغّله من الإعدادات ← إعدادات الشاشات ← الموديولات.</p></div></div>`;
+    return;
+  }
   if (NAV_PERM[key] && !can(NAV_PERM[key])) {
     page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
       <h3 style="margin-bottom:8px">غير مسموح</h3>
@@ -319,6 +337,24 @@ const SCREEN_DEFS = [
   { key: "invoices", label: "المشتريات والمرتجعات", opts: [
     { k: "default_paid_full", label: "المدفوع = الإجمالي افتراضيًا", def: false }
   ]},
+  { key: "features", label: "الموديولات (تشغيل/إيقاف)", opts: [
+    { k: "salesdocs", label: "عروض الأسعار وأوامر البيع", def: true },
+    { k: "availability", label: "شاشة المتاح والمحجوز", def: true },
+    { k: "alerts", label: "إشعارات الاستحقاقات", def: true },
+    { k: "cost_centers", label: "مراكز التكلفة", def: true },
+    { k: "promotions", label: "العروض والخصومات", def: true },
+    { k: "loyalty", label: "نقاط الولاء", def: true },
+    { k: "labels", label: "طباعة ملصقات الباركود", def: true },
+    { k: "prices", label: "قوائم الأسعار", def: true },
+    { k: "pricecheck", label: "فحص سعر بالباركود", def: true },
+    { k: "expiry", label: "الباتشات والصلاحية", def: true },
+    { k: "transfers", label: "التحويلات والتسويات", def: true },
+    { k: "reorder", label: "اقتراح إعادة الطلب", def: true },
+    { k: "recurring", label: "المصروفات المتكررة", def: true },
+    { k: "bank", label: "التسوية البنكية", def: true },
+    { k: "customer_display", label: "شاشة العميل على جهاز تاني", def: true },
+    { k: "offline", label: "العمل أوفلاين ومزامنة لاحقة", def: true }
+  ]},
   { key: "reports", label: "التقارير", opts: [
     { k: "default_range", label: "الفترة الافتراضية", options: [["month", "من أول الشهر"], ["today", "اليوم"], ["week", "آخر ٧ أيام"]], def: "month" }
   ]}
@@ -360,6 +396,7 @@ function renderSettings(mount) {
       <button class="tab active" data-tab="general">عام وباركود</button>
       <button class="tab" data-tab="screens">إعدادات الشاشات</button>
       <button class="tab" data-tab="print">إعدادات الطباعة</button>
+      <button class="tab" data-tab="security">الأمان</button>
       ${canReset ? `<button class="tab" data-tab="backup">النسخ الاحتياطي</button>` : ""}
       ${canReset ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
     </div>
@@ -407,6 +444,17 @@ function renderSettings(mount) {
               <option value="false" ${s.allow_negative_stock !== true ? "selected" : ""}>ممنوع (الأفضل)</option>
               <option value="true" ${s.allow_negative_stock === true ? "selected" : ""}>مسموح</option></select></label>
           </div>
+          <h3 style="font-size:15px;margin:18px 0 10px">هوية المحل (تظهر في صفحة الدخول والتطبيق والإيصالات)</h3>
+          <div class="grid3">
+            <label class="field"><span>اسم الواجهة (لو مختلف عن اسم المحل)</span><input data-k="display_name" value="${esc(s.display_name || "")}" placeholder="سوبر ماركت النور"></label>
+            <label class="field"><span>رابط اللوجو</span><input data-k="logo_url" dir="ltr" value="${esc(s.logo_url || "")}" placeholder="https://.../logo.png"></label>
+            <label class="field"><span>اللون الأساسي</span><input data-k="brand_color" type="color" value="${esc(s.brand_color || "#0B3D2E")}"></label>
+            <label class="field"><span>لون التنبيهات</span><input data-k="accent_color" type="color" value="${esc(s.accent_color || "#B45309")}"></label>
+            <label class="field"><span>تليفون المحل</span><input data-k="phone" dir="ltr" value="${esc(s.phone || "")}"></label>
+            <label class="field"><span>العنوان</span><input data-k="address" value="${esc(s.address || "")}"></label>
+            <label class="field"><span>الرقم الضريبي</span><input data-k="tax_no" dir="ltr" value="${esc(s.tax_no || "")}"></label>
+            <label class="field"><span>ملاحظة صفحة الدخول</span><input data-k="login_note" value="${esc(s.login_note || "")}" placeholder="مثال: فرع المعادي — خدمة العملاء 0100…"></label>
+          </div>
           <h3 style="font-size:15px;margin:18px 0 10px">تخصيص الإيصال</h3>
           <div class="grid2">
             <label class="field"><span>عنوان أعلى الإيصال (سطر أو أكتر)</span><input data-k="receipt_header" value="${esc(s.receipt_header || "")}" placeholder="مثال: سوبر ماركت النور — فرع المعادي"></label>
@@ -436,6 +484,14 @@ function renderSettings(mount) {
         tax_inclusive: g("tax_inclusive") === "true",
         max_discount_pct: Number(g("max_discount_pct") || 0),
         allow_negative_stock: g("allow_negative_stock") === "true",
+        display_name: g("display_name") || null,
+        logo_url: g("logo_url") || null,
+        brand_color: g("brand_color") || null,
+        accent_color: g("accent_color") || null,
+        phone: g("phone") || null,
+        address: g("address") || null,
+        tax_no: g("tax_no") || null,
+        login_note: g("login_note") || null,
         receipt_header: g("receipt_header") || null,
         receipt_phone: g("receipt_phone") || null,
         receipt_address: g("receipt_address") || null,
@@ -485,10 +541,24 @@ function renderSettings(mount) {
   };
 
   const drawBackup = () => {
+    const bcfg = screenCfgStore(storeKey, "backup");
+    const autoOn = bcfg.auto !== false;
+    const keep = Number(bcfg.keep || 14);
     body.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("folder")} نسخة احتياطية</h3></div>
         <div class="panel-body" style="padding:16px">
-          <p class="muted">تنزيل نسخة كاملة من بيانات المحل (أصناف، فواتير، مرتجعات، خزينة، سندات، فترات، إعدادات) في ملف واحد.</p>
-          <button class="btn btn-primary btn-sm" id="bk-download">تنزيل نسخة احتياطية</button>
+          <div class="grid2" style="margin-bottom:12px">
+            <label class="field"><span>نسخة تلقائية يومية</span><select id="bk-auto">
+              <option value="true" ${autoOn ? "selected" : ""}>مفعّلة (أول دخول كل يوم)</option>
+              <option value="false" ${!autoOn ? "selected" : ""}>موقوفة</option></select></label>
+            <label class="field"><span>عدد النسخ التلقائية المحفوظة</span><input id="bk-keep" type="number" min="1" max="90" value="${keep}"></label>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="bk-savecfg" style="margin-bottom:14px">حفظ إعدادات النسخ التلقائي</button>
+          <div class="toolbar" style="margin-bottom:12px">
+            <button class="btn btn-primary btn-sm" id="bk-now">نسخة احتياطية الآن (على السيرفر)</button>
+            <button class="btn btn-ghost btn-sm" id="bk-download">تنزيل نسخة على الجهاز</button>
+          </div>
+          <div id="bk-list"><div class="muted">جارٍ تحميل النسخ…</div></div>
+          <p class="muted">النسخة بتشمل: الأصناف، الفواتير، المرتجعات، الخزينة، السندات، الفترات، والإعدادات.</p>
           ${isSuper ? `<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
           <p class="muted">استعادة نسخة على محل جديد: اختر ملف النسخة، واكتب كود واسم المحل الجديد.</p>
           <input type="file" id="bk-file" accept=".json" style="margin-bottom:10px">
@@ -498,6 +568,50 @@ function renderSettings(mount) {
           </div>
           <button class="btn btn-ghost btn-sm" id="bk-restore" disabled>استعادة النسخة</button>` : ""}
         </div></div>`;
+    body.querySelector("#bk-savecfg").onclick = async () => {
+      try {
+        const r = await rpc("api_screen_settings_set", { p_screen: "backup", p_store: storeKey || null,
+          p_settings: { auto: body.querySelector("#bk-auto").value === "true", keep: Number(body.querySelector("#bk-keep").value || 14) } });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+        await refreshAll(["screen_settings"]);
+        toast("اتحفظ ✅");
+      } catch (e) { toast(e.message, "err"); }
+    };
+    const loadBk = async () => {
+      const box = body.querySelector("#bk-list");
+      try {
+        const r = await rpc("api_backup_list", {});
+        const rows = (r && r.rows) || [];
+        box.innerHTML = rows.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>التاريخ</th><th>النوع</th><th>الحجم</th><th></th></tr></thead>
+          <tbody>${rows.map(b => `<tr>
+            <td>${fmtDT(b.created_at)}</td>
+            <td>${b.kind === "auto" ? '<span class="badge badge-green">تلقائية</span>' : '<span class="badge badge-gray">يدوية</span>'}</td>
+            <td>${num((b.size_bytes || 0) / 1024, 0)} ك.ب</td>
+            <td><button class="btn btn-ghost btn-sm" data-bkdl="${esc(b.id)}">تنزيل</button></td></tr>`).join("")}</tbody></table></div>`
+          : `<div class="empty">مفيش نسخ محفوظة على السيرفر — اضغط «نسخة احتياطية الآن»</div>`;
+        box.querySelectorAll("[data-bkdl]").forEach(b => b.onclick = async () => {
+          try {
+            const data = await rpc("api_backup_get", { p_id: b.dataset.bkdl });
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "backup-" + (S.session.store ? S.session.store.code : "store") + "-" + today() + ".json";
+            document.body.appendChild(a); a.click(); a.remove();
+            toast("اتنزلت ✅");
+          } catch (e) { toast(e.message, "err"); }
+        });
+      } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت (${esc(e.message)})</div>`; }
+    };
+    body.querySelector("#bk-now").onclick = async () => {
+      try {
+        const r = await rpc("api_backup_daily", { p_force: true });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر النسخ");
+        toast("اتعملت نسخة على السيرفر ✅");
+        loadBk();
+      } catch (e) { toast(e.message, "err"); }
+    };
+    loadBk();
     body.querySelector("#bk-download").onclick = async () => {
       try {
         const r = await rpc("api_backup_store", { p_store: storeKey || null });
@@ -533,6 +647,101 @@ function renderSettings(mount) {
     };
   };
 
+
+  const drawSecurity = async () => {
+    body.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("key")} الأمان</h3></div>
+        <div class="panel-body" style="padding:16px">
+          <div id="sec-2fa"><div class="muted">جارٍ التحميل…</div></div>
+          <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+          <h3 style="font-size:15px;margin-bottom:8px">الجلسات المفتوحة</h3>
+          <div id="sec-sessions"><div class="muted">جارٍ التحميل…</div></div>
+        </div></div>`;
+
+    const draw2fa = () => {
+      const on = !!(S.session.user && S.session.user.twofa_enabled);
+      const box = body.querySelector("#sec-2fa");
+      box.innerHTML = `<div class="row-between" style="align-items:center;gap:10px">
+          <div><b>التحقق بخطوتين</b><div class="muted" style="font-size:12px">كود ٦ أرقام من تطبيق مصادقة (Google Authenticator / Authy) مع كلمة السر.</div></div>
+          <span class="pill" style="color:${on ? "#0F5132" : "#6B7280"}">${on ? "مفعّل" : "موقوف"}</span>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          ${on ? `<button class="btn btn-ghost btn-sm" id="tfa-off">إيقاف التحقق</button>`
+               : `<button class="btn btn-primary btn-sm" id="tfa-on">تفعيل التحقق بخطوتين</button>`}
+        </div>
+        <div id="tfa-setup" style="margin-top:12px"></div>`;
+      const onBtn = box.querySelector("#tfa-on");
+      if (onBtn) onBtn.onclick = async () => {
+        try {
+          const r = await rpc("api_2fa_setup", {});
+          if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الإعداد");
+          box.querySelector("#tfa-setup").innerHTML = `<div class="alert alert-green">امسح الكود بتطبيق المصادقة، وبعدين اكتب الكود اللي هيظهر لتأكيد التفعيل.</div>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+              <div style="background:#fff;padding:6px;border:1px solid var(--line);border-radius:8px">${qrSvg(r.otpauth, 42)}</div>
+              <div><div class="muted" style="font-size:12px">أو اكتب المفتاح يدوي:</div>
+                <div dir="ltr" style="font-family:monospace;font-weight:700;letter-spacing:1px">${esc(r.secret)}</div></div>
+            </div>
+            <div class="grid2" style="margin-top:10px">
+              <label class="field"><span>كود التطبيق</span><input id="tfa-code" inputmode="numeric" maxlength="6" placeholder="123456"></label>
+              <div style="display:flex;align-items:flex-end"><button class="btn btn-primary btn-sm" id="tfa-confirm">تأكيد التفعيل</button></div>
+            </div>`;
+          box.querySelector("#tfa-confirm").onclick = async () => {
+            try {
+              const rr = await rpc("api_2fa_enable", { p_code: box.querySelector("#tfa-code").value.trim() });
+              if (!rr || !rr.ok) throw new Error((rr && rr.message) || "كود غلط");
+              S.session.user.twofa_enabled = true; LS.set("sm.session", S.session);
+              toast("التحقق بخطوتين اتفعّل ✅"); draw2fa();
+            } catch (e) { toast(e.message, "err"); }
+          };
+        } catch (e) { toast(e.message, "err"); }
+      };
+      const offBtn = box.querySelector("#tfa-off");
+      if (offBtn) offBtn.onclick = async () => {
+        const pwd = prompt("اكتب كلمة السر لإيقاف التحقق بخطوتين:");
+        if (!pwd) return;
+        try {
+          const r = await rpc("api_2fa_disable", { p_password: pwd });
+          if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الإيقاف");
+          S.session.user.twofa_enabled = false; LS.set("sm.session", S.session);
+          toast("اتوقف ✅"); draw2fa();
+        } catch (e) { toast(e.message, "err"); }
+      };
+    };
+
+    const drawSessions = async () => {
+      const box = body.querySelector("#sec-sessions");
+      try {
+        const r = await rpc("api_sessions_list", {});
+        const rows = (r && r.rows) || [];
+        box.innerHTML = `<div class="table-wrap"><table>
+          <thead><tr><th>المستخدم</th><th>الجهاز</th><th>بدأت</th><th>تنتهي</th><th></th></tr></thead>
+          <tbody>${rows.map(x => `<tr>
+            <td>${esc(x.full_name || x.username || "")}${x.current ? ' <span class="badge badge-green">الجلسة دي</span>' : ""}</td>
+            <td>${esc(x.device || "—")}</td>
+            <td>${fmtDT(x.created_at)}</td>
+            <td>${fmtDT(x.expires_at)}</td>
+            <td>${x.current ? "" : `<button class="btn btn-ghost btn-sm" data-revoke="${esc(x.token)}">خروج</button>`}</td></tr>`).join("")}
+          </tbody></table></div>
+          <button class="btn btn-ghost btn-sm" id="revoke-others" style="margin-top:10px">تسجيل الخروج من كل الأجهزة التانية</button>`;
+        box.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
+          try {
+            const rr = await rpc("api_session_revoke", { p_token: b.dataset.revoke });
+            if (!rr || !rr.ok) throw new Error((rr && rr.message) || "تعذر");
+            toast("اتقفلت ✅"); drawSessions();
+          } catch (e) { toast(e.message, "err"); }
+        });
+        box.querySelector("#revoke-others").onclick = async () => {
+          try {
+            const rr = await rpc("api_session_revoke_others", {});
+            if (!rr || !rr.ok) throw new Error((rr && rr.message) || "تعذر");
+            toast("اتقفل " + (rr.revoked || 0) + " جلسة ✅"); drawSessions();
+          } catch (e) { toast(e.message, "err"); }
+        };
+      } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت (${esc(e.message)})</div>`; }
+    };
+
+    draw2fa(); drawSessions();
+  };
+
   const drawDanger = () => {
     const actions = [
       { mode: "sales", title: "تصفير عمليات البيع والشراء", desc: "يمسح فواتير البيع والمشتريات والمرتجعات، ويشيل تأثيرها من المخزون والخزينة. الأصناف والعملاء والموردين بيفضلوا.", btn: "تصفير البيع والشراء" },
@@ -562,6 +771,7 @@ function renderSettings(mount) {
   const draw = tab => {
     if (tab === "screens") drawScreens();
     else if (tab === "print") renderPrintTab(body, storeKey);
+    else if (tab === "security") drawSecurity();
     else if (tab === "backup") drawBackup();
     else if (tab === "danger") drawDanger();
     else drawGeneral();
@@ -593,6 +803,36 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#app").classList.add("hidden");
 });
 
+
+
+/* ===== هوية المحل: ألوان ولوجو واسم ===== */
+function applyBranding() {
+  const st = (cacheGet("store_settings") || [])[0] || {};
+  const base = st.brand_color || "#0B3D2E";
+  const root = document.documentElement;
+  const shade = (hex, f) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f))));
+    return "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+  };
+  root.style.setProperty("--green-900", shade(base, -0.45));
+  root.style.setProperty("--green-800", base);
+  root.style.setProperty("--green-700", shade(base, 0.08));
+  root.style.setProperty("--green-600", shade(base, 0.18));
+  root.style.setProperty("--green-100", shade(base, 0.86));
+  root.style.setProperty("--green-50", shade(base, 0.94));
+  if (st.accent_color) root.style.setProperty("--amber", st.accent_color);
+  const name = st.display_name || (S.session.store ? S.session.store.name : "");
+  if (name) {
+    document.title = name + " — نظام إدارة السوبر ماركت";
+    const sn = document.getElementById("side-store-name");
+    if (sn) sn.textContent = name;
+  }
+  const mark = document.getElementById("brand-mark-sm");
+  if (mark && st.logo_url) mark.innerHTML = `<img src="${esc(st.logo_url)}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`;
+}
 
 /* ===== جرس النواقص ===== */
 function lowStockItems() {

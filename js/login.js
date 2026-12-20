@@ -48,8 +48,15 @@ function initLogin() {
         res = await rpc("api_login", {
           p_store_code: $("#in-store-code").value.trim(),
           p_username: username, p_password: password,
-          p_device: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "web"
+          p_device: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "web",
+          p_code: ($("#in-2fa") && $("#in-2fa").value.trim()) || null
         });
+      }
+      if (res && !res.ok && res.error === "need_2fa") {
+        $("#f-2fa").classList.remove("hidden");
+        setLoginError(res.message || "اكتب كود التحقق");
+        $("#in-2fa").focus();
+        return;
       }
       if (!res || !res.ok) { setLoginError((res && res.message) || "تعذر الدخول"); return; }
       await finishLogin(res);
@@ -68,6 +75,20 @@ async function previewStore() {
   // البحث عبر دالة الدخول غير ممكن قبل كلمة السر، فنعرض الكود كما هو
   box.classList.remove("hidden");
   box.innerHTML = `هتدخل بكود المحل <b>${esc(code)}</b> — اكتب اسم المستخدم وكلمة السر اللي الإدارة بعتتهم لك.`;
+  // نجيب هوية المحل لو متاحة من غير تسجيل دخول
+  try {
+    const info = await rpc("api_store_public", { p_code: code });
+    if (info && info.ok) {
+      const st = info.settings || {};
+      const name = st.display_name || info.name || code;
+      if (st.brand_color) document.documentElement.style.setProperty("--green-800", st.brand_color);
+      box.innerHTML = `<div style="display:flex;align-items:center;gap:10px">
+          ${st.logo_url ? `<img src="${esc(st.logo_url)}" alt="" style="width:42px;height:42px;object-fit:contain;border-radius:10px;background:#fff">` : ""}
+          <div><b>${esc(name)}</b><div class="muted" style="font-size:12px">كود المحل ${esc(code)}${st.login_note ? " — " + esc(st.login_note) : ""}</div></div>
+        </div>`;
+      document.title = name + " — دخول";
+    }
+  } catch (e) { /* تجاهل: الكود مش موجود أو النت قطع */ }
 }
 
 async function finishLogin(res) {

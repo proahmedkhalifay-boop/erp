@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0B3D2E">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261223pg">
+<link rel="stylesheet" href="css/app.css?v=20261223ph">
   <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body>
@@ -44,6 +44,11 @@
       <label class="field">
         <span>المخزن</span>
         <select id="in-warehouse"><option value="">يُحدد بعد الدخول</option></select>
+      </label>
+
+      <label class="field hidden" id="f-2fa">
+        <span>كود التحقق (تطبيق المصادقة)</span>
+        <input id="in-2fa" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
       </label>
 
       <div id="login-error" class="alert alert-red hidden"></div>
@@ -108,32 +113,32 @@
 <div id="toasts" class="toasts"></div>
 <div id="modal-root"></div>
 
-<script src="js/icons.js?v=20261223pg"></script>
-<script src="js/config.js?v=20261223pg"></script>
-<script src="js/vendor/qrcode.js?v=20261223pg"></script>
-<script src="js/core.js?v=20261223pg"></script>
-<script src="js/print.js?v=20261223pg"></script>
-<script src="js/login.js?v=20261223pg"></script>
-<script src="js/entities.js?v=20261223pg"></script>
-<script src="js/crud.js?v=20261223pg"></script>
-<script src="js/items-io.js?v=20261223pg"></script>
-  <script src="js/items.js?v=20261223pg"></script>
-<script src="js/pos.js?v=20261223pg"></script>
-<script src="js/invoices.js?v=20261223pg"></script>
-<script src="js/documents.js?v=20261223pg"></script>
-<script src="js/prices.js?v=20261223pg"></script>
-<script src="js/po.js?v=20261223pg"></script>
-<script src="js/transfers.js?v=20261223pg"></script>
-<script src="js/expiry.js?v=20261223pg"></script>
-<script src="js/audit.js?v=20261223pg"></script>
-<script src="js/labels.js?v=20261223pg"></script>
-<script src="js/salesdocs.js?v=20261223pg"></script>
-<script src="js/alerts.js?v=20261223pg"></script>
-  <script src="js/lowstock.js?v=20261223pg"></script>
-  <script src="js/reports.js?v=20261223pg"></script>
-  <script src="js/money.js?v=20261223pg"></script>
-  <script src="js/ops.js?v=20261223pg"></script>
-<script src="js/admin.js?v=20261223pg"></script>
-<script src="js/app.js?v=20261223pg"></script>
+<script src="js/icons.js?v=20261223ph"></script>
+<script src="js/config.js?v=20261223ph"></script>
+<script src="js/vendor/qrcode.js?v=20261223ph"></script>
+<script src="js/core.js?v=20261223ph"></script>
+<script src="js/print.js?v=20261223ph"></script>
+<script src="js/login.js?v=20261223ph"></script>
+<script src="js/entities.js?v=20261223ph"></script>
+<script src="js/crud.js?v=20261223ph"></script>
+<script src="js/items-io.js?v=20261223ph"></script>
+  <script src="js/items.js?v=20261223ph"></script>
+<script src="js/pos.js?v=20261223ph"></script>
+<script src="js/invoices.js?v=20261223ph"></script>
+<script src="js/documents.js?v=20261223ph"></script>
+<script src="js/prices.js?v=20261223ph"></script>
+<script src="js/po.js?v=20261223ph"></script>
+<script src="js/transfers.js?v=20261223ph"></script>
+<script src="js/expiry.js?v=20261223ph"></script>
+<script src="js/audit.js?v=20261223ph"></script>
+<script src="js/labels.js?v=20261223ph"></script>
+<script src="js/salesdocs.js?v=20261223ph"></script>
+<script src="js/alerts.js?v=20261223ph"></script>
+  <script src="js/lowstock.js?v=20261223ph"></script>
+  <script src="js/reports.js?v=20261223ph"></script>
+  <script src="js/money.js?v=20261223ph"></script>
+  <script src="js/ops.js?v=20261223ph"></script>
+<script src="js/admin.js?v=20261223ph"></script>
+<script src="js/app.js?v=20261223ph"></script>
 </body>
 </html>
