@@ -51,7 +51,7 @@ async function renderAudit(mount) {
           }).join("")}</tbody></table></div>`
         : `<div class="empty">مفيش سجلات في الفلتر ده</div>`;
     } catch (e) {
-      box.innerHTML = `<div class="alert alert-amber">محتاج نت لعرض السجل</div>`;
+      box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e, "محتاج نت لعرض السجل"))}</div>`;
     }
   };
   mount.querySelector("#au-table").onchange = run;

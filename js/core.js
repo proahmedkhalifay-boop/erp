@@ -127,6 +127,11 @@ async function rpc(fn, args) {
 
 async function rest(table, { select = "*", filters = "", order = "", limit = 0, method = "GET", body = null, prefer = "" } = {}) {
   if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
+  // فلتر بمعرّف فاضي (محل/فرع مش متحدد) مش بيتبعت للسيرفر — بيرجع خطأ uuid مش مفهوم
+  if (/=eq\.(null|undefined)\b/.test(filters)) {
+    const err = new Error("مفيش محل متحدد في الجلسة — اختار المحل أو ادخل بكود محل");
+    err.kind = "no_store"; err.status = 422; throw err;
+  }
   let url = CFG.SUPABASE_URL + "/rest/v1/" + table + "?select=" + encodeURIComponent(select);
   if (filters) url += "&" + filters;
   if (order) url += "&order=" + encodeURIComponent(order);
@@ -176,7 +181,12 @@ function scopeFilter(table, rows) {
   return (rows || []).filter(r => ids.includes(r.id));
 }
 
-function storeId() { return S.session && S.session.store ? S.session.store.id : null; }
+function storeId() {
+  if (!S.session) return null;
+  const st = S.session.store;
+  if (st && typeof st === "object") return st.id || null;
+  return st || LS.get("sm.store_id", null);
+}
 
 async function refreshTable(table) {
   if (!apiReady() || !token()) return cacheGet(table);
@@ -284,6 +294,14 @@ async function deleteRow(table, id) {
 }
 
 /* ---------- حالة الشبكة ---------- */
+/* رسالة صادقة: «محتاج نت» للحالات اللي الشبكة فيها السبب بس */
+function errMsg(e, fallback) {
+  const base = fallback || "تعذر تحميل البيانات";
+  if (isNetError(e)) return base + " — النت مش واصل للسيرفر";
+  return "خطأ: " + ((e && (e.message || e.error)) || base);
+}
+
+/* ---------- حالة الشبكة ---------- */
 /* رفض من السيرفر (اسم مكرر، صلاحية، رصيد…) مش معناه إن النت قاطع */
 function isNetError(e) {
   if (!e) return false;
@@ -311,6 +329,10 @@ function setNet(online) {
   if (dot) dot.classList.toggle("off", !online);
   if (txt) txt.textContent = online ? "متصل — البيانات بتتزامن" : "أوفلاين — الشغل محفوظ وبيروح لوحده لما النت يرجع";
   if (pill) { pill.textContent = online ? "متصل" : "أوفلاين"; pill.classList.toggle("warn", !online); }
+  document.querySelectorAll("[data-net-badge]").forEach(b => {
+    b.textContent = online ? "متصل" : "أوفلاين";
+    b.className = "badge " + (online ? "badge-green" : "badge-amber");
+  });
   renderOutboxBadge();
 }
 

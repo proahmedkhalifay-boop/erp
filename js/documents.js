@@ -49,7 +49,7 @@ function renderDocuments(mount) {
       rowsEl.querySelectorAll("[data-pdoc]").forEach(b => b.onclick = () => printAnyDoc(docs[+b.dataset.pdoc]));
       rowsEl.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDoc(docs[+b.dataset.edit], run));
       rowsEl.querySelectorAll("[data-void]").forEach(b => b.onclick = () => voidDoc(docs[+b.dataset.void], run));
-    } catch (e) { rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">محتاج نت لجلب المستندات</div></td></tr>`; }
+    } catch (e) { rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">${esc(errMsg(e,"محتاج نت لجلب المستندات"))}</div></td></tr>`; }
   };
 
   mount.querySelector("#doc-run").onclick = run;
@@ -113,7 +113,7 @@ async function openDoc(d, after) {
         try { await rest("doc_attachments", { method: "DELETE", filters: "id=eq." + b.dataset.delAtt }); drawAtt(); }
         catch (e) { toast(e.message, "err"); }
       });
-    } catch (e) { attWrap.querySelector("#att-list").textContent = "محتاج نت لعرض المرفقات"; }
+    } catch (e) { attWrap.querySelector("#att-list").textContent = errMsg(e, "محتاج نت لعرض المرفقات"); }
   };
   attWrap.querySelector("#att-file").onchange = async (e) => {
     const f = e.target.files[0];
@@ -200,7 +200,7 @@ async function editDoc(d, after) {
       lines = await rest("sale_items", { filters: "sale_id=eq." + d.id, limit: 200 });
       sale = (await rest("sales", { filters: "id=eq." + d.id }))[0] || {};
     }
-  } catch (e) { toast("محتاج نت لتحميل المستند", "err"); return; }
+  } catch (e) { toast(errMsg(e, "محتاج نت لتحميل المستند"), "err"); return; }
   if (isVoucher) { return editVoucher(d, sale, after); }
   const items = cacheGet("items");
   const m = modal({

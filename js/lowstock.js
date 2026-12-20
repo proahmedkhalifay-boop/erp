@@ -55,7 +55,7 @@ async function renderLowStock(mount) {
         load();
       });
     } catch (e) {
-      mount.querySelector("#ls-rows").innerHTML = `<tr><td colspan="6"><div class="empty">محتاج نت لجلب النواقص</div></td></tr>`;
+      mount.querySelector("#ls-rows").innerHTML = `<tr><td colspan="6"><div class="empty">${esc(errMsg(e, "محتاج نت لجلب النواقص"))}</div></td></tr>`;
     }
   };
 

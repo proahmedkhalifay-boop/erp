@@ -213,6 +213,19 @@ function route() {
     return;
   }
 
+  // شاشات المحل محتاجة محل متحدد — من غيره رسالة واضحة بدل أخطاء uuid
+  const NO_STORE_OK = ["dashboard", "admin-stores", "admin-store", "admin-plans", "admin-overview"];
+  if (!storeId() && !NO_STORE_OK.includes(key)) {
+    page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
+      <h3 style="margin-bottom:8px">مفيش محل متحدد في الجلسة</h3>
+      <p class="muted">الجلسة دي مش مربوطة بمحل، فالشاشات اللي بتقرأ بيانات المحل مش هتشتغل.
+      خروج وادخل تاني بكود المحل واسم المستخدم، أو من شاشة «المحلات» لو أنت الأدمن الأعلى.</p>
+      <button class="btn btn-primary" id="nostore-out" style="margin-top:12px">خروج وإعادة دخول</button></div></div>`;
+    const b = page.querySelector("#nostore-out");
+    if (b) b.onclick = () => logout();
+    return;
+  }
+
   const titles = {
     dashboard: ["لوحة التحكم", "نظرة سريعة على المحل"],
     items: ["الأصناف", "البيانات + الباركودات + الوحدات"],
@@ -1029,6 +1042,7 @@ function openPinSwitch() {
       const r = await rpc("api_pin_login", { p_pin: pin, p_store_code: S.session && S.session.store ? S.session.store.code : null });
       if (!r || !r.ok) throw new Error((r && r.message) || "PIN غلط");
       LS.set("sm.session", { token: r.token, user: r.user, store: r.store });
+      if (r.store && r.store.id) LS.set("sm.store_id", r.store.id);
       LS.set("sm.warehouse", r.warehouse_id);
       m.close();
       toast("أهلاً " + (r.user.full_name || ""));

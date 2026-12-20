@@ -50,7 +50,7 @@ function renderInvoiceScreen(mount, kind) {
       <div class="panel-head"><h3>${ic(isPurchase ? "truck" : "receipt")} ${titles[kind]}</h3>
         <div class="spacer"></div>
         ${isSale && INV.fromDoc ? `<span class="badge badge-amber">من أمر بيع ${esc(INV.fromDocNo || "")}</span>` : ""}
-        <span class="badge ${S.online ? "badge-green" : "badge-amber"}">${S.online ? "متصل" : "أوفلاين"}</span>
+        <span class="badge ${S.online ? "badge-green" : "badge-amber"}" data-net-badge>${S.online ? "متصل" : "أوفلاين"}</span>
       </div>
       <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
         <div class="grid3">
@@ -211,7 +211,7 @@ function renderInvoiceScreen(mount, kind) {
       refreshAll(isSale
         ? ["items", "item_stock", "customers", "sales", "sales_docs", "cash_movements"]
         : ["items", "item_stock", "suppliers", "customers"]);
-    } catch (e) { toast("محتاج نت لترحيل الفاتورة: " + e.message, "err"); }
+    } catch (e) { toast(errMsg(e, "محتاج نت لترحيل الفاتورة"), "err"); }
   };
 
   drawInv();
@@ -356,7 +356,7 @@ async function loadInvList(mount, kind) {
         <td><button class="btn btn-ghost btn-sm" data-pdoc="${esc(r.id)}">${ic("printer", 14)} طباعة</button></td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">مفيش فواتير</div></td></tr>`;
     box.querySelectorAll("[data-pdoc]").forEach(b => b.onclick = () =>
       (isPurchase ? printPurchaseDoc(b.dataset.pdoc) : (isSale ? printSaleDoc(b.dataset.pdoc) : printReturnDoc(b.dataset.pdoc))));
-  } catch (e) { box.innerHTML = `<tr><td colspan="6"><div class="empty">محتاج نت لعرض الفواتير</div></td></tr>`; }
+  } catch (e) { box.innerHTML = `<tr><td colspan="6"><div class="empty">${esc(errMsg(e,"محتاج نت لعرض الفواتير"))}</div></td></tr>`; }
 }
 
 /* استلام سيريالات لسطر شراء: لصق قائمة بعدد الكمية */

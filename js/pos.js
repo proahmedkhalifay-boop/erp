@@ -747,7 +747,7 @@ async function openShiftDialog() {
 async function closeShiftDialog() {
   if (!SHIFT) return;
   let sum = null;
-  try { sum = await rpc("api_shift_summary", { p_shift_id: SHIFT.id }); } catch (e) { toast("محتاج نت لعرض ملخص الوردية", "err"); return; }
+  try { sum = await rpc("api_shift_summary", { p_shift_id: SHIFT.id }); } catch (e) { toast(errMsg(e, "محتاج نت لعرض ملخص الوردية"), "err"); return; }
   if (!sum || !sum.ok) { toast((sum && sum.message) || "تعذر جلب ملخص الوردية", "err"); return; }
   const m = modal({
     title: "تقفيل وردية",
@@ -934,7 +934,7 @@ function renderPriceCheck(mount) {
             </div>
           </div></div>`;
       input.value = ""; input.focus();
-    } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت لفحص السعر</div>`; }
+    } catch (e) { box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e,"محتاج نت لفحص السعر"))}</div>`; }
   };
   mount.querySelector("#pc-go").onclick = run;
   input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } };

@@ -273,7 +273,7 @@ async function renderReportDetail(mount, key) {
     const t = (mount.querySelector("#rep-to") || {}).value || repRange().to;
     const item = (mount.querySelector("#rep-item") || {}).value || null;
     tableEl.innerHTML = `<tbody><tr><td><div class="empty">جارٍ الحساب…</div></td></tr></tbody>`;
-    try { current = await def.run(f, t, item); } catch (e) { current = { cols: [], rows: [], note: "محتاج نت لجلب التقرير" }; }
+    try { current = await def.run(f, t, item); } catch (e) { current = { cols: [], rows: [], note: errMsg(e, "محتاج نت لجلب التقرير") }; }
     draw(); meta();
   };
 

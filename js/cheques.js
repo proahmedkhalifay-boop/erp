@@ -70,7 +70,7 @@ function renderCheques(mount) {
         } catch (e) { toast(e.message, "err"); }
       });
     } catch (e) {
-      rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">محتاج نت لعرض الشيكات</div></td></tr>`;
+      rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">${esc(errMsg(e, "محتاج نت لعرض الشيكات"))}</div></td></tr>`;
     }
   };
 

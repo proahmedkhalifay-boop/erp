@@ -42,7 +42,7 @@ function drawExpiry(mount) {
       : `<div class="alert alert-green">مفيش باتشات قرب تنتهي في الفترة دي 👍</div>`;
   }).catch(() => {
     const box = mount.querySelector("#ex-table");
-    if (box) box.innerHTML = `<div class="alert alert-amber">محتاج نت لعرض الصلاحيات</div>`;
+    if (box) box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e, "محتاج نت لعرض الصلاحيات"))}</div>`;
   });
 }
 
@@ -126,7 +126,7 @@ async function renderReorder(mount) {
             <td><b style="color:#0F5132">${num(r.suggest, 0)}</b></td></tr>`).join("")}</tbody></table></div>
         <p class="muted" style="margin-top:10px">الكمية المقترحة = تغطية ٣٠ يوم من متوسط البيع + حد الطلب − الرصيد الحالي.</p>`
         : `<div class="alert alert-green">كل الأصناف مغطّية كفاية في الفترة دي</div>`;
-    } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت لحساب الاقتراح</div>`; }
+    } catch (e) { box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e,"محتاج نت لحساب الاقتراح"))}</div>`; }
   };
   mount.querySelector("#ro-days").onchange = run;
   run();

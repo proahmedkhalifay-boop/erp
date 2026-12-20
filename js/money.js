@@ -49,7 +49,7 @@ async function renderAccounts(mount) {
       }).join("") || `<tr><td colspan="8"><div class="empty">مفيش سندات لسه</div></td></tr>`;
       mount.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => printVoucherDoc(b.dataset.pv));
     } catch (e) {
-      mount.querySelector("#v-list").innerHTML = `<tr><td colspan="8"><div class="empty">محتاج نت</div></td></tr>`;
+      mount.querySelector("#v-list").innerHTML = `<tr><td colspan="8"><div class="empty">${esc(errMsg(e, "محتاج نت"))}</div></td></tr>`;
     }
   };
 
@@ -186,7 +186,7 @@ async function renderRecurring(mount) {
         await rest("recurring_expenses", { method: "DELETE", filters: "id=eq." + b.closest("tr").dataset.id });
         load();
       });
-    } catch (e) { mount.querySelector("#rc-body").innerHTML = `<div class="alert alert-amber">محتاج نت</div>`; }
+    } catch (e) { mount.querySelector("#rc-body").innerHTML = `<div class="alert alert-amber">${esc(errMsg(e,"محتاج نت"))}</div>`; }
   };
   mount.querySelector("#rc-add").onclick = () => {
     const m = modal({
@@ -287,7 +287,7 @@ async function renderBankRecon(mount) {
         const d = Math.round((picked - stmt) * 100) / 100;
         toast("المحدد " + money(picked) + " — كشف البنك " + money(stmt) + " — الفرق " + money(d), Math.abs(d) < 0.01 ? "ok" : "warn");
       };
-    } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت</div>`; }
+    } catch (e) { box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e,"محتاج نت"))}</div>`; }
   };
   mount.querySelector("#br-from").onchange = load;
   mount.querySelector("#br-to").onchange = load;

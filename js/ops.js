@@ -20,7 +20,7 @@ async function renderStocktake(mount) {
           <td>${money(r.diff_value || 0)}</td><td><button class="btn btn-ghost btn-sm" data-open="${esc(r.id)}">فتح</button></td></tr>`;
       }).join("") || `<tr><td colspan="5"><div class="empty">مفيش جرد لسه</div></td></tr>`;
       mount.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStocktake(b.dataset.open, loadList));
-    } catch (e) { mount.querySelector("#st-list").innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت</div></td></tr>`; }
+    } catch (e) { mount.querySelector("#st-list").innerHTML = `<tr><td colspan="5"><div class="empty">${esc(errMsg(e,"محتاج نت"))}</div></td></tr>`; }
   };
   await loadList();
 }
@@ -104,7 +104,7 @@ async function renderCash(mount) {
         <td>${r.account === "bank" ? "بنك" : "خزينة"}</td>
         <td><b>${money(r.amount)}</b></td><td class="wrap">${esc(r.note || "—")}</td></tr>`).join("")
       || `<tr><td colspan="5"><div class="empty">مفيش حركة</div></td></tr>`;
-  } catch (e) { mount.querySelector("#cash-list").innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت</div></td></tr>`; }
+  } catch (e) { mount.querySelector("#cash-list").innerHTML = `<tr><td colspan="5"><div class="empty">${esc(errMsg(e,"محتاج نت"))}</div></td></tr>`; }
 
   mount.querySelector("#cash-add").onclick = () => {
     const m = modal({
@@ -169,7 +169,7 @@ async function renderPeriods(mount) {
       if (!r || !r.ok) { toast((r && r.message) || "تعذر التقفيل", "err"); return; }
       toast("تم التقفيل وفتح فترة جديدة ✅"); renderPeriods(mount);
     });
-  } catch (e) { mount.querySelector("#per-list").innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت</div></td></tr>`; }
+  } catch (e) { mount.querySelector("#per-list").innerHTML = `<tr><td colspan="5"><div class="empty">${esc(errMsg(e,"محتاج نت"))}</div></td></tr>`; }
 
   const yBtn = mount.querySelector("#per-year");
   if (yBtn) yBtn.onclick = async () => {
