@@ -176,6 +176,7 @@ function openStoreEdit(x, after) {
     wide: true,
     body: `<div class="grid3">
         <label class="field"><span>اسم المحل</span><input data-k="name" value="${esc(x.name || "")}"></label>
+        <label class="field"><span>كود المحل <small class="muted">(إنجليزي/أرقام)</small></span><input data-k="code" dir="ltr" maxlength="20" value="${esc(x.code || "")}"></label>
         <label class="field"><span>اسم صاحب المحل</span><input data-k="owner_name" value="${esc(x.owner_name || "")}"></label>
         <label class="field"><span>إيميل صاحب المحل</span><input data-k="owner_email" dir="ltr" value="${esc(x.owner_email || "")}"></label>
         <label class="field"><span>رقم التليفون</span><input data-k="owner_phone" dir="ltr" value="${esc(x.owner_phone || "")}"></label>
@@ -211,7 +212,9 @@ function openStoreForm(after) {
     title: "محل جديد",
     body: `<div class="grid2">
         <label class="field"><span>اسم المحل *</span><input data-k="name" placeholder="سوبر ماركت …"></label>
-        <label class="field"><span>كود المحل * <small class="muted">(بيتولد من الاسم — تقدر تغيّره)</small></span><input data-k="code" placeholder="سوبر ماركت النور"></label>
+        <label class="field"><span>كود المحل * <small class="muted">(حروف إنجليزي وأرقام — بيتولد تلقائي)</small></span>
+          <input data-k="code" dir="ltr" maxlength="20" placeholder="SM003" autocomplete="off">
+          <small id="code-hint" class="muted" style="font-size:11px"></small></label>
         <label class="field"><span>اسم المالك</span><input data-k="owner_name"></label>
         <label class="field"><span>تليفون</span><input data-k="phone" dir="ltr"></label>
         <label class="field" style="grid-column:1/-1"><span>العنوان</span><input data-k="address"></label>
@@ -226,17 +229,29 @@ function openStoreForm(after) {
       </div>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>إنشاء المحل</button>`
   });
-  const nameInp = m.body.querySelector('[data-k="name"]'), codeInp = m.body.querySelector('[data-k="code"]');
-  if (nameInp && codeInp) {
-    nameInp.oninput = () => {
-      if (codeInp.dataset.touched) return;
-      codeInp.value = nameInp.value.trim().replace(/\s+/g, " ").slice(0, 24);
+  const codeInp = m.body.querySelector('[data-k="code"]');
+  const hint = m.body.querySelector("#code-hint");
+  const CODE_RE = /^[A-Z0-9_]{2,20}$/;
+  const setHint = (msg, bad) => { if (hint) { hint.textContent = msg; hint.style.color = bad ? "#B91C1C" : ""; } };
+  if (codeInp) {
+    codeInp.oninput = () => {
+      const clean = codeInp.value.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+      if (clean !== codeInp.value) codeInp.value = clean;
+      if (!clean) setHint("سيبها فاضية والنظام هيقترح كود تلقائي (SM00x)");
+      else if (!CODE_RE.test(clean)) setHint("لازم حرفين على الأقل — إنجليزي وأرقام وشرطة سفلية بس", true);
+      else setHint("كود صحيح ✅");
     };
-    codeInp.oninput = () => { codeInp.dataset.touched = "1"; };
+    rpc("api_next_store_code", {}).then(r => {
+      if (typeof r === "string") { codeInp.value = r.toUpperCase(); setHint("الكود المقترح — تقدر تغيّره"); }
+      else if (r && r.api_next_store_code) { codeInp.value = String(r.api_next_store_code).toUpperCase(); setHint("الكود المقترح — تقدر تغيّره"); }
+    }).catch(() => {});
   }
   m.foot.querySelector("[data-save]").onclick = async () => {
     const g = k => { const el = m.body.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ""; };
-    if (!g("code") || !g("name")) { toast("كود المحل واسمه مطلوبين", "err"); return; }
+    if (!g("name")) { toast("اسم المحل مطلوب", "err"); return; }
+    if (g("code") && !/^[A-Z0-9_]{2,20}$/.test(g("code"))) {
+      toast("كود المحل لازم يكون حروف إنجليزي وأرقام وشرطة سفلية بس (٢ إلى ٢٠ حرف)", "err"); return;
+    }
     if (g("mgr_pass").length < 6) { toast("باسورد المدير 6 أحرف على الأقل", "err"); return; }
     try {
       const r = await rpc("api_create_store", {
