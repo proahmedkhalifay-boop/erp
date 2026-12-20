@@ -226,7 +226,13 @@ function drawInv() {
       <td><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" style="width:86px"></td>
       <td><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
       <td><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>
-      <td><b>${money(lineTotal)}</b></td>
+      <td><b>${money(lineTotal)}</b><div class="muted" style="font-size:10.5px">${esc(unitBreakdown(l.item_id, l.qty * l.factor))}</div>
+        ${(() => {
+          const iu = (cacheGet("item_units") || []).find(u => u.item_id === l.item_id && u.unit_id === l.unit_id);
+          const saved = iu ? Number((INV.kind === "purchase" || INV.kind === "return_purchase") ? (iu.purchase_price || 0) : (iu.sale_price || 0)) : 0;
+          return (iu && saved > 0 && Math.abs(saved - Number(l.unit_price)) > 0.009)
+            ? `<button class="btn btn-ghost btn-sm" data-upd="${i}" style="font-size:10px;padding:2px 6px">حدّث سعر الوحدة</button>` : "";
+        })()}</td>
       <td>${(cacheGet("items").find(x => x.id === l.item_id) || {}).track_serials && INV.kind === "purchase"
         ? `<button class="btn btn-ghost btn-sm" data-ser="${i}">سيريال ${(l.serials || []).length}/${Math.ceil(l.qty)}</button>` : ""}
         <button class="icon-btn" data-x="${i}">${ic("trash", 14)}</button></td>
@@ -269,6 +275,16 @@ function drawInv() {
   tb.querySelectorAll("[data-la]").forEach(inp => {
     inp.oninput = () => { INV.lines[+inp.dataset.la].addition = Number(inp.value || 0); paint(); };
     inp.onchange = () => { INV.lines[+inp.dataset.la].addition = Number(inp.value || 0); drawInv(); };
+  });
+  tb.querySelectorAll("[data-upd]").forEach(b => b.onclick = async () => {
+    const l = INV.lines[+b.dataset.upd];
+    const iu = (cacheGet("item_units") || []).find(u => u.item_id === l.item_id && u.unit_id === l.unit_id);
+    if (!iu) return;
+    const isP = INV.kind === "purchase" || INV.kind === "return_purchase";
+    try {
+      await saveRow("item_units", isP ? { id: iu.id, purchase_price: Number(l.unit_price) } : { id: iu.id, sale_price: Number(l.unit_price) }, false);
+      toast("اتحدّث سعر الوحدة في الصنف ✅");
+    } catch (e) { toast(e.message, "err"); }
   });
   tb.querySelectorAll("[data-ser]").forEach(b => b.onclick = () => invPickSerials(+b.dataset.ser));
   tb.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { INV.lines.splice(+b.dataset.x, 1); drawInv(); });

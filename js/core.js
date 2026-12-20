@@ -329,3 +329,24 @@ function watchDateInputs(){
   mo.observe(document.body, { childList: true, subtree: true });
 }
 document.addEventListener("DOMContentLoaded", watchDateInputs);
+
+/* تفصيل الكمية على وحدات الصنف: 240 قطعة = 3 بالته + 2 كرتونة */
+function unitBreakdown(itemId, baseQty) {
+  const units = (cacheGet("item_units") || []).filter(u => u.item_id === itemId && Number(u.factor) > 0);
+  if (!units.length) return "";
+  const base = units.find(u => u.is_base) || units.reduce((a, b) => Number(a.factor) <= Number(b.factor) ? a : b);
+  const baseName = refName("units", base.unit_id) || "";
+  const qty = Number(baseQty || 0);
+  const parts = [];
+  let rest = qty;
+  units.filter(u => !u.is_base && Number(u.factor) > Number(base.factor))
+    .sort((a, b) => Number(b.factor) - Number(a.factor))
+    .forEach(u => {
+      const f = Number(u.factor);
+      const n = Math.floor(rest / f + 1e-9);
+      if (n > 0) { parts.push(num(n, 3) + " " + (refName("units", u.unit_id) || "")); rest = Math.round((rest - n * f) * 1000) / 1000; }
+    });
+  if (rest > 0) parts.push(num(rest, 3) + " " + baseName);
+  const head = num(qty, 3) + " " + baseName;
+  return parts.length > 1 ? head + " = " + parts.join(" + ") : head;
+}
