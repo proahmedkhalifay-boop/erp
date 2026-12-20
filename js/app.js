@@ -236,7 +236,7 @@ function renderDashboard(mount) {
       <div class="card"><div class="card-ico" style="background:#E7F5EE;color:#0F5132">${ic("cart")}</div>
         <div><div class="muted">مبيعات النهاردة</div><h3>${money(todayTotal)}</h3><span class="muted">${num(todaysSales.length, 0)} فاتورة</span></div></div>
       <div class="card"><div class="card-ico" style="background:#FEF3C7;color:#B45309">${ic("wallet")}</div>
-        <div><div class="muted">رصيد الخزينة</div><h3>${money(cashBalance)}</h3><span class="muted">كل الحركات</span></div></div>
+        <div><div class="muted">صافي حركة الخزينة</div><h3>${money(cashBalance)}</h3><span class="muted">داخل − خارج</span></div></div>
       <div class="card"><div class="card-ico" style="background:#FEE2E2;color:#B91C1C">${ic("receipt")}</div>
         <div><div class="muted">آجل مستحق على العملاء</div><h3>${money(totalDue)}</h3><span class="muted">من الفواتير المرحّلة</span></div></div>
       <div class="card stat"><span class="label">الأصناف</span><span class="value">${items.length}</span><span class="hint">${bcs.length} باركود مسجل</span></div>
