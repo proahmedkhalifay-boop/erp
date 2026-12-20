@@ -114,6 +114,10 @@ async function renderCash(mount) {
           <label class="field"><span>الحساب</span><select id="cm-account"><option value="cash">خزينة</option><option value="bank">بنك</option></select></label>
           <label class="field"><span>المبلغ</span><input id="cm-amount" type="number" step="0.01"></label>
           <label class="field"><span>البيان</span><input id="cm-note" placeholder="مصروف كهربا…"></label>
+          <label class="field"><span>مركز التكلفة</span><select id="cm-cc">
+            <option value="">بدون</option>
+            ${(cacheGet("cost_centers") || []).filter(c => c.active !== false).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}
+          </select></label>
         </div>`,
       footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="cm-save">حفظ</button>`
     });
@@ -121,7 +125,7 @@ async function renderCash(mount) {
       const amount = Number(m.body.querySelector("#cm-amount").value || 0);
       if (amount <= 0) { toast("اكتب مبلغ", "err"); return; }
       try {
-        const r = await rpc("api_cash_move", { p: { kind: m.body.querySelector("#cm-kind").value, account: m.body.querySelector("#cm-account").value, amount, note: m.body.querySelector("#cm-note").value } });
+        const r = await rpc("api_cash_move", { p: { kind: m.body.querySelector("#cm-kind").value, account: m.body.querySelector("#cm-account").value, amount, note: m.body.querySelector("#cm-note").value, cost_center_id: (m.body.querySelector("#cm-cc") || {}).value || null } });
         if (!r || !r.ok) { toast("تعذر الحفظ", "err"); return; }
         m.close(); toast("تم ✅"); route();
       } catch (e) { toast(e.message, "err"); }

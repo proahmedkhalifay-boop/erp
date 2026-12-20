@@ -48,6 +48,13 @@ const REPORT_DEFS = [
         rows: rows.map(r => ({ ...r, kind_txt: r.kind === "in" ? "داخل" : "خارج", account_txt: r.account === "bank" ? "بنك" : "خزينة" })),
         money: ["amount"], summary: [["داخل", totalIn], ["خارج", totalOut], ["الصافي", totalIn - totalOut]] };
     } },
+  { key: "expenses-cc", section: "الخزينة والحسابات", title: "المصروفات بمركز التكلفة", desc: "إجمالي المصروفات لكل مركز تكلفة في الفترة", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_expenses_cc", { p_from: f, p_to: t });
+      if (!r || !r.ok) return { cols: [], rows: [], note: (r && r.message) || "محتاج نت" };
+      return { cols: [["مركز التكلفة", "name"], ["عدد الحركات", "count"], ["الإجمالي", "amount"]],
+        rows: r.rows || [], money: ["amount"], summary: [["إجمالي المصروفات", r.total]] };
+    } },
   { key: "accounts", section: "الخزينة والحسابات", title: "أرصدة الحسابات", desc: "رصيد كل حساب كاش/بنك", range: false,
     run: async () => {
       const r = await rpc("api_account_balances", {});

@@ -43,8 +43,10 @@ function renderItems(mount) {
     tb.innerHTML = list.map(r => {
       const nb = bcs.filter(b => b.item_id === r.id).length;
       const nu = ius.filter(u => u.item_id === r.id).length;
+      const nv = rows.filter(x => x.parent_item_id === r.id).length;
+      const isVar = !!r.parent_item_id;
       return `<tr data-id="${esc(r.id)}">
-        <td class="wrap"><b>${esc(r.name)}</b></td>
+        <td class="wrap">${isVar ? '<span class="muted">↳ </span>' : ""}<b>${esc(r.name)}</b>${nv ? ` <span class="badge badge-gray">${nv} متغير</span>` : ""}</td>
         <td>${esc(r.code || "—")}</td>
         <td>${esc(refName("categories", r.category_id))}</td>
         <td>${esc(refName("warehouses", r.default_warehouse_id))}</td>
@@ -120,6 +122,7 @@ function openItem(id, after) {
         <button class="tab active" data-tab="data">البيانات</button>
         <button class="tab" data-tab="bc" ${isNew ? "disabled" : ""}>الباركودات</button>
         <button class="tab" data-tab="un" ${isNew ? "disabled" : ""}>الوحدات والأسعار</button>
+        <button class="tab" data-tab="vr" ${isNew ? "disabled" : ""}>المتغيرات</button>
       </div>
       <div id="tab-body"></div>`,
     footer: `<button class="btn btn-ghost" data-close>إغلاق</button>
@@ -140,7 +143,8 @@ function openItem(id, after) {
         if (el) { el.disabled = true; el.title = "مالكش صلاحية تعديل الأسعار"; }
       });
     } else if (t === "bc") renderBarcodes(tabBody, item, () => showTab("bc"));
-    else renderItemUnits(tabBody, item, () => showTab("un"));
+    else if (t === "un") renderItemUnits(tabBody, item, () => showTab("un"));
+    else renderVariants(tabBody, item, () => showTab("vr"));
   };
 
   m.body.querySelectorAll(".tab").forEach(b => b.onclick = () => { if (!b.disabled) showTab(b.dataset.tab); });
@@ -237,4 +241,58 @@ function renderItemUnits(mount, item, redraw) {
     try { await saveRow("item_units", row, true); redraw(); toast("تمت الإضافة ✅"); }
     catch (e) { toast(e.message, "err"); }
   };
+}
+
+/* ================= متغيرات الصنف (SKU) ================= */
+function renderVariants(mount, item, redraw) {
+  const all = cacheGet("items") || [];
+  const bcs = cacheGet("item_barcodes") || [];
+  if (item.parent_item_id) {
+    const parent = all.find(x => x.id === item.parent_item_id) || {};
+    mount.innerHTML = `<div class="alert alert-green">الصنف ده متغير من <b>${esc(parent.name || "")}</b> — الخصائص: ${esc(item.variant_label || "")}. ليه باركود ومخزون وأسعار مستقلة.</div>`;
+    return;
+  }
+  const kids = all.filter(x => x.parent_item_id === item.id);
+  const bcOf = id => ((bcs.find(b => b.item_id === id && b.is_primary) || bcs.find(b => b.item_id === id) || {}).barcode || "—");
+  let attrs = [{ name: "المقاس", values: "" }];
+
+  const draw = () => {
+    mount.innerHTML = `
+      <div class="alert alert-green">المتغيرات بتخلي كل مقاس/لون/سعة <b>صنف مستقل</b> بباركود ومخزون وسعر خاص — وبيبيع في الكاشير عادي.</div>
+      <div id="vr-list">${kids.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>المتغير</th><th>الكود</th><th>الباركود</th><th>سعر البيع</th><th></th></tr></thead>
+        <tbody>${kids.map(k => `<tr>
+          <td class="wrap"><b>${esc(k.name)}</b><div class="muted" style="font-size:12px">${esc(k.variant_label || "")}</div></td>
+          <td dir="ltr">${esc(k.code || "—")}</td>
+          <td dir="ltr">${esc(bcOf(k.id))}</td>
+          <td>${money(k.sale_price)}</td>
+          <td><button class="btn btn-ghost btn-sm" data-openv="${esc(k.id)}">فتح</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">مفيش متغيرات لسه</div>`}</div>
+      <h3 style="font-size:15px;margin:16px 0 8px">توليد متغيرات</h3>
+      <div id="vr-attrs">${attrs.map((a, i) => `<div class="grid2" style="margin-bottom:8px">
+          <label class="field"><span>الخاصية</span><input data-an="${i}" value="${esc(a.name)}" placeholder="المقاس / اللون / السعة"></label>
+          <label class="field"><span>القيم (بفاصلة)</span><input data-av="${i}" value="${esc(a.values)}" placeholder="صغير, وسط, كبير"></label>
+        </div>`).join("")}</div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn btn-ghost btn-sm" id="vr-addattr">+ خاصية تانية</button>
+        <button class="btn btn-primary btn-sm" id="vr-gen">توليد المتغيرات</button>
+      </div>`;
+    mount.querySelectorAll("[data-an]").forEach(el => el.oninput = () => { attrs[+el.dataset.an].name = el.value; });
+    mount.querySelectorAll("[data-av]").forEach(el => el.oninput = () => { attrs[+el.dataset.av].values = el.value; });
+    mount.querySelectorAll("[data-openv]").forEach(b => b.onclick = () => openItem(b.dataset.openv, () => redraw()));
+    mount.querySelector("#vr-addattr").onclick = () => { attrs.push({ name: "", values: "" }); draw(); };
+    mount.querySelector("#vr-gen").onclick = async () => {
+      const payload = attrs.filter(a => a.name.trim() && a.values.trim())
+        .map(a => ({ name: a.name.trim(), values: a.values.split(/[,،]/).map(v => v.trim()).filter(Boolean) }));
+      if (!payload.length) { toast("اكتب خاصية وقيمها الأول", "err"); return; }
+      try {
+        const r = await rpc("api_variants_generate", { p_parent: item.id, p_attrs: payload });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التوليد");
+        toast("اتعمل " + r.created + " متغير" + (r.skipped ? " — " + r.skipped + " كان موجود" : "") + " ✅");
+        await refreshAll(["items", "item_barcodes", "item_stock"]);
+        renderVariants(mount, cacheGet("items").find(x => x.id === item.id) || item, redraw);
+      } catch (e) { toast(e.message, "err"); }
+    };
+  };
+  draw();
 }

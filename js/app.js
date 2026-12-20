@@ -29,8 +29,10 @@ const NAV = [
   { id: "accounts", label: "الحسابات والسندات", icon: "wallet", roles: ["super_admin","store_manager","cashier","accountant"] },
   { id: "bank", label: "تسوية بنكية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
   { id: "recurring", label: "مصروفات متكررة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
+  { id: "cost-centers", label: "مراكز التكلفة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "reports", label: "التقارير", icon: "chart", roles: ["super_admin","store_manager","accountant"] },
+  { id: "alerts", label: "إشعارات الاستحقاقات", icon: "alert", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "periods", label: "الفترات المالية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
   { group: "البيانات" },
   { id: "customers", label: "العملاء", icon: "users", roles: ["super_admin","store_manager","cashier","accountant"] },
@@ -179,6 +181,7 @@ function route() {
     lowstock: ["النواقص وطلب الشراء", "أصناف تحت حد الطلب وقائمة طلب شراء للطباعة"],
     cash: ["الخزينة والمصروفات", "حركة الخزينة وتقفيل اليوم"],
     reports: ["التقارير", "كل التقارير في مكان واحد — كل تقرير بصفحة تفاصيل وطباعة وتصدير"],
+    alerts: ["إشعارات الاستحقاقات", "متأخرات العملاء، مستحقات الموردين، اعتمادات، وباتشات قرب الانتهاء"],
     periods: ["الفترات المالية", "فتح وتقفيل الفترات"],
     users: ["المستخدمين", "الصلاحيات والأدوار"],
     settings: ["الإعدادات", "باركود الميزان، العملة، الفواتير"],
@@ -204,6 +207,8 @@ function route() {
   if (key === "stocktake") return renderStocktake(page);
   if (key === "cash") return renderCash(page);
   if (key === "recurring") return renderRecurring(page);
+  if (key === "cost-centers") return renderList("cost_centers", page);
+  if (key === "alerts") return renderAlerts(page);
   if (key === "bank") return renderBankRecon(page);
   if (key === "reports") return param ? renderReportDetail(page, param) : renderReportsHub(page);
   if (key === "periods") return renderPeriods(page);

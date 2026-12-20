@@ -30,6 +30,16 @@ const ENTITIES = {
       { key: "active", label: "مفعّل", type: "bool" }
     ]
   },
+  cost_centers: {
+    table: "cost_centers", title: "مراكز التكلفة", icon: "wallet",
+    sub: "أقسام المصروفات (إيجار، كهربا، مرتبات…) — كل مصروف يتسجل على مركز",
+    fields: [
+      { key: "name", label: "اسم المركز", type: "text", required: true },
+      { key: "code", label: "كود", type: "text" },
+      { key: "notes", label: "ملاحظات", type: "textarea", hideInTable: true },
+      { key: "active", label: "مفعّل", type: "bool" }
+    ]
+  },
   items: {
     table: "items", title: "الأصناف", icon: "box",
     sub: "كل صنف: بياناته + باركوداته + وحداته",
