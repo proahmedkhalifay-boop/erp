@@ -243,6 +243,7 @@ function typedConfirm(word, msg, okLabel) {
 function renderSettings(mount) {
   const me = S.session.user || {};
   const isSuper = me.role === "super_admin";
+  const canReset = isSuper || me.role === "store_manager";
   const stores = cacheGet("stores") || [];
   let storeKey = isSuper ? (LS.get("sm.adminStore", "") || (stores[0] && stores[0].id) || "") : storeId();
   if (isSuper && !stores.some(x => x.id === storeKey)) storeKey = (stores[0] && stores[0].id) || "";
@@ -254,7 +255,7 @@ function renderSettings(mount) {
     <div class="tabs" id="set-tabs">
       <button class="tab active" data-tab="general">عام وباركود</button>
       <button class="tab" data-tab="screens">إعدادات الشاشات</button>
-      ${isSuper ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
+      ${canReset ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
     </div>
     <div id="set-body"></div>`;
 
@@ -342,11 +343,11 @@ function renderSettings(mount) {
 
   const drawDanger = () => {
     const actions = [
-      { mode: "transactions", title: "تصفير الحركات", desc: "يمسح الفواتير والمشتريات والمرتجعات والجرد وحركات المخزون والخزينة، ويرجّع المخزون صفر. الأصناف والعملاء والموردين بيفضلوا زي ما هما.", btn: "تصفير الحركات" },
-      { mode: "items", title: "حذف الأصناف", desc: "يمسح كل الأصناف بباركوداتها ووحداتها ومخزونها، بعد تصفير الحركات.", btn: "حذف الأصناف" },
-      { mode: "everything", title: "تصفير كل حاجة", desc: "كل الحركات + الأصناف + العملاء والموردين. المحل يفضل موجود بمستخدمينه ومخازنه.", btn: "تصفير كل حاجة" }
+      { mode: "transactions", title: "تصفير الحركات", desc: "يمسح المبيعات والمشتريات والمرتجعات والجرد وحركات المخزون والخزينة والمصروفات والفترات المالية، ويرجّع كميات المخزون صفر. الأصناف والعملاء والموردين بيفضلوا زي ما هما.", btn: "تصفير الحركات" },
+      { mode: "items", title: "حذف الأصناف", desc: "يمسح كل الأصناف بباركوداتها ووحداتها ومخزونها (مع تصفير الحركات).", btn: "حذف الأصناف" },
+      { mode: "everything", title: "تصفير كل حاجة", desc: "المبيعات والمشتريات والمرتجعات، الأصناف والكميات والجرد، العملاء والموردين وحساباتهم، الخزينة والمصروفات، حركات المخزون، والفترات المالية. المحل نفسه ومستخدمينه وإعداداته ومخازنه بتفضل موجودة.", btn: "تصفير كل حاجة" }
     ];
-    body.innerHTML = `<div class="alert alert-red">العمليات دي مالهاش رجعة. مخصصة للأدمن الأعلى فقط، ومحتاجة تأكيد كتابة.</div>` +
+    body.innerHTML = `<div class="alert alert-red">العمليات دي مالهاش رجعة، ومحتاجة تأكيد كتابة. المحل نفسه ومستخدمينه وإعداداته مش بيتأثروا.</div>` +
       actions.map(a => `<div class="panel"><div class="panel-head"><h3>${esc(a.title)}</h3><div class="spacer"></div>
         <button class="btn btn-danger btn-sm" data-danger="${a.mode}">${esc(a.btn)}</button></div>
         <div class="panel-body" style="padding:16px"><p class="muted">${esc(a.desc)}</p></div></div>`).join("");
@@ -357,7 +358,7 @@ function renderSettings(mount) {
       try {
         const r = await rpc("api_admin_reset_store", { p_store: storeKey, p_mode: mode });
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التنفيذ");
-        await refreshAll(["items", "item_stock", "item_barcodes", "item_units", "customers", "suppliers", "sales", "purchases", "periods", "screen_settings"]);
+        await refreshAll(["items", "item_stock", "item_barcodes", "item_units", "customers", "suppliers", "sales", "purchases", "periods", "screen_settings", "warehouses", "units", "categories", "store_settings"]);
         toast("تم التنفيذ ✅");
         route();
       } catch (e) { toast(e.message, "err"); }
