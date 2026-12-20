@@ -509,3 +509,11 @@ input[type="date"]::-webkit-datetime-edit{text-align:right}
 .date-ar-disp:focus{border-color:var(--green-600);box-shadow:0 0 0 3px rgba(20,101,77,.12);outline:none}
 
 .modal-foot{box-shadow:0 -6px 14px rgba(6,40,30,.06)}
+
+/* الموبايل: أزرار رأس الصفحة تنزل تحت بعض بدل ما تتقص */
+@media (max-width:640px){
+  .panel-head{flex-wrap:wrap;row-gap:8px}
+  .panel-head .row-actions{flex-wrap:wrap;width:100%}
+  .row-actions{flex-wrap:wrap}
+  .panel-head .spacer{display:none}
+}
