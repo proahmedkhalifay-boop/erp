@@ -218,3 +218,76 @@ async function renderRecurring(mount) {
   };
   load();
 }
+
+/* تسوية بنكية */
+async function renderBankRecon(mount) {
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = today.slice(0, 8) + "01";
+  mount.innerHTML = `<div class="panel">
+      <div class="panel-head"><h3>تسوية بنكية</h3><div class="spacer"></div>
+        <span class="muted">قارن كشف البنك بحركات الخزينة البنكية وعلّم المتطابق</span></div>
+      <div class="panel-body" style="padding:16px">
+        <div class="grid3">
+          <label class="field"><span>من تاريخ</span><input id="br-from" type="date" value="${monthStart}"></label>
+          <label class="field"><span>إلى تاريخ</span><input id="br-to" type="date" value="${today}"></label>
+          <label class="field"><span>رصيد كشف البنك (اختياري)</span><input id="br-stmt" type="number" step="0.01" placeholder="0.00"></label>
+        </div>
+        <div id="br-sum" class="grid3" style="margin:10px 0"></div>
+        <div id="br-body"><p class="muted">بيدوّر…</p></div>
+      </div></div>`;
+  const load = async () => {
+    const from = mount.querySelector("#br-from").value, to = mount.querySelector("#br-to").value;
+    const box = mount.querySelector("#br-body");
+    try {
+      const rows = await rest("cash_movements", {
+        filters: "store_id=eq." + storeId() + "&account=eq.bank&move_date=gte." + from + "&move_date=lte." + to + "T23:59:59",
+        order: "move_date.desc", limit: 500 });
+      const totalIn = rows.filter(r => r.kind === "in").reduce((a, r) => a + Number(r.amount), 0);
+      const totalOut = rows.filter(r => r.kind === "out").reduce((a, r) => a + Number(r.amount), 0);
+      const net = Math.round((totalIn - totalOut) * 100) / 100;
+      const unmatched = rows.filter(r => !r.reconciled_at).reduce((a, r) => a + (r.kind === "in" ? Number(r.amount) : -Number(r.amount)), 0);
+      mount.querySelector("#br-sum").innerHTML = `
+        <div class="panel"><div class="panel-body"><div class="muted">داخل بنك</div><b>${money(totalIn)}</b></div></div>
+        <div class="panel"><div class="panel-body"><div class="muted">خارج بنك</div><b>${money(totalOut)}</b></div></div>
+        <div class="panel"><div class="panel-body"><div class="muted">صافي غير مطابق</div><b>${money(unmatched)}</b></div></div>`;
+      box.innerHTML = rows.length ? `<div class="table-wrap"><table>
+          <thead><tr><th><input type="checkbox" id="br-all"></th><th>التاريخ</th><th>البيان</th><th>داخل</th><th>خارج</th><th>الحالة</th></tr></thead>
+          <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}" data-amt="${r.kind === "in" ? r.amount : -r.amount}">
+            <td>${r.reconciled_at ? "" : `<input type="checkbox" data-pick value="${esc(r.id)}">`}</td>
+            <td>${esc(String(r.move_date).slice(0, 10))}</td>
+            <td class="wrap">${esc(r.note || "—")}</td>
+            <td>${r.kind === "in" ? money(r.amount) : ""}</td>
+            <td>${r.kind === "out" ? money(r.amount) : ""}</td>
+            <td>${r.reconciled_at ? '<span class="badge badge-green">متطابق</span>' : '<span class="badge badge-amber">غير مطابق</span>'}</td></tr>`).join("")}</tbody></table></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="br-mark">تعليم المحدد كمتطابق</button>
+          <button class="btn btn-ghost" id="br-diff">مقارنة بكشف البنك</button>
+        </div>`
+        : `<div class="empty">مفيش حركات بنكية في الفترة دي</div>`;
+      const all = box.querySelector("#br-all");
+      if (all) all.onchange = () => box.querySelectorAll("[data-pick]").forEach(c => c.checked = all.checked);
+      const mark = box.querySelector("#br-mark");
+      if (mark) mark.onclick = async () => {
+        const ids = [...box.querySelectorAll("[data-pick]")].filter(c => c.checked).map(c => c.value);
+        if (!ids.length) { toast("اختار حركة واحدة على الأقل", "err"); return; }
+        try {
+          const r = await rpc("api_bank_reconcile", { p_ids: ids });
+          if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التعليم");
+          toast("اتعلم " + r.matched + " حركة ✅");
+          load();
+        } catch (e) { toast(e.message, "err"); }
+      };
+      const diff = box.querySelector("#br-diff");
+      if (diff) diff.onclick = () => {
+        const stmt = Number(mount.querySelector("#br-stmt").value || 0);
+        const picked = [...box.querySelectorAll("[data-pick]")].filter(c => c.checked)
+          .reduce((a, c) => a + Number(c.closest("tr").dataset.amt), 0);
+        const d = Math.round((picked - stmt) * 100) / 100;
+        toast("المحدد " + money(picked) + " — كشف البنك " + money(stmt) + " — الفرق " + money(d), Math.abs(d) < 0.01 ? "ok" : "warn");
+      };
+    } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت</div>`; }
+  };
+  mount.querySelector("#br-from").onchange = load;
+  mount.querySelector("#br-to").onchange = load;
+  load();
+}
