@@ -257,7 +257,7 @@ function renderItemUnits(mount, item, redraw) {
       if (!imp || !imp.ok) throw new Error((imp && imp.message) || "تعذر الفحص");
       const hasImpact = imp.moves > 0 || Number(imp.stock_base_qty) !== 0;
       const msg = hasImpact
-        ? `الصنف ده عليه ${imp.moves} حركة ورصيد ${num(imp.stock_base_qty, 3)} ${refName("units", (list.find(u => u.id === b.dataset.setbase) || {}).unit_id)}.\nلو عيّنت الوحدة دي أساسية: كل المعاملات هتتحول عليها، والرصيد هيبقى ${num(imp.stock_after, 3)} بدل ${num(imp.stock_base_qty, 3)}.\nتكمل؟`
+        ? `الصنف ده عليه ${imp.moves} حركة ورصيد ${num(imp.stock_base_qty, 3)} ${baseName}.\nلو عيّنت الوحدة دي أساسية: كل المعاملات هتتحول عليها، والرصيد هيبقى ${num(imp.stock_after, 3)} ${refName("units", (list.find(u => u.id === b.dataset.setbase) || {}).unit_id)} بدل ${num(imp.stock_base_qty, 3)} ${baseName}.\nتكمل؟`
         : "تعيين الوحدة دي كأساسية للصنف؟ (مفيش حركات ولا رصيد — آمن)";
       if (!(await confirmBox(msg, "تعيين كأساسية"))) return;
       const r = await rpc("api_item_unit_set_base", { p_item_unit: b.dataset.setbase, p_confirm: true });
