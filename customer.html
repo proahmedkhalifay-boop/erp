@@ -64,6 +64,29 @@ try {
   const saved = localStorage.getItem("sm.display");
   if (saved) apply(JSON.parse(saved));
 } catch (e) {}
+
+/* مزامنة من السحابة — عشان الشاشة تشتغل على جهاز تاني */
+const params = new URLSearchParams(location.search);
+const storeParam = params.get("store");
+let CFG = null;
+async function pollCloud() {
+  if (!storeParam) return;
+  try {
+    if (!CFG) {
+      const c = await fetch("js/config.js").then(r => r.text());
+      const url = (c.match(/SUPABASE_URL["']?\s*[:=]\s*["']([^"']+)/) || [])[1];
+      const key = (c.match(/SUPABASE_ANON_KEY["']?\s*[:=]\s*["']([^"']+)/) || [])[1];
+      if (!url || !key) return;
+      CFG = { url, key };
+    }
+    const res = await fetch(`${CFG.url}/rest/v1/display_state?store_id=eq.${storeParam}&select=payload,updated_at`,
+      { headers: { apikey: CFG.key, Authorization: "Bearer " + CFG.key } });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (rows && rows[0] && rows[0].payload) apply(rows[0].payload);
+  } catch (e) { /* أوفلاين — نكمل بالبث المحلي */ }
+}
+if (storeParam) { pollCloud(); setInterval(pollCloud, 2500); }
 setInterval(() => {
   document.getElementById("c-clock").textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }, 1000);
