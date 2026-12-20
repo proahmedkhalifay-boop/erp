@@ -350,3 +350,18 @@ html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="da
 html[data-theme="dark"] .pos-bottom a{background:#16241F;color:#CFE3DA}
 html[data-theme="dark"] .pq-btn{background:#1A2A24;border-color:#24352E;color:#CFE3DA}
 html[data-theme="dark"] .sidebar{background:#0B1713}
+
+/* ===== موبايل صغير: شريط علوي وأقسام الكاشير ===== */
+@media(max-width:600px){
+  .topbar{flex-wrap:wrap;row-gap:8px}
+  .topbar .top-actions{flex:1 1 100%;flex-wrap:wrap;gap:6px;margin-inline-start:0}
+  #global-search{width:100%!important}
+  .topbar h2{font-size:16px}
+  .pos-cats{flex-wrap:wrap;overflow:visible}
+  .pos-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .prod-card{min-width:0}
+  .prod-card .prod-name{white-space:normal;overflow-wrap:anywhere}
+  .pos-top{font-size:12px;gap:8px}
+  .pos-top .pos-top-item{flex:1 1 45%}
+  .pay-methods{grid-template-columns:1fr 1fr}
+}
