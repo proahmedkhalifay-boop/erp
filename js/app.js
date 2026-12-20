@@ -62,6 +62,7 @@ async function bootApp() {
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;
   renderLowBell();
+  initGlobalSearch();
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   if (location.hash) route(); else location.hash = "#/dashboard";
@@ -610,4 +611,40 @@ function openPinSwitch() {
   };
   m.foot.querySelector("[data-ok]").onclick = go;
   inp.onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
+
+/* بحث شامل في النظام كله */
+function initGlobalSearch() {
+  const inp = $("#global-search"), box = $("#global-results");
+  if (!inp || !box) return;
+  let t = null;
+  const hide = () => { box.style.display = "none"; };
+  const draw = async (q) => {
+    const term = (q || "").trim();
+    if (term.length < 2) { hide(); return; }
+    const items = (cacheGet("items") || []).filter(i => i.name.includes(term) || (i.code || "").includes(term)).slice(0, 6);
+    const custs = (cacheGet("customers") || []).filter(c => c.name.includes(term)).slice(0, 4);
+    const sups = (cacheGet("suppliers") || []).filter(c => c.name.includes(term)).slice(0, 4);
+    let docs = [];
+    try {
+      const s = await rest("sales", { filters: "store_id=eq." + storeId() + "&invoice_no=ilike.*" + encodeURIComponent(term) + "*", limit: 5 });
+      const p = await rest("purchases", { filters: "store_id=eq." + storeId() + "&invoice_no=ilike.*" + encodeURIComponent(term) + "*", limit: 5 });
+      docs = [...(s || []).map(x => ({ ...x, kind: "sale" })), ...(p || []).map(x => ({ ...x, kind: "purchase" }))];
+    } catch (e) { /* أوفلاين */ }
+    const row = (label, sub, href) => `<a href="${href}" class="gr-row" style="display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit">
+      <span>${esc(label)}</span><span class="muted" style="font-size:12px">${esc(sub)}</span></a>`;
+    const html = [
+      items.length ? `<div class="nav-group">أصناف</div>` + items.map(i => row(i.name, money(i.sale_price), "#/items/" + i.id)).join("") : "",
+      custs.length ? `<div class="nav-group">عملاء</div>` + custs.map(c => row(c.name, "عميل", "#/customers")).join("") : "",
+      sups.length ? `<div class="nav-group">موردين</div>` + sups.map(c => row(c.name, "مورد", "#/suppliers")).join("") : "",
+      docs.length ? `<div class="nav-group">مستندات</div>` + docs.map(d => row(d.invoice_no, d.kind === "sale" ? "فاتورة بيع " + money(d.total) : "فاتورة شراء " + money(d.total), "#/documents")).join("") : ""
+    ].join("");
+    box.innerHTML = html || `<div class="empty" style="padding:16px">مفيش نتائج</div>`;
+    box.style.display = "";
+  };
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(() => draw(inp.value), 250); };
+  inp.onfocus = () => { if (inp.value.trim().length >= 2) draw(inp.value); };
+  document.addEventListener("click", (e) => {
+    if (!box.contains(e.target) && e.target !== inp) hide();
+  });
 }
