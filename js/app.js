@@ -496,6 +496,17 @@ function renderSettings(mount) {
               <option value="true" ${s.tax_inclusive !== false ? "selected" : ""}>شاملة (السعر للعميل نهائي)</option>
               <option value="false" ${s.tax_inclusive === false ? "selected" : ""}>غير شاملة (الضريبة تتحسب فوق)</option></select></label>
             <label class="field"><span>أقصى خصم للكاشير % (فوقه PIN مدير)</span><input data-k="max_discount_pct" type="number" step="0.01" value="${esc(s.max_discount_pct != null ? s.max_discount_pct : 10)}"></label>
+            <label class="field"><span>سياسة حد الائتمان (البيع الآجل)</span><select data-k="credit_policy">
+              <option value="warn" ${(s.credit_policy || "warn") === "warn" ? "selected" : ""}>تنبيه ويكمّل (الافتراضي)</option>
+              <option value="pin" ${s.credit_policy === "pin" ? "selected" : ""}>موافقة مدير بـPIN</option>
+              <option value="block" ${s.credit_policy === "block" ? "selected" : ""}>منع البيع</option></select></label>
+            <label class="field"><span>مدة التذكير (تنبيه متكرر)</span>
+              <div style="display:flex;gap:6px">
+                <input data-k="credit_remind_value" type="number" min="1" step="1" value="${esc(s.credit_remind_hours ? (Number(s.credit_remind_hours) % 24 === 0 ? Number(s.credit_remind_hours) / 24 : Number(s.credit_remind_hours)) : 3)}" style="flex:1">
+                <select data-k="credit_remind_unit" style="flex:1">
+                  <option value="days" ${!s.credit_remind_hours || Number(s.credit_remind_hours) % 24 === 0 ? "selected" : ""}>أيام</option>
+                  <option value="hours" ${s.credit_remind_hours && Number(s.credit_remind_hours) % 24 !== 0 ? "selected" : ""}>ساعات</option></select>
+              </div></label>
             <label class="field"><span>نقاط ولاء لكل جنيه</span><input data-k="points_per_egp" type="number" step="0.01" value="${esc(s.points_per_egp || 0)}"></label>
             <label class="field"><span>قيمة النقطة (جنيه)</span><input data-k="point_value" type="number" step="0.01" value="${esc(s.point_value || 0)}"></label>
             <label class="field"><span>تقريب الفكة لأقرب</span><select data-k="cash_round_to">
@@ -546,6 +557,8 @@ function renderSettings(mount) {
         default_min_qty: Number(g("default_min_qty") || 0),
         tax_inclusive: g("tax_inclusive") === "true",
         max_discount_pct: Number(g("max_discount_pct") || 0),
+        credit_policy: g("credit_policy") || "warn",
+        credit_remind_hours: Math.max(1, Math.round(Number(g("credit_remind_value") || 3) * (g("credit_remind_unit") === "hours" ? 1 : 24))),
         allow_negative_stock: g("allow_negative_stock") === "true",
         display_name: g("display_name") || null,
         logo_url: g("logo_url") || null,

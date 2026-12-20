@@ -487,6 +487,62 @@ function drawTotals() {
   if (dueEl) { dueEl.style.display = due ? "" : "none"; if (due) dueEl.querySelector("b").textContent = money(due); }
 }
 
+
+/* حد الائتمان: بيرجع {ok:true} لو نكمّل، {ok:false} لو اتمنع */
+async function creditGate(customerId, dueAmt) {
+  let r;
+  try { r = await rpc("api_credit_check", { p_customer_id: customerId, p_amount: dueAmt }); }
+  catch (e) { return { ok: true }; }
+  if (!r || !r.ok || !r.has_customer) return { ok: true };
+  if (!r.over) return { ok: true };
+  const fmt = v => money(v);
+  const policy = r.policy || "warn";
+  const detail = `<div class="alert alert-amber" style="margin-bottom:10px">
+      العميل <b>${esc(r.customer_name)}</b> عدّى حد الائتمان.
+      الحد: <b>${fmt(r.limit)}</b> · المتبقي عليه: <b>${fmt(r.outstanding)}</b> ·
+      المبلغ اللي هيعدّيه: <b>${fmt(r.over_by)}</b></div>`;
+  if (policy === "block") {
+    const m = modal({ title: "البيع الآجل موقوف — تعدّى حد الائتمان", body: detail +
+      `<p class="muted">سياسة المحل بتمنع البيع الآجل فوق الحد. حصّل مبلغ من العميل أو ارفع حده من شاشة العميل.</p>`,
+      footer: `<button class="btn btn-primary" data-close>تمام</button>` });
+    return { ok: false };
+  }
+  if (policy === "pin") {
+    const pin = await new Promise(resolve => {
+      const m = modal({
+        title: "موافقة مدير مطلوبة — تعدّى حد الائتمان",
+        body: detail + `<label class="field"><span>PIN المدير</span>
+          <input id="cc-pin" type="password" inputmode="numeric" dir="ltr" autocomplete="off"></label>`,
+        footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="cc-pin-ok">موافقة</button>`
+      });
+      const inp = m.body.querySelector("#cc-pin");
+      if (inp) setTimeout(() => inp.focus(), 100);
+      m.foot.querySelector("#cc-pin-ok").onclick = () => { const v = (inp.value || "").trim(); m.close(); resolve(v); };
+      m.body.querySelector("[data-close]").onclick = () => { m.close(); resolve(""); };
+    });
+    if (!pin) { toast("اتلغى — محتاج موافقة مدير", "warn"); return { ok: false }; }
+    try {
+      const v = await rpc("api_verify_pin", { p_pin: pin });
+      if (!v || !v.ok) { toast((v && v.message) || "PIN غلط", "err"); return { ok: false }; }
+    } catch (e) { toast("تعذر التحقق من الـPIN", "err"); return { ok: false }; }
+    return { ok: true };
+  }
+  // تنبيه ويكمّل: نعرض التنبيه (مرة كل مدة التذكير) وبعدها نكمّل
+  if (r.should_alert === false) return { ok: true };
+  const go = await new Promise(resolve => {
+    const m = modal({
+      title: "تنبيه حد ائتمان — تقدر تكمّل",
+      body: detail + `<p class="muted">التنبيه ده بيتكرر كل ${Number(r.remind_hours) || 72} ساعة للعميل ده، مش مع كل فاتورة.</p>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="cc-go">كمّل البيع</button>`
+    });
+    m.foot.querySelector("#cc-go").onclick = () => { m.close(); resolve(true); };
+    m.body.querySelector("[data-close]").onclick = () => { m.close(); resolve(false); };
+  });
+  if (!go) return { ok: false };
+  try { await rpc("api_credit_alert_log", { p_customer_id: customerId, p_amount: dueAmt, p_over_by: r.over_by }); } catch (e) {}
+  return { ok: true };
+}
+
 async function checkout(mount) {
   if (!CART.lines.length) { toast("السلة فاضية", "err"); return; }
   const t = cartTotals();
@@ -497,6 +553,11 @@ async function checkout(mount) {
   const dueAmt = Math.max(0, Math.round((t.total - covered) * 100) / 100);
   const accId = (mount.querySelector("#pos-acc") || {}).value || null;
   if (dueAmt > 0 && !CART.customerId) { toast("البيع الآجل محتاج اختيار العميل", "err"); return; }
+  // حد الائتمان: منع / موافقة مدير / تنبيه ويكمّل (حسب إعدادات المحل)
+  if (dueAmt > 0 && CART.customerId) {
+    const cc = await creditGate(CART.customerId, dueAmt);
+    if (!cc.ok) return;
+  }
   const payments = [];
   if (cashAmt > 0) payments.push({ method: "cash", amount: Math.min(cashAmt, t.total), account_id: accId });
   if (cardAmt > 0) payments.push({ method: "card", amount: Math.min(cardAmt, Math.max(0, t.total - Math.min(cashAmt, t.total))), account_id: accId });
