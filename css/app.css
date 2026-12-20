@@ -470,5 +470,5 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 /* صف الإجماليات + التفقيط جنب بعض عشان الورقة تبان متوازنة */
 .pd-sum{display:flex;gap:8mm;align-items:flex-start;margin-top:8px}
 .pd-sum .pd-totals{flex:1 1 55%;width:auto;margin:0}
-.pd-sum .pd-tafqit{flex:1 1 45%;margin-top:0;align-self:stretch;display:flex;align-items:center}
+.pd-sum .pd-tafqit{flex:1 1 45%;margin-top:0;align-self:flex-start}
 @media(max-width:70mm){.pd-sum{display:block}.pd-sum .pd-tafqit{margin-top:6px}}
