@@ -241,3 +241,11 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
 .prod-card .prod-name{font-weight:800;font-size:13px;color:#12332A;line-height:1.35}
 .prod-card .prod-price{color:hsl(var(--h) 65% 30%);font-weight:800;font-size:14px}
 .prod-card .prod-stock{font-size:11px;color:#6B7B75;background:#fff;border-radius:999px;padding:1px 8px}
+
+/* الورديات والدفع المقسّم */
+.pay-split { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 8px 0; }
+.pay-split .field { margin: 0; }
+.pay-split input { padding: 8px 6px; font-size: 14px; }
+.shift-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px;
+  border-radius: 10px; background: #F1F5F4; font-size: 12px; }
+.shift-bar .btn { margin-inline-start: auto; }

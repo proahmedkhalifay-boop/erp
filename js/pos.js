@@ -54,15 +54,20 @@ function renderPOS(mount) {
           ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
             <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
           <div class="row-between total"><span>الإجمالي</span><b id="t-total">0.00</b></div>
-          <label class="field" style="margin:8px 0"><span>المدفوع</span>
-            <input id="pos-paid" type="number" step="0.01" value="0"></label>
-          <div class="row-between" id="pos-change-row"><span>الباقي / الفكة</span><b id="t-change">0.00</b></div>
-          <div class="pay-row">
-            <button class="btn btn-ghost" data-pay="cash">كاش</button>
-            <button class="btn btn-ghost" data-pay="card">فيزا</button>
-            ${pcfg.allow_credit === false ? "" : `<button class="btn btn-ghost" data-pay="credit">آجل</button>`}
-            <button class="btn btn-ghost" id="pos-calc" type="button">حاسبة</button>
+          <div class="pay-split">
+            <label class="field"><span>كاش</span><input id="pay-cash" type="number" step="0.01" value="0"></label>
+            <label class="field"><span>فيزا</span><input id="pay-card" type="number" step="0.01" value="0"></label>
+            <label class="field"><span>آجل</span><input id="pay-credit" type="number" step="0.01" value="0" readonly></label>
           </div>
+          <div class="row-between" id="pos-change-row"><span>الباقي / الفكة</span><b id="t-change">0.00</b></div>
+          <div class="row-between" id="pos-due-row"><span>المتبقي آجل</span><b id="t-due">0.00</b></div>
+          <div class="pay-row">
+            <button class="btn btn-ghost" id="pos-exact" type="button">مطابق</button>
+            <button class="btn btn-ghost" id="pos-calc" type="button">حاسبة</button>
+            <button class="btn btn-ghost" id="pos-hold" type="button">تعليق</button>
+            <button class="btn btn-ghost" id="pos-resume" type="button">استئناف</button>
+          </div>
+          <div id="pos-shift-bar" class="shift-bar"></div>
           <button class="btn btn-primary btn-block" id="pos-pay">دفع وطباعة</button>
           <p class="muted" id="pos-net">${S.online ? "متصل" : "أوفلاين — الفاتورة هتتحفظ وتترحّل لما النت يرجع"}</p>
         </div>
@@ -130,8 +135,22 @@ function renderPOS(mount) {
   };
 
   mount.querySelector("#cart-clear").onclick = () => { posClear(); POS.paidOverride = null; drawCart(); };
-  const paidInput = mount.querySelector("#pos-paid");
-  if (paidInput) paidInput.oninput = () => { POS.paidOverride = Number(paidInput.value || 0); drawTotals(); };
+  ["pay-cash", "pay-card"].forEach(id => {
+    const el = mount.querySelector("#" + id);
+    if (el) el.oninput = () => { if (id === "pay-cash") POS.paidOverride = Number(el.value || 0); drawTotals(); };
+  });
+  const exactBtn = mount.querySelector("#pos-exact");
+  if (exactBtn) exactBtn.onclick = () => {
+    const t = cartTotals();
+    mount.querySelector("#pay-cash").value = t.total;
+    mount.querySelector("#pay-card").value = 0;
+    POS.paidOverride = t.total;
+    drawTotals();
+  };
+  const holdBtn = mount.querySelector("#pos-hold");
+  if (holdBtn) holdBtn.onclick = () => holdSale(mount);
+  const resumeBtn = mount.querySelector("#pos-resume");
+  if (resumeBtn) resumeBtn.onclick = () => resumeSale(mount);
   const whSel = mount.querySelector("#pos-wh");
   if (whSel) whSel.onchange = async () => {
     S.warehouseId = whSel.value; LS.set("sm.warehouse", S.warehouseId);
@@ -144,11 +163,7 @@ function renderPOS(mount) {
   const discEl = mount.querySelector("#pos-discount");
   if (discEl) discEl.oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
   mount.querySelector("#pos-customer").onchange = (e) => { CART.customerId = e.target.value || null; };
-  mount.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => {
-    CART.method = b.dataset.pay;
-    mount.querySelectorAll("[data-pay]").forEach(x => x.classList.toggle("btn-primary", x.dataset.pay === CART.method));
-    mount.querySelectorAll("[data-pay]").forEach(x => x.classList.toggle("btn-ghost", x.dataset.pay !== CART.method));
-  });
+  ensureShift(mount);
   mount.querySelector("#pos-pay").onclick = () => checkout(mount);
 
   drawCats();
@@ -211,32 +226,47 @@ function drawCart() {
 function drawTotals() {
   const t = cartTotals();
   const s = document.getElementById("t-sub"), tt = document.getElementById("t-total"), c = document.getElementById("cart-count");
-  const paidEl = document.getElementById("pos-paid"), chEl = document.getElementById("t-change");
+  const cashEl = document.getElementById("pay-cash"), cardEl = document.getElementById("pay-card");
+  const credEl = document.getElementById("pay-credit"), chEl = document.getElementById("t-change"), dueEl = document.getElementById("t-due");
   if (s) s.textContent = money(t.sub);
   if (tt) tt.textContent = money(t.total);
   if (c) c.textContent = CART.lines.length;
-  if (paidEl) {
-    if (POS.paidOverride === null) paidEl.value = t.total;
-    const paid = Number(paidEl.value || 0);
-    if (chEl) {
-      const diff = Math.round((paid - t.total) * 100) / 100;
-      chEl.textContent = diff === 0 ? "مطابق" : (diff > 0 ? "فكة " + money(diff) : "ناقص " + money(Math.abs(diff)));
-      chEl.style.color = diff < 0 ? "#B91C1C" : (diff > 0 ? "#0F766E" : "");
-    }
+  if (!cashEl) return;
+  if (POS.paidOverride === null) { cashEl.value = t.total; cardEl.value = 0; }
+  const cash = Number(cashEl.value || 0), card = Number(cardEl.value || 0);
+  const covered = Math.round((cash + card) * 100) / 100;
+  const due = Math.max(0, Math.round((t.total - covered) * 100) / 100);
+  const change = Math.max(0, Math.round((covered - t.total) * 100) / 100);
+  if (credEl) credEl.value = due ? due.toFixed(2) : "0";
+  if (chEl) {
+    chEl.textContent = change ? "فكة " + money(change) : (due ? "ناقص " + money(due) : "مطابق");
+    chEl.style.color = due ? "#B91C1C" : (change ? "#0F766E" : "");
   }
+  if (dueEl) { dueEl.style.display = due ? "" : "none"; if (due) dueEl.querySelector("b").textContent = money(due); }
 }
 
 async function checkout(mount) {
   if (!CART.lines.length) { toast("السلة فاضية", "err"); return; }
   const t = cartTotals();
+  const cashAmt = Number((mount.querySelector("#pay-cash") || {}).value || 0);
+  const cardAmt = Number((mount.querySelector("#pay-card") || {}).value || 0);
+  const covered = Math.round((cashAmt + cardAmt) * 100) / 100;
+  const dueAmt = Math.max(0, Math.round((t.total - covered) * 100) / 100);
+  const accId = (mount.querySelector("#pos-acc") || {}).value || null;
+  if (dueAmt > 0 && !CART.customerId) { toast("البيع الآجل محتاج اختيار العميل", "err"); return; }
+  const payments = [];
+  if (cashAmt > 0) payments.push({ method: "cash", amount: Math.min(cashAmt, t.total), account_id: accId });
+  if (cardAmt > 0) payments.push({ method: "card", amount: Math.min(cardAmt, Math.max(0, t.total - Math.min(cashAmt, t.total))), account_id: accId });
+  if (dueAmt > 0) payments.push({ method: "credit", amount: dueAmt });
   const payload = {
     id: uid(),
     warehouse_id: S.warehouseId,
     customer_id: CART.customerId,
-    payment_method: CART.method,
+    payment_method: dueAmt > 0 ? (covered > 0 ? "mixed" : "credit") : (cardAmt > 0 && cashAmt > 0 ? "mixed" : (cardAmt > 0 ? "card" : "cash")),
     discount: Number(CART.discount || 0),
-    account_id: (mount.querySelector("#pos-acc") || {}).value || null,
-    paid: CART.method === "credit" ? 0 : Number((mount.querySelector("#pos-paid") || {}).value || t.total),
+    account_id: accId,
+    payments,
+    paid: covered,
     items: CART.lines.map(l => ({
       item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
       unit_price: l.unit_price, discount: l.discount, total: Math.round((l.qty * l.unit_price - l.discount) * 100) / 100
@@ -246,7 +276,18 @@ async function checkout(mount) {
 
   try {
     if (!S.online) throw new Error("offline");
-    const r = await rpc("api_post_sale", { p: payload });
+    let r = await rpc("api_post_sale", { p: payload });
+    if (r && !r.ok && r.error === "no_shift") {
+      const opened = await openShiftDialog(mount);
+      if (!opened) return;
+      r = await rpc("api_post_sale", { p: payload });
+    }
+    if (r && !r.ok && r.error === "need_approval") {
+      const pin = prompt(r.message + "\nادخل PIN المدير:");
+      if (!pin) return;
+      payload.approval_pin = pin;
+      r = await rpc("api_post_sale", { p: payload });
+    }
     if (!r || !r.ok) throw new Error((r && r.message) || "تعذر ترحيل الفاتورة");
     snapshot.invoice_no = r.invoice_no;
     toast("تم البيع — فاتورة " + r.invoice_no);
@@ -306,5 +347,171 @@ function openCalculator() {
     else if (k === "=") { try { expr = String(Function("return (" + (expr || "0") + ")")()); } catch (e) { expr = "خطأ"; } }
     else expr += k;
     disp.value = expr || "0";
+  });
+}
+
+/* ===== الورديات ===== */
+let SHIFT = null;
+
+async function ensureShift(mount) {
+  const bar = mount.querySelector("#pos-shift-bar");
+  if (!bar) return;
+  let r = null;
+  try { r = await rpc("api_shift_current", {}); } catch (e) { return; }
+  SHIFT = r && r.ok ? r.shift : null;
+  const me = (S.session && S.session.user) || {};
+  if (SHIFT) {
+    bar.innerHTML = `<span class="badge badge-green">وردية مفتوحة</span>
+      <span class="muted">عهدة ${money(SHIFT.opening_float)} — بدأت ${new Date(SHIFT.opened_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+      <button class="btn btn-ghost btn-sm" id="shift-close">تقفيل الوردية</button>`;
+    bar.querySelector("#shift-close").onclick = () => closeShiftDialog(mount);
+  } else {
+    bar.innerHTML = `<span class="badge badge-amber">مفيش وردية مفتوحة</span>
+      ${me.role === "cashier" ? `<span class="muted">افتح وردية قبل البيع</span>` : ""}
+      <button class="btn btn-ghost btn-sm" id="shift-open">فتح وردية</button>`;
+    bar.querySelector("#shift-open").onclick = () => openShiftDialog(mount);
+  }
+}
+
+async function openShiftDialog(mount) {
+  return new Promise((resolve) => {
+    const m = modal({
+      title: "فتح وردية",
+      body: `<p class="muted">اكتب العهدة الافتتاحية (الكاش اللي في الدرج دلوقتي).</p>
+        <label class="field"><span>العهدة الافتتاحية</span><input id="sh-float" type="number" step="0.01" value="0"></label>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>فتح الوردية</button>`
+    });
+    m.foot.querySelector("[data-ok]").onclick = async () => {
+      const val = Number(m.body.querySelector("#sh-float").value || 0);
+      try {
+        const r = await rpc("api_shift_open", { p_opening_float: val, p_warehouse_id: S.warehouseId });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر فتح الوردية");
+        toast("الوردية اتفتحت ✅");
+        m.close();
+        ensureShift(mount);
+        resolve(true);
+      } catch (e) { toast(e.message, "err"); resolve(false); }
+    };
+  });
+}
+
+async function closeShiftDialog(mount) {
+  if (!SHIFT) return;
+  let sum = null;
+  try { sum = await rpc("api_shift_summary", { p_shift_id: SHIFT.id }); } catch (e) { toast("محتاج نت لعرض ملخص الوردية", "err"); return; }
+  if (!sum || !sum.ok) { toast((sum && sum.message) || "تعذر جلب ملخص الوردية", "err"); return; }
+  const m = modal({
+    title: "تقفيل وردية",
+    wide: true,
+    body: `<div class="grid2">
+        <div class="row-between"><span>عدد الفواتير</span><b>${num(sum.sales_count, 0)}</b></div>
+        <div class="row-between"><span>إجمالي المبيعات</span><b>${money(sum.sales_total)}</b></div>
+        <div class="row-between"><span>المرتجعات</span><b>${money(sum.returns_total)}</b></div>
+        <div class="row-between"><span>مبيعات آجلة</span><b>${money(sum.credit_total)}</b></div>
+        <div class="row-between"><span>عهدة افتتاحية</span><b>${money(sum.shift.opening_float)}</b></div>
+        <div class="row-between"><span>الكاش المتوقع في الدرج</span><b id="sh-exp">${money(sum.expected_cash)}</b></div>
+      </div>
+      <label class="field" style="margin-top:12px"><span>الكاش المعدود فعليًا</span>
+        <input id="sh-counted" type="number" step="0.01" value="${sum.expected_cash}"></label>
+      <div class="row-between"><span>الفرق</span><b id="sh-diff">0.00</b></div>
+      <label class="field"><span>ملاحظات</span><input id="sh-notes" placeholder="اختياري"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>تقفيل وطباعة</button>`
+  });
+  const counted = m.body.querySelector("#sh-counted"), diffEl = m.body.querySelector("#sh-diff");
+  const upd = () => {
+    const d = Math.round((Number(counted.value || 0) - Number(sum.expected_cash || 0)) * 100) / 100;
+    diffEl.textContent = money(d);
+    diffEl.style.color = d < 0 ? "#B91C1C" : (d > 0 ? "#0F766E" : "");
+  };
+  counted.oninput = upd; upd();
+  m.foot.querySelector("[data-ok]").onclick = async () => {
+    try {
+      const r = await rpc("api_shift_close", { p_shift_id: SHIFT.id, p_counted_cash: Number(counted.value || 0), p_notes: m.body.querySelector("#sh-notes").value || null });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر تقفيل الوردية");
+      m.close();
+      toast("الوردية اتقفلت ✅");
+      printShiftReceipt(sum, Number(counted.value || 0), r.difference);
+      SHIFT = null;
+      ensureShift(mount);
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+function printShiftReceipt(sum, counted, difference) {
+  const store = S.session.store ? S.session.store.name : "";
+  const html = `<div id="receipt" class="receipt">
+      <h4>${esc(store)}</h4>
+      <p class="muted">تقفيل وردية — ${esc(new Date().toLocaleString("en-GB"))}</p>
+      <div class="row-between"><span>عدد الفواتير</span><b>${num(sum.sales_count, 0)}</b></div>
+      <div class="row-between"><span>إجمالي المبيعات</span><b>${money(sum.sales_total)}</b></div>
+      <div class="row-between"><span>المرتجعات</span><b>${money(sum.returns_total)}</b></div>
+      <div class="row-between"><span>عهدة افتتاحية</span><b>${money(sum.shift.opening_float)}</b></div>
+      <div class="row-between"><span>الكاش المتوقع</span><b>${money(sum.expected_cash)}</b></div>
+      <div class="row-between"><span>الكاش المعدود</span><b>${money(counted)}</b></div>
+      <div class="row-between total"><span>الفرق</span><b>${money(difference)}</b></div>
+      <p class="muted">توقيع الكاشير: ____________</p>
+    </div>`;
+  let box = document.getElementById("print-area");
+  if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
+  box.innerHTML = html;
+  window.print();
+}
+
+/* ===== تعليق واستئناف ===== */
+async function holdSale(mount) {
+  if (!CART.lines.length) { toast("السلة فاضية", "err"); return; }
+  const label = prompt("اسم أو ملاحظة للفاتورة المعلّقة:", "عميل " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
+  if (label === null) return;
+  const payload = { lines: CART.lines, customerId: CART.customerId, discount: CART.discount, total: cartTotals().total };
+  try {
+    const r = await rpc("api_hold_save", { p_label: label, p_payload: payload });
+    if (!r || !r.ok) throw new Error("تعذر التعليق");
+    posClear(); POS.paidOverride = null; drawCart();
+    toast("الفاتورة اتعُلقت");
+  } catch (e) {
+    const list = LS.get("sm.holds", []);
+    list.push({ id: uid(), label, payload, at: Date.now() });
+    LS.set("sm.holds", list);
+    posClear(); POS.paidOverride = null; drawCart();
+    toast("اتعلقت محليًا — هتتزامن لما النت يرجع", "warn");
+  }
+}
+
+async function resumeSale(mount) {
+  let rows = [];
+  try {
+    const data = await rest("holds", { filters: "store_id=eq." + (S.session.store ? S.session.store.id : ""), order: "created_at.desc", limit: 20 });
+    rows = (data || []).map(r => ({ id: r.id, label: r.label, payload: r.payload, at: r.created_at, remote: true }));
+  } catch (e) { rows = LS.get("sm.holds", []); }
+  if (!rows.length) { toast("مفيش فواتير معلّقة", "warn"); return; }
+  const m = modal({
+    title: "فواتير معلّقة",
+    wide: true,
+    body: `<table><thead><tr><th>الملاحظة</th><th>الإجمالي</th><th>الوقت</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr data-id="${esc(r.id)}" data-remote="${r.remote ? 1 : 0}">
+        <td>${esc(r.label || "—")}</td><td>${money((r.payload && r.payload.total) || 0)}</td>
+        <td class="muted">${esc(new Date(r.at).toLocaleString("en-GB"))}</td>
+        <td><button class="btn btn-primary btn-sm" data-load>استئناف</button>
+            <button class="icon-btn" data-del>${ic("trash", 14)}</button></td></tr>`).join("")}
+      </tbody></table>`
+  });
+  m.body.querySelectorAll("[data-load]").forEach(b => b.onclick = () => {
+    const tr = b.closest("tr");
+    const row = rows.find(r => r.id === tr.dataset.id);
+    if (!row) return;
+    CART.lines = (row.payload.lines || []).map(l => ({ ...l }));
+    CART.customerId = row.payload.customerId || null;
+    CART.discount = row.payload.discount || 0;
+    POS.paidOverride = null;
+    m.close();
+    drawCart();
+    const acc = document.querySelector("#pos-acc");
+    toast("الفاتورة رجعت للسلة");
+  });
+  m.body.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const tr = b.closest("tr");
+    if (tr.dataset.remote === "1") { try { await rpc("api_hold_delete", { p_id: tr.dataset.id }); } catch (e) {} }
+    else { LS.set("sm.holds", LS.get("sm.holds", []).filter(x => x.id !== tr.dataset.id)); }
+    tr.remove();
   });
 }
