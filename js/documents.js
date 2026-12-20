@@ -86,8 +86,22 @@ async function openDoc(d, after) {
           return `<tr><td class="wrap">${esc(it ? it.name : "—")}</td><td>${num(l.qty || l.base_qty, 3)}</td>
             <td>${money(l.unit_price)}</td><td>${money(l.total)}</td></tr>`;
         }).join("")}</tbody></table></div>` : `<p class="muted">مفيش بنود مسجلة لهذا المستند.</p>`}`,
-    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>
+      ${d.doc_type === "sales" ? `<button class="btn btn-ghost" data-reprint>إعادة طباعة</button>` : ""}`
   });
+
+  const rp = m.foot.querySelector("[data-reprint]");
+  if (rp) rp.onclick = async () => {
+    try {
+      const r = await rpc("api_sale_receipt", { p_sale_id: d.id });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر جلب الفاتورة");
+      printReceipt({
+        invoice_no: r.sale.invoice_no,
+        lines: (r.items || []).map(i => ({ name: i.name, qty: i.qty, unit_price: i.unit_price, discount: i.discount || 0 })),
+        sub: r.sale.subtotal, discount: r.sale.discount, total: r.sale.total
+      });
+    } catch (e) { toast(e.message, "err"); }
+  };
 }
 
 async function voidDoc(d, after) {

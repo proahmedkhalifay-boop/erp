@@ -166,6 +166,18 @@ function renderPOS(mount) {
   ensureShift(mount);
   mount.querySelector("#pos-pay").onclick = () => checkout(mount);
 
+  if (!window.__posKeys) {
+    window.__posKeys = (e) => {
+      const bar = document.querySelector("#pos-search");
+      if (!bar) return;
+      if (e.key === "F2") { e.preventDefault(); bar.focus(); bar.select(); }
+      if (e.key === "F4") { e.preventDefault(); const p = document.querySelector("#pos-pay"); if (p) p.click(); }
+      if (e.key === "F6") { e.preventDefault(); const h = document.querySelector("#pos-hold"); if (h) h.click(); }
+      if (e.key === "F8") { e.preventDefault(); const r = document.querySelector("#pos-resume"); if (r) r.click(); }
+    };
+    document.addEventListener("keydown", window.__posKeys);
+  }
+
   drawCats();
   drawGrid("");
   drawCart();
@@ -514,4 +526,42 @@ async function resumeSale(mount) {
     else { LS.set("sm.holds", LS.get("sm.holds", []).filter(x => x.id !== tr.dataset.id)); }
     tr.remove();
   });
+}
+
+/* ===== شاشة فحص السعر ===== */
+function renderPriceCheck(mount) {
+  mount.innerHTML = `<div class="panel">
+      <div class="panel-head"><h3>فحص سعر</h3><span class="muted">امسح باركود أو اكتب كود/اسم الصنف</span></div>
+      <div class="panel-body">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="pc-input" class="pos-search" style="flex:1;min-width:240px" placeholder="باركود الصنف…" autocomplete="off">
+          <button class="btn btn-primary" id="pc-go">فحص</button>
+        </div>
+        <div id="pc-result" style="margin-top:16px"></div>
+      </div>
+    </div>`;
+  const input = mount.querySelector("#pc-input"), box = mount.querySelector("#pc-result");
+  const run = async () => {
+    const code = input.value.trim();
+    if (!code) return;
+    box.innerHTML = `<p class="muted">بيدوّر…</p>`;
+    try {
+      const r = await rpc("api_price_check", { p_code: code });
+      if (!r || !r.ok) { box.innerHTML = `<div class="alert alert-red">${esc((r && r.message) || "الصنف مش موجود")}</div>`; return; }
+      const it = r.item;
+      box.innerHTML = `<div class="panel" style="background:#fff">
+          <div class="panel-body">
+            <h2 style="margin:0 0 6px">${esc(it.name)}</h2>
+            <p class="muted">كود: ${esc(it.code || "—")}${it.unit_name ? " · الوحدة: " + esc(it.unit_name) : ""}</p>
+            <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:12px">
+              <div><div class="muted">سعر البيع</div><b style="font-size:30px;color:#0F5132">${money(it.sale_price)}</b></div>
+              <div><div class="muted">المتاح في المخزن</div><b style="font-size:22px">${num(it.stock, 2)}</b></div>
+            </div>
+          </div></div>`;
+      input.value = ""; input.focus();
+    } catch (e) { box.innerHTML = `<div class="alert alert-amber">محتاج نت لفحص السعر</div>`; }
+  };
+  mount.querySelector("#pc-go").onclick = run;
+  input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } };
+  setTimeout(() => input.focus(), 50);
 }

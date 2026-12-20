@@ -4,6 +4,7 @@ const NAV = [
   { id: "dashboard", label: "لوحة التحكم", icon: "home" },
   { group: "البيع والشراء" },
   { id: "pos", label: "الكاشير", icon: "cart", roles: ["super_admin","store_manager","cashier"] },
+  { id: "pricecheck", label: "فحص سعر", icon: "search", roles: ["super_admin","store_manager","cashier","warehouse"] },
   { id: "purchases", label: "فاتورة مشتريات", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { id: "return-sale", label: "مرتجع بيع", icon: "receipt", roles: ["super_admin","store_manager","cashier"] },
   { id: "return-purchase", label: "مرتجع شراء", icon: "receipt", roles: ["super_admin","store_manager","warehouse"] },
@@ -174,6 +175,7 @@ function route() {
 
   if (key === "dashboard") return renderDashboard(page);
   if (key === "pos") return renderPOS(page);
+  if (key === "pricecheck") return renderPriceCheck(page);
   if (key === "purchases") return renderInvoiceScreen(page, "purchase");
   if (key === "return-sale") return renderInvoiceScreen(page, "return_sale");
   if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
