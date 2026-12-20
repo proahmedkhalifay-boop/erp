@@ -22,7 +22,7 @@ function renderCheques(mount) {
             <option value="cancelled">ملغية</option></select>
           <button class="btn btn-ghost btn-sm" id="chq-run">تحديث</button>
         </div>
-        <div class="table-wrap" style="max-height:none"><table>
+        <div class="table-box"><table>
           <thead><tr><th>رقم الشيك</th><th>البنك</th><th>الطرف</th><th>المبلغ</th><th>الاستحقاق</th><th>الحالة</th><th></th></tr></thead>
           <tbody id="chq-rows"><tr><td colspan="7"><div class="empty">جارٍ التحميل…</div></td></tr></tbody>
         </table></div>

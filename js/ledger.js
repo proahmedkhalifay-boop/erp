@@ -127,9 +127,9 @@ async function openLedgerBackfill(afterDone) {
     title: "قيود ناقصة: " + list.length + " مستند",
     wide: true,
     body: `<div class="alert alert-amber">المستندات دي مرحّلة لكن مالهاش قيد محاسبي (اتعملت قبل ربط المحاسبة). الترحيل بيبني القيود من المستندات نفسها بنفس قواعد النظام.</div>
-      <div class="table-wrap" style="max-height:340px"><table><thead><tr><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
+      <div class="table-box" style="max-height:46vh;overflow-y:auto"><table><thead style="position:sticky;top:0;z-index:2"><tr><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
       <tbody>${list.map(x => `<tr><td>${esc(x[0])}</td><td dir="ltr">${esc(x[1] || "—")}</td><td dir="ltr">${esc(String(x[2] || ""))}</td><td>${money(x[3])}</td></tr>`).join("")}</tbody></table></div>
-      <p class="muted" style="margin-top:8px">ده مش بيمسح ولا بيعدّل أي مستند — بيضيف قيود ناقصة بس.</p>`,
+      <p class="muted" style="margin-top:8px">لو القائمة طويلة اسكرول جواها (فيها شريط تمرير). ده مش بيمسح ولا بيعدّل أي مستند — بيضيف قيود ناقصة بس.</p>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="bf-go">ترحيل القيود دلوقتي</button>`
   });
   m.foot.querySelector("#bf-go").onclick = async () => {

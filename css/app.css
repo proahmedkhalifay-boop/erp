@@ -478,3 +478,8 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 .pd-contact{font-size:.8em;color:#4B5B55;line-height:1.45}
 .pd-block{font-size:.86em;color:#3F4E48;border:.2mm solid #DCE5E0;border-radius:2mm;padding:5px 8px;margin:6px 0;white-space:normal}
 .pd-block:empty{display:none}
+/* صندوق جدول جوّه كارت: حدود مستديرة وتمرير واضح من غير ما يخرج بره الكارت */
+.table-box{border:1px solid #E7EEEB;border-radius:12px;overflow:auto;max-height:62vh;margin-bottom:2px}
+.table-box table{margin:0}
+.table-box thead th{position:sticky;top:0;z-index:2}
+.panel-body > .table-box:last-child{margin-bottom:4px}
