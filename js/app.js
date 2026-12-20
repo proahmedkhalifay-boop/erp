@@ -13,6 +13,7 @@ const NAV = [
   { id: "stocktake", label: "الجرد", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
   { id: "documents", label: "المستندات", icon: "folder", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "lowstock", label: "النواقص وطلب الشراء", icon: "alert", roles: ["super_admin","store_manager","warehouse","cashier"] },
+  { id: "prices", label: "قوائم الأسعار", icon: "card", roles: ["super_admin","store_manager"] },
   { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
   { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
   { id: "units", label: "الوحدات", icon: "scale", roles: ["super_admin","store_manager"] },
@@ -74,7 +75,7 @@ const NAV_PERM = {
   pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  periods: "reports.view", documents: "docs.edit"
+  periods: "reports.view", documents: "docs.edit", prices: "items.price"
 };
 
 function can(perm) {
@@ -191,6 +192,7 @@ function route() {
   if (key === "settings") return renderSettings(page);
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
+  if (key === "prices") return renderPriceLists(page);
   if (key === "documents") return renderDocuments(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);
@@ -345,7 +347,24 @@ function renderSettings(mount) {
             <label class="field"><span>العملة</span><input data-k="currency" value="${esc(s.currency || "EGP")}"></label>
             <label class="field"><span>ضريبة افتراضية %</span><input data-k="default_tax_rate" type="number" step="0.01" value="${esc(s.default_tax_rate || 0)}"></label>
             <label class="field"><span>حد الطلب الافتراضي (للأصناف اللي ملهاش حد)</span><input data-k="default_min_qty" type="number" step="0.01" value="${esc(s.default_min_qty || 0)}"></label>
+            <label class="field"><span>الأسعار شاملة الضريبة؟</span><select data-k="tax_inclusive">
+              <option value="true" ${s.tax_inclusive !== false ? "selected" : ""}>شاملة (السعر للعميل نهائي)</option>
+              <option value="false" ${s.tax_inclusive === false ? "selected" : ""}>غير شاملة (الضريبة تتحسب فوق)</option></select></label>
+            <label class="field"><span>أقصى خصم للكاشير % (فوقه PIN مدير)</span><input data-k="max_discount_pct" type="number" step="0.01" value="${esc(s.max_discount_pct != null ? s.max_discount_pct : 10)}"></label>
+            <label class="field"><span>السماح بالبيع بدون رصيد</span><select data-k="allow_negative_stock">
+              <option value="false" ${s.allow_negative_stock !== true ? "selected" : ""}>ممنوع (الأفضل)</option>
+              <option value="true" ${s.allow_negative_stock === true ? "selected" : ""}>مسموح</option></select></label>
           </div>
+          <h3 style="font-size:15px;margin:18px 0 10px">تخصيص الإيصال</h3>
+          <div class="grid2">
+            <label class="field"><span>عنوان أعلى الإيصال (سطر أو أكتر)</span><input data-k="receipt_header" value="${esc(s.receipt_header || "")}" placeholder="مثال: سوبر ماركت النور — فرع المعادي"></label>
+            <label class="field"><span>تليفون</span><input data-k="receipt_phone" dir="ltr" value="${esc(s.receipt_phone || "")}"></label>
+            <label class="field"><span>العنوان</span><input data-k="receipt_address" value="${esc(s.receipt_address || "")}"></label>
+            <label class="field"><span>عرض ورق الطباعة</span><select data-k="paper_width">
+              <option value="58" ${String(s.paper_width) === "58" ? "selected" : ""}>٥٨ مم</option>
+              <option value="80" ${String(s.paper_width) !== "58" ? "selected" : ""}>٨٠ مم</option></select></label>
+          </div>
+          <label class="field"><span>سياسة الاسترجاع / تذييل الإيصال</span><input data-k="receipt_footer" value="${esc(s.receipt_footer || "شكرًا لزيارتكم — الاسترجاع خلال ١٤ يوم بالفاتورة")}"></label>
           <button class="btn btn-primary" id="save-settings">حفظ الإعدادات</button>
         </div>
       </div>`;
@@ -361,7 +380,15 @@ function renderSettings(mount) {
         invoice_prefix: g("invoice_prefix") || "INV",
         currency: g("currency") || "EGP",
         default_tax_rate: Number(g("default_tax_rate") || 0),
-        default_min_qty: Number(g("default_min_qty") || 0)
+        default_min_qty: Number(g("default_min_qty") || 0),
+        tax_inclusive: g("tax_inclusive") === "true",
+        max_discount_pct: Number(g("max_discount_pct") || 0),
+        allow_negative_stock: g("allow_negative_stock") === "true",
+        receipt_header: g("receipt_header") || null,
+        receipt_phone: g("receipt_phone") || null,
+        receipt_address: g("receipt_address") || null,
+        receipt_footer: g("receipt_footer") || null,
+        paper_width: Number(g("paper_width") || 80)
       };
       try {
         const out = await rest("store_settings", { method: "PATCH", filters: "store_id=eq." + storeKey, body: payload, prefer: "return=representation" });

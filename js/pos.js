@@ -49,9 +49,16 @@ function renderPOS(mount) {
             <label class="field" style="margin:0"><span>الخزينة / الحساب</span>
               <select id="pos-acc">${accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
           </div>
-          <label class="field" style="margin:0 0 8px"><span>العميل</span>
-            <select id="pos-customer"><option value="">عميل نقدي</option>
-              ${custs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
+          <div class="grid2" style="gap:8px;margin-bottom:8px">
+            <label class="field" style="margin:0"><span>العميل</span>
+              <select id="pos-customer"><option value="">عميل نقدي</option>
+                ${custs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
+            <label class="field" style="margin:0"><span>قائمة الأسعار</span>
+              <select id="pos-pricelist">
+                ${(cacheGet("price_lists") || []).filter(l => l.active !== false).map(l =>
+                  `<option value="${esc(l.id)}" ${l.is_default ? "selected" : ""}>${esc(l.name)}</option>`).join("")}
+              </select></label>
+          </div>
           <div class="row-between"><span>الإجمالي قبل الخصم</span><b id="t-sub">0.00</b></div>
           ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
             <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
@@ -169,7 +176,14 @@ function renderPOS(mount) {
   if (calcBtn) calcBtn.onclick = () => openCalculator();
   const discEl = mount.querySelector("#pos-discount");
   if (discEl) discEl.oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
-  mount.querySelector("#pos-customer").onchange = (e) => { CART.customerId = e.target.value || null; };
+  mount.querySelector("#pos-customer").onchange = (e) => {
+    CART.customerId = e.target.value || null;
+    const cust = cacheGet("customers").find(c => c.id === CART.customerId);
+    const plSel = mount.querySelector("#pos-pricelist");
+    if (cust && cust.price_list_id && plSel) { plSel.value = cust.price_list_id; applyPriceList(); }
+  };
+  const plSel = mount.querySelector("#pos-pricelist");
+  if (plSel) plSel.onchange = () => applyPriceList();
   ensureShift(mount);
   mount.querySelector("#pos-pay").onclick = () => checkout(mount);
 
@@ -190,6 +204,23 @@ function renderPOS(mount) {
   drawCart();
 }
 
+function currentPriceList() {
+  const el = document.getElementById("pos-pricelist");
+  return el ? el.value : null;
+}
+
+function priceFor(item, unitId) {
+  const listId = currentPriceList();
+  if (listId) {
+    const rows = cacheGet("item_prices").filter(p => p.price_list_id === listId && p.item_id === item.id);
+    const exact = rows.find(p => (p.unit_id || null) === (unitId || null));
+    const anyUnit = rows.find(p => !p.unit_id);
+    if (exact) return Number(exact.price);
+    if (anyUnit) return Number(anyUnit.price);
+  }
+  return Number(item.sale_price || 0);
+}
+
 function addToCart(itemId, unitId, qty) {
   const item = cacheGet("items").find(i => i.id === itemId);
   if (!item) return;
@@ -203,11 +234,24 @@ function addToCart(itemId, unitId, qty) {
     if (base) { factor = Number(base.factor || 1); price = Number(base.sale_price || price); uId = base.unit_id; }
     else if (item.base_unit_id) uId = item.base_unit_id;
   }
+  price = priceFor(item, uId);
   const q = Number(qty || 1);
   const existing = CART.lines.find(l => l.item_id === itemId && l.unit_id === (uId || null));
   if (existing) existing.qty = Math.round((existing.qty + q) * 1000) / 1000;
   else CART.lines.push({ item_id: itemId, name: item.name, unit_id: uId, factor, qty: q, unit_price: price, discount: 0 });
   drawCart();
+}
+
+function applyPriceList() {
+  const items = cacheGet("items");
+  CART.lines.forEach(l => {
+    const item = items.find(i => i.id === l.item_id);
+    if (!item) return;
+    l.unit_price = priceFor(item, l.unit_id);
+  });
+  POS.paidOverride = null;
+  drawCart();
+  toast("تم تطبيق قائمة الأسعار");
 }
 
 function drawCart() {
@@ -300,6 +344,7 @@ async function checkout(mount) {
     payment_method: dueAmt > 0 ? (covered > 0 ? "mixed" : "credit") : (cardAmt > 0 && cashAmt > 0 ? "mixed" : (cardAmt > 0 ? "card" : "cash")),
     discount: Number(CART.discount || 0),
     account_id: accId,
+    price_list_id: currentPriceList(),
     payments,
     paid: covered,
     items: CART.lines.map(l => ({
@@ -342,17 +387,24 @@ async function checkout(mount) {
 }
 
 function printReceipt(sale) {
+  const cfg = (cacheGet("store_settings") || [])[0] || {};
   const store = S.session.store ? S.session.store.name : "";
   const lines = (sale.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td>${num(l.qty, 3)}</td><td>${money(l.qty * l.unit_price - l.discount)}</td></tr>`).join("");
-  const html = `<div id="receipt" class="receipt">
-      <h4>${esc(store)}</h4>
+  const width = Number(cfg.paper_width || 80);
+  const html = `<div id="receipt" class="receipt" style="width:${width}mm;max-width:100%">
+      <h4>${esc(cfg.receipt_header || store)}</h4>
+      ${cfg.receipt_phone ? `<p class="muted" dir="ltr">${esc(cfg.receipt_phone)}</p>` : ""}
+      ${cfg.receipt_address ? `<p class="muted">${esc(cfg.receipt_address)}</p>` : ""}
       <p class="muted">فاتورة: ${esc(sale.invoice_no || "")} — ${esc(new Date().toLocaleString("en-GB"))}</p>
       <table><thead><tr><th>الصنف</th><th>كمية</th><th>إجمالي</th></tr></thead><tbody>${lines}</tbody></table>
       <div class="row-between"><span>قبل الخصم</span><b>${money(sale.sub || 0)}</b></div>
       <div class="row-between"><span>خصم</span><b>${money(sale.discount || 0)}</b></div>
       <div class="row-between total"><span>الإجمالي</span><b>${money(sale.total || 0)}</b></div>
-      <p class="muted">شكرًا لزيارتكم</p>
+      <p class="muted">${esc(cfg.receipt_footer || "شكرًا لزيارتكم")}</p>
     </div>`;
+  let style = document.getElementById("receipt-page-style");
+  if (!style) { style = document.createElement("style"); style.id = "receipt-page-style"; document.head.appendChild(style); }
+  style.textContent = `@page { size: ${width}mm auto; margin: 4mm; }`;
   let box = document.getElementById("print-area");
   if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
   box.innerHTML = html;
