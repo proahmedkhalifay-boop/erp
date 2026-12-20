@@ -71,6 +71,14 @@ const REPORT_DEFS = [
         { label: "الربح (السعر الحالي)", value: r.profit_current }
       ] };
     } },
+  { key: "tax", section: "الخزينة والحسابات", title: "تقرير الضريبة", desc: "ضريبة المبيعات يوم بيوم مع الإجمالي", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_tax", { p_from: f, p_to: t });
+      const rows = (r && r.rows) || [];
+      return { cols: [["اليوم", "day", "dt"], ["فواتير", "invoices"], ["الإجمالي", "total"], ["الضريبة", "tax"]],
+        rows, money: ["total", "tax"],
+        summary: r && r.summary ? [["إجمالي المبيعات", r.summary.total], ["إجمالي الضريبة", r.summary.tax]] : null };
+    } },
   { key: "shifts", section: "المبيعات", title: "تقرير الورديات", desc: "ورديات الكاشير: العهدة، المتوقع، المعدود، والفرق", range: true,
     run: async (f, t) => {
       const rows = await rest("shifts", { filters: "store_id=eq." + storeId() + "&opened_at=gte." + f + "&opened_at=lte." + t + "T23:59:59", order: "opened_at.desc", limit: 500 });
