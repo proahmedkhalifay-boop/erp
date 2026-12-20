@@ -157,7 +157,10 @@ function printFootHtml(p, data) {
   const st = (cacheGet("store_settings") || [])[0] || {};
   const qr = p.show_qr ? `<div class="pd-qr">${qrSvg(printQrText(p, data), Number(p.qr_size) || 22)}</div>` : "";
   const notes = p.show_notes && p.notes_text ? `<div class="pd-notes">${printMultiline(p.notes_text)}</div>` : "";
-  const footText = p.footer_text || st.receipt_footer || "";
+  const kind = data && data.docKind;
+  const saleLike = !kind || kind === "sale" || kind === "return_sale" || kind === "return_purchase";
+  const kindDefault = (typeof DOC_FOOT === "object" && DOC_FOOT[kind]) || "";
+  const footText = p.footer_text || (saleLike ? (st.receipt_footer || "") : kindDefault);
   const foot = p.show_footer && footText ? `<div class="pd-foot">${printMultiline(footText)}</div>` : "";
   const by = `<div class="pd-by">تم بواسطة ${esc(CFG.APP_NAME || "El yaqeen ERP system")}</div>`;
   return qr + notes + foot + by;

@@ -71,8 +71,10 @@ function docBody({ title, cls, meta, items, totals, amount, tafqitValue, notes }
     ${meta ? docMetaTable(meta) : ""}
     ${items || ""}
     ${amount !== undefined && amount !== null ? `<div class="pd-amount"><span>المبلغ</span><b>${money(amount)}</b></div>` : ""}
-    ${totals && totals.length ? `<table class="pd-totals">${totals.map(t => `<tr class="${t.strong ? "strong" : ""}"><th>${esc(t.label)}</th><td>${money(t.value)}</td></tr>`).join("")}</table>` : ""}
-    ${tafqitValue !== undefined && tafqitValue !== null ? `<div class="pd-tafqit">${esc(tafqit(tafqitValue))}</div>` : ""}
+    ${(totals && totals.length) || tafqitValue !== undefined && tafqitValue !== null ? `<div class="pd-sum">
+      ${totals && totals.length ? `<table class="pd-totals">${totals.map(t => `<tr class="${t.strong ? "strong" : ""}"><th>${esc(t.label)}</th><td>${money(t.value)}</td></tr>`).join("")}</table>` : ""}
+      ${tafqitValue !== undefined && tafqitValue !== null ? `<div class="pd-tafqit">${esc(tafqit(tafqitValue))}</div>` : ""}
+    </div>` : ""}
     ${notes ? `<div class="pd-note">${esc(notes)}</div>` : ""}
     <div class="pd-sign"><span>توقيع المستلم: ____________</span><span>توقيع المسؤول: ____________</span></div>
   </div>`;
@@ -97,6 +99,14 @@ const DOC_ACCENT = {
   transfer: "#4338CA", purchase_order: "#0369A1", receipt: "#15803D", payment: "#B91C1C", journal: "#334155"
 };
 
+const DOC_FOOT = {
+  receipt: "هذا السند صادر إلكترونيًا من نظام المحل ويُعد سندًا رسميًا بالمبلغ المذكور أعلاه.",
+  payment: "هذا السند صادر إلكترونيًا من نظام المحل ويُعد سندًا رسميًا بالمبلغ المذكور أعلاه.",
+  journal: "قيد محاسبي صادر من نظام المحل — يُستخدم لأغراض المراجعة والتدقيق.",
+  transfer: "سند تحويل صادر من نظام المحل — يُعتمد بعد الاستلام والتوقيع.",
+  purchase_order: "أمر شراء صادر من المحل — الأسعار والكميات قابلة للتأكيد عند الاستلام."
+};
+
 function docPrint(kind, bodyHtml) {
   try {
     document.documentElement.style.setProperty("--doc-accent", DOC_ACCENT[kind] || "#0F4C3A");
@@ -104,7 +114,7 @@ function docPrint(kind, bodyHtml) {
   } catch (e) {}
   const cfg = printCfg();
   const part = (cfg.doc && printIsRoll(cfg.doc.size)) ? "receipt" : "doc";
-  printDoc(part, bodyHtml, {});
+  printDoc(part, bodyHtml, { docKind: kind });
 }
 
 /* ---------- فاتورة بيع ---------- */
