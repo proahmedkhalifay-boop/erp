@@ -71,7 +71,7 @@ function renderInvoiceScreen(mount, kind) {
           ${isReturn ? `<label class="field"><span>فاتورة أصلية (اختياري)</span><input id="inv-ref" dir="ltr" placeholder="رقم الفاتورة"></label>` : `<div></div>`}
         </div>
         <div id="inv-suggest" class="suggest"></div>
-        <div class="table-wrap" style="max-height:40vh"><table>
+        <div class="table-wrap inv-lines-mobile" style="max-height:40vh"><table>
           <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>خصم</th>${isSale ? "" : "<th>زيادة</th>"}<th>الإجمالي</th><th></th></tr></thead>
           <tbody id="inv-lines"></tbody></table></div>
         <div class="inv-sum">
@@ -260,19 +260,19 @@ function drawInv() {
   if (!tb) return;
   tb.innerHTML = INV.lines.map((l, i) => {
     const lineTotal = l.qty * l.unit_price - Number(l.discount || 0) + Number(l.addition || 0);
-    return `<tr>
-      <td class="wrap">${esc(l.name)}<div style="margin-top:2px">${(() => {
+    return `<tr class="inv-line">
+      <td class="wrap" data-label="الصنف">${esc(l.name)}<div style="margin-top:2px">${(() => {
         const us = (cacheGet("item_units") || []).filter(u => u.item_id === l.item_id);
         if (us.length < 2) return `<span class="muted" style="font-size:11px">${esc(unitName(l.unit_id))}</span>`;
         return `<select data-u="${i}" style="font-size:11px;padding:3px 6px;border-radius:8px;max-width:110px">
           ${us.map(u => `<option value="${esc(u.id)}" ${u.unit_id === l.unit_id ? "selected" : ""}>${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""}</option>`).join("")}
         </select>`;
       })()}</div></td>
-      <td><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"></td>
-      <td><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}></td>
-      <td><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
-      ${INV.kind === "sale" ? "" : `<td><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
-      <td><b>${money(lineTotal)}</b><div class="muted" style="font-size:10.5px">${esc(unitBreakdown(l.item_id, l.qty * l.factor))}</div>
+      <td data-label="الكمية"><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"></td>
+      <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}></td>
+      <td data-label="خصم"><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
+      ${INV.kind === "sale" ? "" : `<td data-label="زيادة"><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
+      <td data-label="الإجمالي"><b>${money(lineTotal)}</b><div class="muted" style="font-size:10.5px">${esc(unitBreakdown(l.item_id, l.qty * l.factor))}</div>
         ${(() => {
           const iu = (cacheGet("item_units") || []).find(u => u.item_id === l.item_id && u.unit_id === l.unit_id);
           const saved = iu ? Number((INV.kind === "purchase" || INV.kind === "return_purchase") ? (iu.purchase_price || 0) : (iu.sale_price || 0)) : 0;
@@ -280,9 +280,9 @@ function drawInv() {
           return (canP && iu && saved > 0 && Math.abs(saved - Number(l.unit_price)) > 0.009)
             ? `<button class="btn btn-ghost btn-sm" data-upd="${i}" style="font-size:10px;padding:2px 6px">حدّث سعر الوحدة</button>` : "";
         })()}</td>
-      <td>${(cacheGet("items").find(x => x.id === l.item_id) || {}).track_serials && INV.kind === "purchase"
+      <td data-label=""><div class="inv-line-actions">${(cacheGet("items").find(x => x.id === l.item_id) || {}).track_serials && INV.kind === "purchase"
         ? `<button class="btn btn-ghost btn-sm" data-ser="${i}">سيريال ${(l.serials || []).length}/${Math.ceil(l.qty)}</button>` : ""}
-        <button class="icon-btn" data-x="${i}">${ic("trash", 14)}</button></td>
+        <button class="icon-btn" data-x="${i}">${ic("trash", 14)}</button></div></td>
     </tr>`;
   }).join("") || `<tr><td colspan="7"><div class="empty">مفيش أصناف — استخدم البحث فوق</div></td></tr>`;
   const paint = () => {

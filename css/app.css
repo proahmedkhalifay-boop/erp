@@ -167,6 +167,25 @@ td.wrap{white-space:normal;min-width:200px}
   .toolbar{flex-wrap:wrap;gap:6px}
   .panel-head{flex-wrap:wrap;gap:8px}
   .panel-head select,.toolbar select{min-width:130px}
+
+  /* سطور فاتورة البيع/الشراء ككروت على الموبايل */
+  .inv-lines-mobile #inv-lines tr.inv-line{
+    display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;
+    border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#fff;
+  }
+  .inv-lines-mobile #inv-lines tr.inv-line>td{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    border:0;padding:0;white-space:normal;
+  }
+  .inv-lines-mobile #inv-lines tr.inv-line>td:first-child{grid-column:1 / -1;display:block;font-weight:700}
+  .inv-lines-mobile #inv-lines tr.inv-line>td[data-label=""]{grid-column:1 / -1}
+  .inv-lines-mobile #inv-lines tr.inv-line>td::before{
+    content:attr(data-label);font-size:11px;color:#6B7280;font-weight:500;flex:0 0 auto;
+  }
+  .inv-lines-mobile #inv-lines tr.inv-line>td:first-child::before{content:none}
+  .inv-lines-mobile #inv-lines tr.inv-line input{width:90px !important;text-align:center}
+  .inv-lines-mobile .inv-line-actions{display:flex;justify-content:flex-end;width:100%}
+  .inv-lines-mobile #inv-lines tr td[colspan]{display:block;border:0}
 }
 
 /* ===== الكاشير ===== */
