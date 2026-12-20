@@ -38,7 +38,9 @@ function renderPOS(mount) {
 
       <div class="panel pos-cart">
         <div class="panel-head"><h3>السلة</h3><span class="badge badge-green" id="cart-count">0</span>
-          <div class="spacer"></div><button class="icon-btn" id="cart-clear" title="تفريغ">${ic("trash")}</button></div>
+          <div class="spacer"></div>
+          <button class="icon-btn" id="pos-display" title="شاشة العميل">🖥️</button>
+          <button class="icon-btn" id="cart-clear" title="تفريغ">${ic("trash")}</button></div>
         <div class="cart-lines" id="cart-lines"></div>
         <div class="cart-foot">
           <div class="grid2" style="gap:8px;margin-bottom:8px">
@@ -147,6 +149,8 @@ function renderPOS(mount) {
     POS.paidOverride = t.total;
     drawTotals();
   };
+  const dispBtn = mount.querySelector("#pos-display");
+  if (dispBtn) dispBtn.onclick = openCustomerDisplay;
   const holdBtn = mount.querySelector("#pos-hold");
   if (holdBtn) holdBtn.onclick = () => holdSale(mount);
   const resumeBtn = mount.querySelector("#pos-resume");
@@ -233,6 +237,22 @@ function drawCart() {
     drawCart();
   });
   drawTotals();
+  broadcastDisplay();
+}
+
+function broadcastDisplay() {
+  const t = cartTotals();
+  const data = { store: S.session && S.session.store ? S.session.store.name : "", lines: CART.lines.map(l => ({
+    name: l.name, qty: l.qty, unit_price: l.unit_price, discount: l.discount || 0 })), total: t.total, discount: CART.discount || 0 };
+  try { localStorage.setItem("sm.display", JSON.stringify(data)); } catch (e) {}
+  try { if (window.__displayCh) window.__displayCh.postMessage(data); } catch (e) {}
+}
+
+function openCustomerDisplay() {
+  if (!window.__displayCh && "BroadcastChannel" in window) window.__displayCh = new BroadcastChannel("sm-pos");
+  const w = window.open("customer.html", "sm-display", "width=900,height=650");
+  if (!w) { toast("المتصفح منع فتح الشاشة — اسمح بالنوافذ المنبثقة", "warn"); return; }
+  setTimeout(broadcastDisplay, 800);
 }
 
 function drawTotals() {

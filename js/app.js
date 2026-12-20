@@ -49,6 +49,8 @@ async function bootApp() {
   $("#brand-mark-sm").innerHTML = ic("cart", 20);
   renderNav();
   $("#logout").onclick = logout;
+  const pinBtn = $("#pin-switch");
+  if (pinBtn) pinBtn.onclick = openPinSwitch;
   $("#menu-toggle").innerHTML = ic("menu", 20);
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;
@@ -536,4 +538,31 @@ function renderLowBell() {
     sessionStorage.setItem("sm.lowBanner", "1");
     toast(`${low.length} صنف تحت حد الطلب — افتح «النواقص وطلب الشراء»`, "warn");
   }
+}
+
+/* تبديل سريع بالـPIN على نفس الجهاز */
+function openPinSwitch() {
+  const m = modal({
+    title: "تبديل كاشير",
+    body: `<p class="muted">اكتب PIN الكاشير اللي هيستلم الجهاز.</p>
+      <label class="field"><span>PIN</span><input id="pin-in" type="password" inputmode="numeric" autocomplete="off"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>دخول</button>`
+  });
+  const inp = m.body.querySelector("#pin-in");
+  setTimeout(() => inp.focus(), 60);
+  const go = async () => {
+    const pin = inp.value.trim();
+    if (!pin) return;
+    try {
+      const r = await rpc("api_pin_login", { p_pin: pin, p_store_code: S.session && S.session.store ? S.session.store.code : null });
+      if (!r || !r.ok) throw new Error((r && r.message) || "PIN غلط");
+      LS.set("sm.session", { token: r.token, user: r.user, store: r.store });
+      LS.set("sm.warehouse", r.warehouse_id);
+      m.close();
+      toast("أهلاً " + (r.user.full_name || ""));
+      setTimeout(() => location.reload(), 400);
+    } catch (e) { toast(e.message, "err"); }
+  };
+  m.foot.querySelector("[data-ok]").onclick = go;
+  inp.onkeydown = (e) => { if (e.key === "Enter") go(); };
 }

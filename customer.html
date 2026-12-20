@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاشة العميل</title>
+<style>
+  :root { --green:#0F5132; --green2:#137a4b; --amber:#B45309; --line:#E2E8E5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Tahoma,system-ui,sans-serif; background:#F4F7F5; color:#0B1F17; }
+  header { background:linear-gradient(135deg,var(--green),var(--green2)); color:#fff; padding:18px 24px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:22px; }
+  header .store { font-size:15px; opacity:.9; }
+  main { padding:20px 24px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  th, td { padding:12px 14px; text-align:right; font-size:18px; border-bottom:1px solid var(--line); }
+  th { background:#EAF2EE; font-size:15px; color:#2F4F43; }
+  tfoot td { font-weight:700; }
+  .total { display:flex; justify-content:space-between; align-items:center; background:#fff; margin-top:16px;
+    padding:20px 24px; border-radius:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .total span { font-size:20px; color:#2F4F43; }
+  .total b { font-size:46px; color:var(--green); }
+  .empty { text-align:center; padding:60px 20px; color:#6B7F76; font-size:20px; }
+  .discount { color:var(--amber); }
+  footer { text-align:center; padding:14px; color:#6B7F76; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>شاشة العميل</h1>
+    <div class="store" id="c-store">—</div>
+  </div>
+  <div id="c-clock" style="font-size:18px"></div>
+</header>
+<main>
+  <div id="c-body"><div class="empty">في انتظار بدء الفاتورة…</div></div>
+</main>
+<footer>شكرًا لتعاملكم معنا</footer>
+<script>
+const CH = ("BroadcastChannel" in window) ? new BroadcastChannel("sm-pos") : null;
+const fmt = n => (Math.round(Number(n || 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ج.م";
+function render(d) {
+  if (d.store) document.getElementById("c-store").textContent = d.store;
+  const body = document.getElementById("c-body");
+  if (!d.lines || !d.lines.length) {
+    body.innerHTML = '<div class="empty">في انتظار بدء الفاتورة…</div>';
+    return;
+  }
+  body.innerHTML = `<table>
+      <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+      <tbody>${d.lines.map(l => `<tr><td>${l.name}</td><td>${l.qty}</td><td>${fmt(l.unit_price)}</td>
+        <td>${fmt(l.qty * l.unit_price - (l.discount || 0))}</td></tr>`).join("")}</tbody>
+    </table>
+    ${d.discount ? `<div class="total"><span>خصم</span><b class="discount" style="font-size:30px">${fmt(d.discount)}</b></div>` : ""}
+    <div class="total"><span>الإجمالي</span><b>${fmt(d.total)}</b></div>`;
+}
+function apply(d) { render(d); }
+if (CH) CH.onmessage = (e) => apply(e.data || {});
+window.addEventListener("storage", (e) => {
+  if (e.key === "sm.display" && e.newValue) { try { apply(JSON.parse(e.newValue)); } catch (err) {} }
+});
+try {
+  const saved = localStorage.getItem("sm.display");
+  if (saved) apply(JSON.parse(saved));
+} catch (e) {}
+setInterval(() => {
+  document.getElementById("c-clock").textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}, 1000);
+</script>
+</body>
+</html>

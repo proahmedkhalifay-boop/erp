@@ -80,14 +80,29 @@ async function openDoc(d, after) {
     wide: true,
     body: `<p class="muted">${esc(fmtDT(d.doc_date))} · ${esc(d.party || "—")} · الإجمالي ${money(d.total)} ${extra ? " · " + esc(extra) : ""}</p>
       ${d.status === "void" ? `<div class="alert alert-red">المستند ملغي${d.void_reason ? " — السبب: " + esc(d.void_reason) : ""}</div>` : ""}
-      ${lines.length ? `<div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+      ${lines.length ? `<div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th>${d.doc_type === "sales" && d.status !== "void" && can("docs.edit") ? "<th></th>" : ""}</tr></thead>
         <tbody>${lines.map(l => {
           const it = items.find(i => i.id === l.item_id);
           return `<tr><td class="wrap">${esc(it ? it.name : "—")}</td><td>${num(l.qty || l.base_qty, 3)}</td>
-            <td>${money(l.unit_price)}</td><td>${money(l.total)}</td></tr>`;
+            <td>${money(l.unit_price)}</td><td>${money(l.total)}</td>
+            ${d.doc_type === "sales" && d.status !== "void" && can("docs.edit") ? `<td><button class="icon-btn" data-voidline="${esc(l.id)}" title="إلغاء البند">${ic("trash", 14)}</button></td>` : ""}</tr>`;
         }).join("")}</tbody></table></div>` : `<p class="muted">مفيش بنود مسجلة لهذا المستند.</p>`}`,
     footer: `<button class="btn btn-ghost" data-close>إغلاق</button>
       ${d.doc_type === "sales" ? `<button class="btn btn-ghost" data-reprint>إعادة طباعة</button>` : ""}`
+  });
+
+  m.body.querySelectorAll("[data-voidline]").forEach(b => b.onclick = async () => {
+    const reason = prompt("سبب إلغاء البند:");
+    if (!reason) return;
+    if (!confirm("هيرجع البند للمخزون ويتخصم من إجمالي الفاتورة. تأكيد؟")) return;
+    try {
+      const r = await rpc("api_void_sale_line", { p_sale_id: d.id, p_item_id: b.dataset.voidline, p_reason: reason });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر إلغاء البند");
+      toast("البند اتلغى ورجع للمخزون ✅");
+      m.close();
+      await refreshAll(["items", "item_stock", "sales"]);
+      if (after) after(); else route();
+    } catch (e) { toast(e.message, "err"); }
   });
 
   const rp = m.foot.querySelector("[data-reprint]");

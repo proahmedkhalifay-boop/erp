@@ -70,7 +70,35 @@ const REPORT_DEFS = [
         { label: "التكلفة (السعر الحالي)", value: r.cost_current },
         { label: "الربح (السعر الحالي)", value: r.profit_current }
       ] };
-    } }
+    } },
+  { key: "shifts", section: "المبيعات", title: "تقرير الورديات", desc: "ورديات الكاشير: العهدة، المتوقع، المعدود، والفرق", range: true,
+    run: async (f, t) => {
+      const rows = await rest("shifts", { filters: "store_id=eq." + storeId() + "&opened_at=gte." + f + "&opened_at=lte." + t + "T23:59:59", order: "opened_at.desc", limit: 500 });
+      const users = cacheGet("app_users");
+      const list = rows.map(r => ({ ...r,
+        user_name: (users.find(u => u.id === r.user_id) || {}).full_name || "—",
+        status_txt: r.status === "open" ? "مفتوحة" : "مقفولة" }));
+      const diffSum = list.reduce((a, r) => a + Number(r.difference || 0), 0);
+      return { cols: [["الفتح", "opened_at", "dt"], ["الكاشير", "user_name"], ["عهدة", "opening_float"], ["المتوقع", "expected_cash"], ["المعدود", "counted_cash"], ["الفرق", "difference"], ["الحالة", "status_txt"]],
+        rows: list, money: ["opening_float", "expected_cash", "counted_cash", "difference"],
+        summary: [["عدد الورديات", list.length], ["صافي الفروق", diffSum]] };
+    } },
+  { key: "cashier-perf", section: "المبيعات", title: "أداء الكاشير", desc: "مبيعات كل كاشير: عدد الفواتير، الإجمالي، الخصومات، متوسط الفاتورة", range: true,
+    run: async (f, t) => {
+      const rows = await rest("sales", { filters: "store_id=eq." + storeId() + "&sale_date=gte." + f + "&sale_date=lte." + t + "T23:59:59&status=eq.posted", limit: 2000 });
+      const users = cacheGet("app_users");
+      const by = {};
+      rows.forEach(r => {
+        const k = r.user_id || "?";
+        by[k] = by[k] || { user_name: (users.find(u => u.id === k) || {}).full_name || "—", invoices: 0, total: 0, discount: 0 };
+        by[k].invoices += 1;
+        by[k].total += Number(r.total || 0);
+        by[k].discount += Number(r.discount || 0);
+      });
+      const out = Object.values(by).map(x => ({ ...x, avg: x.invoices ? Math.round((x.total / x.invoices) * 100) / 100 : 0 }));
+      return { cols: [["الكاشير", "user_name"], ["فواتير", "invoices"], ["الإجمالي", "total"], ["الخصومات", "discount"], ["متوسط الفاتورة", "avg"]],
+        rows: out, money: ["total", "discount", "avg"] };
+    } },
 ];
 
 const SECTION_ORDER = ["المبيعات", "المشتريات", "المخزون", "الخزينة والحسابات", "الأرباح"];
