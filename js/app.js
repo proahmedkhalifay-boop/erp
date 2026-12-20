@@ -368,6 +368,8 @@ function renderSettings(mount) {
               <option value="true" ${s.tax_inclusive !== false ? "selected" : ""}>شاملة (السعر للعميل نهائي)</option>
               <option value="false" ${s.tax_inclusive === false ? "selected" : ""}>غير شاملة (الضريبة تتحسب فوق)</option></select></label>
             <label class="field"><span>أقصى خصم للكاشير % (فوقه PIN مدير)</span><input data-k="max_discount_pct" type="number" step="0.01" value="${esc(s.max_discount_pct != null ? s.max_discount_pct : 10)}"></label>
+            <label class="field"><span>نقاط ولاء لكل جنيه</span><input data-k="points_per_egp" type="number" step="0.01" value="${esc(s.points_per_egp || 0)}"></label>
+            <label class="field"><span>قيمة النقطة (جنيه)</span><input data-k="point_value" type="number" step="0.01" value="${esc(s.point_value || 0)}"></label>
             <label class="field"><span>تقريب الفكة لأقرب</span><select data-k="cash_round_to">
               <option value="0" ${!Number(s.cash_round_to) ? "selected" : ""}>بدون تقريب</option>
               <option value="0.25" ${Number(s.cash_round_to) === 0.25 ? "selected" : ""}>٢٥ قرش</option>
@@ -411,7 +413,9 @@ function renderSettings(mount) {
         receipt_address: g("receipt_address") || null,
         receipt_footer: g("receipt_footer") || null,
         paper_width: Number(g("paper_width") || 80),
-        cash_round_to: Number(g("cash_round_to") || 0)
+        cash_round_to: Number(g("cash_round_to") || 0),
+        points_per_egp: Number(g("points_per_egp") || 0),
+        point_value: Number(g("point_value") || 0)
       };
       try {
         const out = await rest("store_settings", { method: "PATCH", filters: "store_id=eq." + storeKey, body: payload, prefer: "return=representation" });

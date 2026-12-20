@@ -2,7 +2,7 @@
 const CART = { lines: [], discount: 0, customerId: null, method: "cash" };
 const POS = { cat: "", paidOverride: null };
 
-function posClear() { CART.lines = []; CART.discount = 0; CART.method = "cash"; }
+function posClear() { CART.lines = []; CART.discount = 0; CART.method = "cash"; POS.redeem = 0; }
 
 function stockOf(itemId) {
   const rows = cacheGet("item_stock").filter(s => s.item_id === itemId);
@@ -66,6 +66,11 @@ function renderPOS(mount) {
                 ${(cacheGet("price_lists") || []).filter(l => l.active !== false).map(l =>
                   `<option value="${esc(l.id)}" ${l.is_default ? "selected" : ""}>${esc(l.name)}</option>`).join("")}
               </select></label>
+          </div>
+          <div id="pos-loyalty" class="row-between" style="display:none;font-size:13px">
+            <span>نقاط الولاء: <b id="loy-points">0</b> = <b id="loy-value">0.00</b></span>
+            <label class="field" style="margin:0;max-width:130px"><span>استبدال نقاط</span>
+              <input id="loy-redeem" type="number" step="1" value="0"></label>
           </div>
           <div class="row-between"><span>الإجمالي قبل الخصم</span><b id="t-sub">0.00</b></div>
           ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
@@ -193,6 +198,7 @@ function renderPOS(mount) {
     const cust = cacheGet("customers").find(c => c.id === CART.customerId);
     const plSel = mount.querySelector("#pos-pricelist");
     if (cust && cust.price_list_id && plSel) { plSel.value = cust.price_list_id; applyPriceList(); }
+    loadLoyalty();
   };
   const plSel = mount.querySelector("#pos-pricelist");
   if (plSel) plSel.onchange = () => applyPriceList();
@@ -252,6 +258,21 @@ function addToCart(itemId, unitId, qty) {
   if (existing) existing.qty = Math.round((existing.qty + q) * 1000) / 1000;
   else CART.lines.push({ item_id: itemId, name: item.name, unit_id: uId, factor, qty: q, unit_price: price, discount: 0 });
   drawCart();
+}
+
+async function loadLoyalty() {
+  const box = document.querySelector("#pos-loyalty");
+  if (!box) return;
+  if (!CART.customerId) { box.style.display = "none"; return; }
+  try {
+    const r = await rpc("api_customer_points", { p_customer: CART.customerId });
+    if (!r || !r.ok) { box.style.display = "none"; return; }
+    box.style.display = "";
+    document.querySelector("#loy-points").textContent = num(r.points, 0);
+    document.querySelector("#loy-value").textContent = money(r.value);
+    const red = document.querySelector("#loy-redeem");
+    if (red) red.oninput = () => { POS.redeem = Number(red.value || 0); drawTotals(); };
+  } catch (e) { box.style.display = "none"; }
 }
 
 function applyPriceList() {
@@ -320,7 +341,8 @@ function drawTotals() {
   const cashEl = document.getElementById("pay-cash"), cardEl = document.getElementById("pay-card");
   const credEl = document.getElementById("pay-credit"), chEl = document.getElementById("t-change"), dueEl = document.getElementById("t-due");
   if (s) s.textContent = money(t.sub);
-  const r = roundCash(t.total);
+  const redeemVal = Number(POS.redeem || 0) * Number(((cacheGet("store_settings") || [])[0] || {}).point_value || 0);
+  const r = roundCash(Math.max(0, t.total - redeemVal));
   if (tt) tt.textContent = money(r.total) + (r.rounding ? ` (تقريب ${r.rounding > 0 ? "+" : ""}${money(r.rounding)})` : "");
   if (c) c.textContent = CART.lines.length;
   if (!cashEl) return;
@@ -359,6 +381,7 @@ async function checkout(mount) {
     discount: Number(CART.discount || 0),
     account_id: accId,
     price_list_id: currentPriceList(),
+    redeem_points: Number(POS.redeem || 0),
     payments,
     paid: covered,
     items: CART.lines.map(l => ({
