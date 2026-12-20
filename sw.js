@@ -1,4 +1,4 @@
-const CACHE = "sm-erp-20261224ae";
+const CACHE = "sm-erp-20261224af";
 const ASSETS = [
   "./", "./index.html", "./customer.html", "./css/app.css", "./manifest.json", "./icon.svg",
   "./img/logo-icon.png", "./img/logo-lockup.png", "./img/logo-lockup-black.png", "./img/logo-mark-black.png", "./img/icon-192.png", "./img/icon-512.png", "./img/icon-180.png", "./img/favicon.ico", "./js/config.js", "./js/core.js", "./js/login.js", "./js/entities.js", "./js/crud.js",
