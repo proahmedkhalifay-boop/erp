@@ -714,42 +714,85 @@ async function holdSale(mount) {
 }
 
 async function resumeSale(mount) {
+  const PAGE = 50;
   let rows = [];
-  try {
-    const data = await rest("holds", { filters: "store_id=eq." + (S.session.store ? S.session.store.id : ""), order: "created_at.desc", limit: 20 });
-    rows = (data || []).map(r => ({ id: r.id, label: r.label, payload: r.payload, at: r.created_at, remote: true }));
-  } catch (e) { rows = LS.get("sm.holds", []); }
-  if (!rows.length) { toast("مفيش فواتير معلّقة", "warn"); return; }
+  let more = true;
+  let loading = false;
+
+  const fetchPage = async (beforeTs) => {
+    const base = "store_id=eq." + (S.session.store ? S.session.store.id : "");
+    const filters = base + (beforeTs ? "&created_at=lt." + encodeURIComponent(beforeTs) : "");
+    const data = await rest("holds", { filters, order: "created_at.desc", limit: PAGE });
+    return (data || []).map(r => ({ id: r.id, label: r.label, payload: r.payload, at: r.created_at, remote: true }));
+  };
+
   const m = modal({
-    title: "فواتير معلّقة",
+    title: "فواتير معلقة",
     wide: true,
-    body: `<table><thead><tr><th>الملاحظة</th><th>الإجمالي</th><th>الوقت</th><th></th></tr></thead><tbody>
-      ${rows.map(r => `<tr data-id="${esc(r.id)}" data-remote="${r.remote ? 1 : 0}">
-        <td>${esc(r.label || "—")}</td><td>${money((r.payload && r.payload.total) || 0)}</td>
-        <td class="muted">${esc(new Date(r.at).toLocaleString("en-GB"))}</td>
-        <td><button class="btn btn-primary btn-sm" data-load>استئناف</button>
-            <button class="icon-btn" data-del>${ic("trash", 14)}</button></td></tr>`).join("")}
-      </tbody></table>`
+    body: `<div class="toolbar" style="margin-bottom:10px">
+        <input id="hd-q" placeholder="ابحث في الملاحظة أو الإجمالي…" style="flex:1;min-width:180px">
+        <span class="muted" id="hd-count" style="font-size:12px">—</span>
+      </div>
+      <div id="hd-list"><div class="empty">جارٍ التحميل…</div></div>
+      <div style="text-align:center;margin-top:10px"><button class="btn btn-ghost btn-sm hidden" id="hd-more">تحميل المزيد</button></div>`
   });
-  m.body.querySelectorAll("[data-load]").forEach(b => b.onclick = () => {
-    const tr = b.closest("tr");
-    const row = rows.find(r => r.id === tr.dataset.id);
-    if (!row) return;
-    CART.lines = (row.payload.lines || []).map(l => ({ ...l }));
-    CART.customerId = row.payload.customerId || null;
-    CART.discount = row.payload.discount || 0;
-    POS.paidOverride = null;
-    m.close();
-    drawCart();
-    const acc = document.querySelector("#pos-acc");
-    toast("الفاتورة رجعت للسلة");
-  });
-  m.body.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    const tr = b.closest("tr");
-    if (tr.dataset.remote === "1") { try { await rpc("api_hold_delete", { p_id: tr.dataset.id }); } catch (e) {} }
-    else { LS.set("sm.holds", LS.get("sm.holds", []).filter(x => x.id !== tr.dataset.id)); }
-    tr.remove();
-  });
+
+  const draw = () => {
+    const q = (m.body.querySelector("#hd-q").value || "").trim().toLowerCase();
+    const list = q ? rows.filter(r => String(r.label || "").toLowerCase().includes(q) || String((r.payload && r.payload.total) || "").includes(q)) : rows;
+    m.body.querySelector("#hd-count").textContent = `${num(list.length, 0)} من ${num(rows.length, 0)} معلقة`;
+    m.body.querySelector("#hd-list").innerHTML = `<div class="table-wrap" style="max-height:52vh"><table>
+        <thead><tr><th>الملاحظة</th><th>الإجمالي</th><th>الوقت</th><th></th></tr></thead><tbody>
+        ${list.map(r => `<tr data-id="${esc(r.id)}" data-remote="${r.remote ? 1 : 0}">
+          <td>${esc(r.label || "—")}</td><td>${money((r.payload && r.payload.total) || 0)}</td>
+          <td class="muted">${esc(new Date(r.at).toLocaleString("en-GB"))}</td>
+          <td><button class="btn btn-primary btn-sm" data-load>استئناف</button>
+              <button class="icon-btn" data-del>${ic("trash", 14)}</button></td></tr>`).join("")
+          || `<tr><td colspan="4"><div class="empty">مفيش فواتير معلقة</div></td></tr>`}
+        </tbody></table></div>`;
+    m.body.querySelectorAll("[data-load]").forEach(b => b.onclick = () => {
+      const row = rows.find(r => r.id === b.closest("tr").dataset.id);
+      if (!row) return;
+      CART.lines = (row.payload.lines || []).map(l => ({ ...l }));
+      CART.customerId = row.payload.customerId || null;
+      CART.discount = row.payload.discount || 0;
+      POS.paidOverride = null;
+      m.close(); drawCart(); toast("الفاتورة رجعت للسلة");
+    });
+    m.body.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const tr = b.closest("tr");
+      if (tr.dataset.remote === "1") { try { await rpc("api_hold_delete", { p_id: tr.dataset.id }); } catch (e) {} }
+      else { LS.set("sm.holds", LS.get("sm.holds", []).filter(x => x.id !== tr.dataset.id)); }
+      rows = rows.filter(r => r.id !== tr.dataset.id);
+      draw();
+    });
+    m.body.querySelector("#hd-more").classList.toggle("hidden", !more);
+  };
+
+  const loadMore = async () => {
+    if (loading) return;
+    loading = true;
+    const btn = m.body.querySelector("#hd-more");
+    btn.textContent = "بيحمّل…";
+    try {
+      const last = rows.length ? rows[rows.length - 1].at : null;
+      const page = await fetchPage(last);
+      rows = rows.concat(page);
+      more = page.length === PAGE;
+    } catch (e) {
+      rows = rows.length ? rows : LS.get("sm.holds", []);
+      more = false;
+    } finally {
+      loading = false;
+      btn.textContent = "تحميل المزيد";
+      draw();
+    }
+  };
+
+  m.body.querySelector("#hd-q").oninput = draw;
+  m.body.querySelector("#hd-more").onclick = loadMore;
+  await loadMore();
+  if (!rows.length) toast("مفيش فواتير معلقة", "warn");
 }
 
 /* ===== شاشة فحص السعر ===== */
