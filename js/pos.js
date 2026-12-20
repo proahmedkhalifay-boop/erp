@@ -26,6 +26,14 @@ function cartTotals() {
 }
 
 function renderPOS(mount) {
+  const pre = LS.get("sm.prefillOrder");
+  if (pre && pre.lines && Date.now() - (pre.at || 0) < 3600000) {
+    CART.lines = pre.lines.map(l => ({ ...l }));
+    if (pre.customer_id) CART.customerId = pre.customer_id;
+    POS.fromDoc = pre.doc_id; POS.fromDocNo = pre.doc_no;
+    LS.del("sm.prefillOrder");
+    setTimeout(() => toast("سلة " + (pre.doc_no || "أمر البيع") + " جاهزة — كمّل الدفع"), 300);
+  }
   const pcfg = screenCfg("pos");
   const items = cacheGet("items").filter(i => i.active !== false);
   const custs = cacheGet("customers");
@@ -418,6 +426,13 @@ async function checkout(mount) {
     }
     if (!r || !r.ok) throw new Error((r && r.message) || "تعذر ترحيل الفاتورة");
     snapshot.invoice_no = r.invoice_no;
+    if (POS.fromDoc && r.sale_id) {
+      rpc("api_sales_doc_invoiced", { p_id: POS.fromDoc, p_sale_id: r.sale_id })
+        .then(() => refreshAll(["sales_docs"]).catch(() => {}))
+        .catch(() => {});
+      toast("اتحوّل " + (POS.fromDocNo || "أمر البيع") + " لفاتورة " + r.invoice_no + " ✅");
+      POS.fromDoc = null; POS.fromDocNo = null;
+    }
     toast("تم البيع — فاتورة " + r.invoice_no);
     posClear(); POS.paidOverride = null;
     drawCart();
