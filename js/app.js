@@ -33,6 +33,7 @@ const NAV = [
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "ledger", label: "المحاسبة (قيود مزدوجة)", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "dues", label: "المستحقات والمتأخرات", icon: "card", roles: ["super_admin","store_manager","accountant","cashier"] },
+  { id: "cheques", label: "الشيكات", icon: "card", roles: ["super_admin","store_manager","accountant"] },
   { id: "serials", label: "الأرقام التسلسلية", icon: "box", roles: ["super_admin","store_manager","warehouse"] },
   { id: "assets", label: "الأصول والإهلاك", icon: "buildings", roles: ["super_admin","store_manager","accountant"] },
   { id: "hr", label: "الموظفين والمرتبات", icon: "users", roles: ["super_admin","store_manager","accountant"] },
@@ -119,12 +120,12 @@ const NAV_PERM = {
   pos: "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  ledger: "reports.view", dues: "reports.view", serials: "stocktake.do", assets: "reports.view", hr: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
+  ledger: "reports.view", dues: "reports.view", cheques: "cash.vouchers", serials: "stocktake.do", assets: "reports.view", hr: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
 const NAV_FEATURE = {
   salesdocs: "salesdocs", availability: "availability", alerts: "alerts", "cost-centers": "cost_centers",
-  ledger: "ledger", serials: "serials", assets: "assets", hr: "hr", promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
+  ledger: "ledger", cheques: "cheques", serials: "serials", assets: "assets", hr: "hr", promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
   expiry: "expiry", transfers: "transfers", reorder: "reorder", recurring: "recurring", bank: "bank"
 };
 
@@ -249,6 +250,7 @@ function route() {
     audit: ["سجل التعديلات", "كل حركة ومن عدّلها"],
     ledger: ["المحاسبة", "شجرة الحسابات والقيود وميزان المراجعة والمركز المالي"],
     dues: ["المستحقات", "أرصدة العملاء والموردين وكشوف الحساب"],
+    cheques: ["الشيكات", "شيكات واردة برسم التحصيل وشيكات صادرة — مع ترحيل محاسبي"],
     serials: ["الأرقام التسلسلية", "IMEI / سيريال + الضمان"],
     assets: ["الأصول والإهلاك", "سجل الأصول والإهلاك الشهري والاستبعاد"],
     hr: ["الموظفين والمرتبات", "موظفين وحضور ومسير رواتب"],
@@ -259,7 +261,7 @@ function route() {
   const CTX = {
     pos: "sale", purchases: "purchase", "return-sale": "return", "return-purchase": "return",
     transfers: "transfer", accounts: "money", dues: "money", cash: "money",
-    ledger: "journal", documents: "sale"
+    ledger: "journal", documents: "sale", cheques: "money"
   };
   document.body.dataset.ctx = CTX[key] || "";
   $("#page-title").textContent = t[0];
@@ -289,6 +291,7 @@ function route() {
   if (key === "audit") return renderAudit(page);
   if (key === "ledger") return renderLedger(page, param);
   if (key === "dues") return renderDues(page, param);
+  if (key === "cheques") return renderCheques(page);
   if (key === "serials") return renderSerials(page);
   if (key === "assets") return renderAssets(page);
   if (key === "hr") return renderHr(page, param);
