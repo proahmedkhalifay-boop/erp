@@ -246,7 +246,7 @@ function route() {
   if (key === "periods") return renderPeriods(page);
   if (key === "items") { renderItems(page); if (param) openItem(param, () => route()); return; }
   if (ENTITIES[key]) return renderList(key, page);
-  if (key === "users") return openUsers(null);
+  if (key === "users") return renderUsersScreen(page);
   if (key === "settings") return renderSettings(page);
   if (key === "audit") return renderAudit(page);
   if (key === "accounts") return renderAccounts(page);

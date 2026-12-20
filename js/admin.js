@@ -213,8 +213,33 @@ function openStoreForm(after) {
   };
 }
 
+/* شاشة المستخدمين كصفحة (المودال بيفتح للتعديل والإضافة) */
+async function renderUsersScreen(mount) {
+  try { await refreshAll(["app_users"]); } catch (e) {}
+  const me = S.session.user;
+  const sid = me.role === "super_admin" ? null : (S.session.store ? S.session.store.id : null);
+  const users = (cacheGet("app_users") || []).filter(u => sid ? u.store_id === sid : u.store_id === null);
+  const store = (cacheGet("stores") || []).find(s => s.id === sid);
+  mount.innerHTML = `<div class="panel">
+    <div class="panel-head"><h3>المستخدمين${store ? " — " + esc(store.name) : " (أدمن أعلى)"}</h3><div class="spacer"></div>
+      <button class="btn btn-primary btn-sm" id="usr-open">+ إدارة / إضافة مستخدم</button></div>
+    <div class="panel-body" style="padding:0">
+      <div class="table-wrap"><table>
+        <thead><tr><th>الاسم</th><th>اليوزر</th><th class="col-opt">الدور</th><th class="col-opt">آخر دخول</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${users.map(u => `<tr>
+          <td><b>${esc(u.full_name)}</b></td><td dir="ltr">${esc(u.username)}</td>
+          <td class="col-opt">${esc(ROLE_LABELS[u.role] || u.role)}</td>
+          <td class="col-opt">${u.last_login_at ? esc(String(u.last_login_at).slice(0, 16).replace("T", " ")) : "—"}</td>
+          <td>${u.active ? '<span class="badge badge-green">مفعّل</span>' : '<span class="badge badge-gray">موقوف</span>'}</td>
+          <td><button class="btn btn-ghost btn-sm" data-edit>تعديل</button></td></tr>`).join("")
+          || `<tr><td colspan="6"><div class="empty">مفيش مستخدمين</div></td></tr>`}</tbody></table></div>
+    </div></div>`;
+  mount.querySelector("#usr-open").onclick = () => openUsers(sid, () => route());
+  mount.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openUsers(sid, () => route()));
+}
+
 /* المستخدمين — للأدمن (كل المحلات) أو لمدير المحل (محله فقط) */
-async function openUsers(storeId) {
+async function openUsers(storeId, after) {
   try { await refreshAll(["app_users"]); } catch (e) { /* أوفلاين */ }
   const me = S.session.user;
   const sid = storeId || (me.role === "super_admin" ? null : S.session.store.id);
@@ -307,7 +332,8 @@ async function openUsers(storeId) {
       });
       if (!r || !r.ok) { toast((r && r.message) || "تعذر الإضافة", "err"); return; }
       m.close(); toast("تمت إضافة المستخدم ✅");
-      await refreshAll(["app_users"]); openUsers(sid);
+      await refreshAll(["app_users"]);
+      if (typeof after === "function") after(); else openUsers(sid);
     } catch (e) { toast(e.message, "err"); }
   };
 }
