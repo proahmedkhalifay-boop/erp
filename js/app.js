@@ -535,6 +535,7 @@ function renderSettings(mount) {
         const r = await rpc("api_screen_settings_set", { p_screen: key, p_settings: obj, p_store: storeKey || null });
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
         await refreshAll(["screen_settings"]);
+        try { renderNav(); } catch (e) {}
         toast("تم حفظ إعدادات " + def.label + " ✅");
       } catch (e) { toast(e.message, "err"); }
     });
