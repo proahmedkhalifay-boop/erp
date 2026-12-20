@@ -1,5 +1,6 @@
 /* prices.js — قوائم الأسعار (قطاعي/جملة/أي قائمة) */
-function renderPriceLists(mount) {
+async function renderPriceLists(mount) {
+  try { await refreshAll(["price_lists", "item_prices"]); } catch (e) { /* أوفلاين */ }
   const lists = cacheGet("price_lists");
   const items = cacheGet("items").filter(i => i.active !== false);
 
