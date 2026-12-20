@@ -151,6 +151,7 @@ function renderPOS(mount) {
   });
   mount.querySelector("#pos-pay").onclick = () => checkout(mount);
 
+  drawCats();
   drawGrid("");
   drawCart();
 }
