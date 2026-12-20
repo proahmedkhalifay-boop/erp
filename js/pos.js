@@ -26,6 +26,16 @@ function cartTotals() {
 }
 
 function renderPOS(mount) {
+  // لو الأصناف لسه ما اتحملتش (أول دخول أو نت بطيء) نحمّلها الأول وبعدين نرسم
+  if (!cacheGet("items").length && !window.__posLoading) {
+    window.__posLoading = true;
+    mount.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
+      <div class="muted">جارٍ تحميل الأصناف…</div></div></div>`;
+    refreshAll(["items", "item_stock", "item_barcodes", "item_units", "categories", "warehouses", "customers", "accounts", "price_lists", "item_prices", "store_settings"])
+      .catch(() => {})
+      .finally(() => { window.__posLoading = false; renderPOS(mount); });
+    return;
+  }
   const pre = LS.get("sm.prefillOrder");
   if (pre && pre.lines && Date.now() - (pre.at || 0) < 3600000) {
     CART.lines = pre.lines.map(l => ({ ...l }));
