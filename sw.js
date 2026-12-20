@@ -1,7 +1,12 @@
-const CACHE = "sm-erp-20261220a";
-const ASSETS = ["./", "./index.html", "./css/app.css", "./js/config.js", "./js/core.js",
-  "./js/login.js", "./js/entities.js", "./js/crud.js", "./js/items.js", "./js/admin.js",
-  "./js/app.js", "./manifest.json", "./icon.svg"];
+const CACHE = "sm-erp-20261220c";
+const ASSETS = [
+  "./", "./index.html", "./customer.html", "./css/app.css", "./manifest.json", "./icon.svg",
+  "./js/config.js", "./js/core.js", "./js/login.js", "./js/entities.js", "./js/crud.js",
+  "./js/items-io.js", "./js/items.js", "./js/pos.js", "./js/invoices.js", "./js/documents.js",
+  "./js/lowstock.js", "./js/reports.js", "./js/money.js", "./js/ops.js", "./js/admin.js",
+  "./js/prices.js", "./js/po.js", "./js/transfers.js", "./js/expiry.js", "./js/audit.js",
+  "./js/labels.js", "./js/icons.js", "./js/app.js"
+];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

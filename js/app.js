@@ -660,3 +660,10 @@ function initGlobalSearch() {
     if (!box.contains(e.target) && e.target !== inp) hide();
   });
 }
+
+/* PWA — تسجيل service worker للأوفلاين */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* تجاهل */ });
+  });
+}
