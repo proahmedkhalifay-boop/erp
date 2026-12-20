@@ -32,6 +32,7 @@ const NAV = [
   { id: "cost-centers", label: "مراكز التكلفة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "ledger", label: "المحاسبة (قيود مزدوجة)", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
+  { id: "dues", label: "المستحقات والمتأخرات", icon: "card", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "serials", label: "الأرقام التسلسلية", icon: "box", roles: ["super_admin","store_manager","warehouse"] },
   { id: "assets", label: "الأصول والإهلاك", icon: "buildings", roles: ["super_admin","store_manager","accountant"] },
   { id: "hr", label: "الموظفين والمرتبات", icon: "users", roles: ["super_admin","store_manager","accountant"] },
@@ -102,7 +103,7 @@ const NAV_PERM = {
   pos: "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  ledger: "reports.view", serials: "stocktake.do", assets: "reports.view", hr: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
+  ledger: "reports.view", dues: "reports.view", serials: "stocktake.do", assets: "reports.view", hr: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
 const NAV_FEATURE = {
@@ -231,6 +232,7 @@ function route() {
     "cost-centers": ["مراكز التكلفة", "تصنيف المصروفات على مراكز"],
     audit: ["سجل التعديلات", "كل حركة ومن عدّلها"],
     ledger: ["المحاسبة", "شجرة الحسابات والقيود وميزان المراجعة والمركز المالي"],
+    dues: ["المستحقات", "أرصدة العملاء والموردين وكشوف الحساب"],
     serials: ["الأرقام التسلسلية", "IMEI / سيريال + الضمان"],
     assets: ["الأصول والإهلاك", "سجل الأصول والإهلاك الشهري والاستبعاد"],
     hr: ["الموظفين والمرتبات", "موظفين وحضور ومسير رواتب"],
@@ -266,6 +268,7 @@ function route() {
   if (key === "settings") return renderSettings(page);
   if (key === "audit") return renderAudit(page);
   if (key === "ledger") return renderLedger(page, param);
+  if (key === "dues") return renderDues(page, param);
   if (key === "serials") return renderSerials(page);
   if (key === "assets") return renderAssets(page);
   if (key === "hr") return renderHr(page, param);
