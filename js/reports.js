@@ -1,0 +1,186 @@
+/* reports.js — مركز التقارير: أقسام + صفحة تفاصيل لكل تقرير مع طباعة/Excel/PDF */
+const REPORT_DEFS = [
+  { key: "sales", section: "المبيعات", title: "تقرير المبيعات", desc: "المبيعات يوم بيوم: عدد الفواتير، كاش، فيزا، آجل", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_sales", { p_from: f, p_to: t });
+      return { cols: [["اليوم", "day"], ["فواتير", "invoices"], ["الإجمالي", "total"], ["كاش", "cash"], ["فيزا", "card"], ["آجل", "credit"]],
+        rows: (r && r.rows) || [], money: ["total", "cash", "card", "credit"] };
+    } },
+  { key: "top", section: "المبيعات", title: "الأكثر مبيعًا", desc: "أعلى الأصناف إيرادًا في الفترة", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_top", { p_from: f, p_to: t, p_limit: 50 });
+      return { cols: [["الصنف", "name"], ["الكمية", "qty"], ["الإيراد", "revenue"]], rows: (r && r.rows) || [], money: ["revenue"] };
+    } },
+  { key: "return-sales", section: "المبيعات", title: "مرتجعات البيع", desc: "المرتجعات اللي رجعت من العملاء", range: true,
+    run: async (f, t) => {
+      const rows = await rest("returns", { filters: "store_id=eq." + storeId() + "&kind=eq.sale&return_date=gte." + f + "&return_date=lte." + t + "T23:59:59", order: "return_date.desc", limit: 500 });
+      return { cols: [["التاريخ", "return_date", "dt"], ["رقم", "return_no"], ["الإجمالي", "total"], ["السبب", "reason"]], rows, money: ["total"] };
+    } },
+  { key: "purchases", section: "المشتريات", title: "تقرير المشتريات", desc: "فواتير الشراء والمتبقي على الموردين", range: true,
+    run: async (f, t) => {
+      const rows = await rest("purchases", { filters: "store_id=eq." + storeId() + "&purchase_date=gte." + f + "&purchase_date=lte." + t + "T23:59:59", order: "purchase_date.desc", limit: 500 });
+      return { cols: [["التاريخ", "purchase_date", "dt"], ["رقم", "invoice_no"], ["الإجمالي", "total"], ["المدفوع", "paid"], ["المتبقي", "due"]], rows, money: ["total", "paid", "due"] };
+    } },
+  { key: "return-purchases", section: "المشتريات", title: "مرتجعات الشراء", desc: "المرتجعات اللي رجعت للموردين", range: true,
+    run: async (f, t) => {
+      const rows = await rest("returns", { filters: "store_id=eq." + storeId() + "&kind=eq.purchase&return_date=gte." + f + "&return_date=lte." + t + "T23:59:59", order: "return_date.desc", limit: 500 });
+      return { cols: [["التاريخ", "return_date", "dt"], ["رقم", "return_no"], ["الإجمالي", "total"], ["السبب", "reason"]], rows, money: ["total"] };
+    } },
+  { key: "stock", section: "المخزون", title: "أرصدة المخزون", desc: "كمية وقيمة كل صنف والنواقص", range: false,
+    run: async () => {
+      const r = await rpc("api_report_stock", { p_warehouse: S.warehouseId });
+      return { cols: [["الصنف", "name"], ["المخزن", "warehouse"], ["الكمية", "qty"], ["متوسط التكلفة", "avg_cost"], ["القيمة", "value"], ["حد الطلب", "min_qty"]],
+        rows: (r && r.rows) || [], money: ["avg_cost", "value"] };
+    } },
+  { key: "moves", section: "المخزون", title: "حركة صنف", desc: "كل حركة داخلة وخارجة لصنف معين", range: true, needsItem: true,
+    run: async (f, t, itemId) => {
+      if (!itemId) return { cols: [], rows: [], note: "اختر صنف الأول" };
+      const r = await rpc("api_report_item_moves", { p_item: itemId, p_from: f, p_to: t });
+      return { cols: [["التاريخ", "moved_at", "dt"], ["النوع", "kind"], ["الكمية", "qty"], ["التكلفة", "unit_cost"], ["المخزن", "warehouse"], ["ملاحظات", "note"]],
+        rows: (r && r.rows) || [], money: ["unit_cost"] };
+    } },
+  { key: "cash", section: "الخزينة والحسابات", title: "حركة الخزينة", desc: "داخل وخارج الخزينة في الفترة", range: true,
+    run: async (f, t) => {
+      const rows = await rest("cash_movements", { filters: "store_id=eq." + storeId() + "&move_date=gte." + f + "&move_date=lte." + t + "T23:59:59", order: "move_date.desc", limit: 500 });
+      const totalIn = rows.filter(r => r.kind === "in").reduce((a, r) => a + Number(r.amount), 0);
+      const totalOut = rows.filter(r => r.kind === "out").reduce((a, r) => a + Number(r.amount), 0);
+      return { cols: [["التاريخ", "move_date", "dt"], ["النوع", "kind_txt"], ["الحساب", "account_txt"], ["المبلغ", "amount"], ["البيان", "note"]],
+        rows: rows.map(r => ({ ...r, kind_txt: r.kind === "in" ? "داخل" : "خارج", account_txt: r.account === "bank" ? "بنك" : "خزينة" })),
+        money: ["amount"], summary: [["داخل", totalIn], ["خارج", totalOut], ["الصافي", totalIn - totalOut]] };
+    } },
+  { key: "accounts", section: "الخزينة والحسابات", title: "أرصدة الحسابات", desc: "رصيد كل حساب كاش/بنك", range: false,
+    run: async () => {
+      const r = await rpc("api_account_balances", {});
+      return { cols: [["الحساب", "name"], ["النوع", "kind"], ["الطريقة", "mode"], ["الرصيد", "balance"]], rows: (r && r.rows) || [], money: ["balance"] };
+    } },
+  { key: "vouchers", section: "الخزينة والحسابات", title: "السندات", desc: "سندات القبض والصرف", range: true,
+    run: async (f, t) => {
+      const rows = await rest("vouchers", { filters: "store_id=eq." + storeId() + "&voucher_date=gte." + f + "&voucher_date=lte." + t + "T23:59:59", order: "voucher_date.desc", limit: 500 });
+      return { cols: [["التاريخ", "voucher_date", "dt"], ["رقم", "voucher_no"], ["النوع", "kind_txt"], ["المبلغ", "amount"], ["الطريقة", "mode"], ["ملاحظات", "note"]],
+        rows: rows.map(r => ({ ...r, kind_txt: r.kind === "receipt" ? "قبض" : "صرف" })), money: ["amount"] };
+    } },
+  { key: "profit", section: "الأرباح", title: "تقرير الأرباح", desc: "الربح بالمتوسط المرجح ومقارنته بالتكلفة الحالية", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_profit", { p_from: f, p_to: t });
+      if (!r || !r.ok) return { cols: [], rows: [] };
+      return { cols: [["البند", "label"], ["القيمة", "value"]], money: ["value"], rows: [
+        { label: "الإيراد", value: r.revenue },
+        { label: "التكلفة (متوسط مرجح)", value: r.cost_avg },
+        { label: "الربح (متوسط مرجح)", value: r.profit_avg },
+        { label: "التكلفة (السعر الحالي)", value: r.cost_current },
+        { label: "الربح (السعر الحالي)", value: r.profit_current }
+      ] };
+    } }
+];
+
+const SECTION_ORDER = ["المبيعات", "المشتريات", "المخزون", "الخزينة والحسابات", "الأرباح"];
+
+function repRange() {
+  const range = screenCfg("reports").default_range || "month";
+  const to = today();
+  const from = range === "today" ? to
+    : range === "week" ? new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ }).format(new Date(Date.now() - 6 * 864e5))
+    : to.slice(0, 8) + "01";
+  return { from, to };
+}
+
+function renderReportsHub(mount) {
+  mount.innerHTML = SECTION_ORDER.map(sec => {
+    const defs = REPORT_DEFS.filter(d => d.section === sec);
+    return `<div class="panel"><div class="panel-head"><h3>${ic("chart")} ${esc(sec)}</h3><span class="badge badge-gray">${defs.length}</span></div>
+      <div class="panel-body" style="padding:14px"><div class="grid3">
+        ${defs.map(d => `<button class="btn btn-ghost" data-rep="${esc(d.key)}" style="flex-direction:column;align-items:flex-start;gap:4px;padding:14px;text-align:start">
+          <b>${esc(d.title)}</b><span class="muted" style="font-size:12px;font-weight:400">${esc(d.desc)}</span></button>`).join("")}
+      </div></div></div>`;
+  }).join("");
+  mount.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => { location.hash = "#/reports/" + b.dataset.rep; });
+}
+
+async function renderReportDetail(mount, key) {
+  const def = REPORT_DEFS.find(d => d.key === key);
+  if (!def) { mount.innerHTML = `<div class="alert alert-red">تقرير غير معروف</div>`; return; }
+  const r0 = repRange();
+  const store = (S.session.store || {});
+  mount.innerHTML = `
+    <div class="panel no-print"><div class="panel-head">
+      <button class="btn btn-ghost btn-sm" id="rep-back">→ كل التقارير</button>
+      <div class="spacer"></div>
+      <div class="toolbar">
+        ${def.range ? `<label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" value="${r0.from}"></label>
+        <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" value="${r0.to}"></label>` : ""}
+        ${def.needsItem ? `<select id="rep-item" style="min-width:200px">${cacheGet("items").map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>` : ""}
+        <button class="btn btn-primary btn-sm" id="rep-run">تشغيل</button>
+        <button class="btn btn-ghost btn-sm" id="rep-print">${ic("print")} طباعة</button>
+        <button class="btn btn-ghost btn-sm" id="rep-excel">Excel</button>
+        <button class="btn btn-ghost btn-sm" id="rep-pdf">PDF</button>
+      </div></div></div>
+    <div class="panel"><div class="panel-body" style="padding:18px">
+      <div class="rep-head">
+        <div class="rep-store">${esc(store.name || "المحل")}</div>
+        <div class="rep-title">${esc(def.title)}</div>
+        <div class="rep-meta" id="rep-meta"></div>
+      </div>
+      <div id="rep-summary"></div>
+      <div class="table-wrap" style="max-height:none"><table id="rep-table"></table></div>
+    </div></div>`;
+
+  const tableEl = mount.querySelector("#rep-table");
+  let current = { cols: [], rows: [], money: [] };
+
+  const draw = () => {
+    if (!current.rows || !current.rows.length) {
+      tableEl.innerHTML = `<tbody><tr><td><div class="empty">${esc(current.note || "مفيش بيانات في الفترة دي")}</div></td></tr></tbody>`;
+      mount.querySelector("#rep-summary").innerHTML = "";
+      return;
+    }
+    tableEl.innerHTML = `<thead><tr>${current.cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead>
+      <tbody>${current.rows.map(r => `<tr>${current.cols.map(c => {
+        const v = r[c[1]];
+        const val = c[2] === "dt" ? fmtDT(v) : (current.money.includes(c[1]) ? money(v) : esc(String(v == null ? "—" : v)));
+        return `<td>${val}</td>`;
+      }).join("")}</tr>`).join("")}</tbody>`;
+    mount.querySelector("#rep-summary").innerHTML = (current.summary || []).map(([l, v]) =>
+      `<div class="card stat" style="margin-bottom:10px"><span class="label">${esc(l)}</span><span class="value">${money(v)}</span></div>`).join("");
+  };
+
+  const meta = () => {
+    const f = mount.querySelector("#rep-from"), t = mount.querySelector("#rep-to");
+    const period = f && t ? `الفترة: ${f.value} → ${t.value}` : `تاريخ: ${today()}`;
+    mount.querySelector("#rep-meta").textContent = `${period} · طُبع في ${fmtDT(new Date().toISOString())}`;
+  };
+
+  const run = async () => {
+    const f = (mount.querySelector("#rep-from") || {}).value || repRange().from;
+    const t = (mount.querySelector("#rep-to") || {}).value || repRange().to;
+    const item = (mount.querySelector("#rep-item") || {}).value || null;
+    tableEl.innerHTML = `<tbody><tr><td><div class="empty">جارٍ الحساب…</div></td></tr></tbody>`;
+    try { current = await def.run(f, t, item); } catch (e) { current = { cols: [], rows: [], note: "محتاج نت لجلب التقرير" }; }
+    draw(); meta();
+  };
+
+  const fileBase = () => `report-${def.key}-${((mount.querySelector("#rep-from") || {}).value || repRange().from)}`;
+  mount.querySelector("#rep-back").onclick = () => { location.hash = "#/reports"; };
+  const runBtn = mount.querySelector("#rep-run"); if (runBtn) runBtn.onclick = run;
+  mount.querySelector("#rep-print").onclick = () => window.print();
+  mount.querySelector("#rep-pdf").onclick = () => window.print();
+  mount.querySelector("#rep-excel").onclick = () => {
+    if (!current.rows || !current.rows.length) { toast("مفيش بيانات للتصدير", "warn"); return; }
+    const head = current.cols.map(c => `<th>${esc(c[0])}</th>`).join("");
+    const body = current.rows.map(r => `<tr>${current.cols.map(c => {
+      const v = r[c[1]];
+      return `<td>${c[2] === "dt" ? esc(fmtDT(v)) : esc(String(v == null ? "" : v))}</td>`;
+    }).join("")}</tr>`).join("");
+    const html = `<html dir="rtl"><head><meta charset="utf-8"></head><body>
+      <h3>${esc((S.session.store || {}).name || "")} — ${esc(def.title)}</h3>
+      <p>${esc(mount.querySelector("#rep-meta").textContent)}</p>
+      <table border="1" dir="rtl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+    const blob = new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fileBase() + ".xls";
+    document.body.appendChild(a); a.click(); a.remove();
+    toast("تم تنزيل ملف Excel");
+  };
+
+  await run();
+}

@@ -120,7 +120,7 @@ function route() {
     "return-purchase": ["مرتجع شراء", "إرجاع صنف لمورد"],
     stocktake: ["الجرد", "فعلي مقابل دفتري واعتماد المدير"],
     cash: ["الخزينة والمصروفات", "حركة الخزينة وتقفيل اليوم"],
-    reports: ["التقارير", "مبيعات، الأكثر مبيعًا، أرباح، مخزون، حركة صنف"],
+    reports: ["التقارير", "كل التقارير في مكان واحد — كل تقرير بصفحة تفاصيل وطباعة وتصدير"],
     periods: ["الفترات المالية", "فتح وتقفيل الفترات"],
     users: ["المستخدمين", "الصلاحيات والأدوار"],
     settings: ["الإعدادات", "باركود الميزان، العملة، الفواتير"],
@@ -141,7 +141,7 @@ function route() {
   if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
   if (key === "stocktake") return renderStocktake(page);
   if (key === "cash") return renderCash(page);
-  if (key === "reports") return renderReports(page);
+  if (key === "reports") return param ? renderReportDetail(page, param) : renderReportsHub(page);
   if (key === "periods") return renderPeriods(page);
   if (key === "items") { renderItems(page); if (param) openItem(param, () => route()); return; }
   if (ENTITIES[key]) return renderList(key, page);

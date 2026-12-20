@@ -206,3 +206,20 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
 /* شارات تمييز في القائمة الجانبية */
 .nav a.ctx-sale{border-inline-start:3px solid var(--green-600)}
 .nav a.ctx-return{border-inline-start:3px solid #C26512}
+
+/* ===== التقارير: رأس الورقة والطباعة ===== */
+.rep-head{margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--green-600)}
+.rep-store{font-size:13px;color:var(--muted);font-weight:700}
+.rep-title{font-size:20px;font-weight:800;color:var(--green-800);margin-top:2px}
+.rep-meta{font-size:12px;color:var(--muted);margin-top:4px}
+#rep-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+@media print{
+  .sidebar,.topbar,.no-print,.toast,#outbox-badge{display:none!important}
+  .main{padding:0!important;margin:0!important}
+  .page{padding:0!important}
+  .panel{box-shadow:none!important;border:0!important}
+  .table-wrap{max-height:none!important;overflow:visible!important}
+  th{background:#EDF3F0!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff!important}
+  @page{size:A4;margin:12mm}
+}
