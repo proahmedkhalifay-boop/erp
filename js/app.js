@@ -14,6 +14,7 @@ const NAV = [
   { id: "stocktake", label: "الجرد", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
   { id: "documents", label: "المستندات", icon: "folder", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "lowstock", label: "النواقص وطلب الشراء", icon: "alert", roles: ["super_admin","store_manager","warehouse","cashier"] },
+  { id: "transfers", label: "التحويلات والتسويات", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
   { id: "prices", label: "قوائم الأسعار", icon: "card", roles: ["super_admin","store_manager"] },
   { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
   { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
@@ -76,7 +77,7 @@ const NAV_PERM = {
   pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  periods: "reports.view", documents: "docs.edit", prices: "items.price"
+  periods: "reports.view", documents: "docs.edit", prices: "items.price", transfers: "stocktake.do"
 };
 
 function can(perm) {
@@ -195,6 +196,7 @@ function route() {
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
   if (key === "prices") return renderPriceLists(page);
+  if (key === "transfers") return renderTransfers(page);
   if (key === "documents") return renderDocuments(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);
