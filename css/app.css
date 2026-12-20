@@ -169,6 +169,7 @@ td.wrap{white-space:normal;min-width:200px}
   .panel-head select,.toolbar select{min-width:130px}
 
   /* سطور فاتورة البيع/الشراء ككروت على الموبايل */
+  .inv-lines-mobile thead{display:none}
   .inv-lines-mobile #inv-lines tr.inv-line{
     display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;
     border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#fff;
