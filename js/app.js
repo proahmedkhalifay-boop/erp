@@ -361,6 +361,11 @@ function renderSettings(mount) {
               <option value="true" ${s.tax_inclusive !== false ? "selected" : ""}>شاملة (السعر للعميل نهائي)</option>
               <option value="false" ${s.tax_inclusive === false ? "selected" : ""}>غير شاملة (الضريبة تتحسب فوق)</option></select></label>
             <label class="field"><span>أقصى خصم للكاشير % (فوقه PIN مدير)</span><input data-k="max_discount_pct" type="number" step="0.01" value="${esc(s.max_discount_pct != null ? s.max_discount_pct : 10)}"></label>
+            <label class="field"><span>تقريب الفكة لأقرب</span><select data-k="cash_round_to">
+              <option value="0" ${!Number(s.cash_round_to) ? "selected" : ""}>بدون تقريب</option>
+              <option value="0.25" ${Number(s.cash_round_to) === 0.25 ? "selected" : ""}>٢٥ قرش</option>
+              <option value="0.5" ${Number(s.cash_round_to) === 0.5 ? "selected" : ""}>٥٠ قرش</option>
+              <option value="1" ${Number(s.cash_round_to) === 1 ? "selected" : ""}>جنيه</option></select></label>
             <label class="field"><span>السماح بالبيع بدون رصيد</span><select data-k="allow_negative_stock">
               <option value="false" ${s.allow_negative_stock !== true ? "selected" : ""}>ممنوع (الأفضل)</option>
               <option value="true" ${s.allow_negative_stock === true ? "selected" : ""}>مسموح</option></select></label>
@@ -398,7 +403,8 @@ function renderSettings(mount) {
         receipt_phone: g("receipt_phone") || null,
         receipt_address: g("receipt_address") || null,
         receipt_footer: g("receipt_footer") || null,
-        paper_width: Number(g("paper_width") || 80)
+        paper_width: Number(g("paper_width") || 80),
+        cash_round_to: Number(g("cash_round_to") || 0)
       };
       try {
         const out = await rest("store_settings", { method: "PATCH", filters: "store_id=eq." + storeKey, body: payload, prefer: "return=representation" });

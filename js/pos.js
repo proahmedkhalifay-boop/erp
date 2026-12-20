@@ -11,6 +11,14 @@ function stockOf(itemId) {
 
 function unitName(id) { const u = cacheGet("units").find(x => x.id === id); return u ? u.name : ""; }
 
+function roundCash(v) {
+  const cfg = (cacheGet("store_settings") || [])[0] || {};
+  const step = Number(cfg.cash_round_to || 0);
+  if (!step) return { total: Math.round(v * 100) / 100, rounding: 0 };
+  const rounded = Math.round(v / step) * step;
+  return { total: Math.round(rounded * 100) / 100, rounding: Math.round((rounded - v) * 100) / 100 };
+}
+
 function cartTotals() {
   const sub = CART.lines.reduce((a, l) => a + (l.qty * l.unit_price - l.discount), 0);
   const total = Math.max(0, sub - Number(CART.discount || 0));
@@ -113,7 +121,11 @@ function renderPOS(mount) {
         <span class="prod-stock">${num(stockOf(i.id), 2)}</span>
       </button>`;
     }).join("") || `<div class="empty">مفيش أصناف مطابقة</div>`;
-    grid.querySelectorAll("[data-id]").forEach(b => b.onclick = () => addToCart(b.dataset.id));
+    grid.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
+      const it = items.find(i => i.id === b.dataset.id);
+      if (it && stockOf(it.id) <= 0) { openSubstitutes(it); return; }
+      addToCart(b.dataset.id);
+    });
   };
 
   const search = mount.querySelector("#pos-search");
@@ -308,7 +320,8 @@ function drawTotals() {
   const cashEl = document.getElementById("pay-cash"), cardEl = document.getElementById("pay-card");
   const credEl = document.getElementById("pay-credit"), chEl = document.getElementById("t-change"), dueEl = document.getElementById("t-due");
   if (s) s.textContent = money(t.sub);
-  if (tt) tt.textContent = money(t.total);
+  const r = roundCash(t.total);
+  if (tt) tt.textContent = money(r.total) + (r.rounding ? ` (تقريب ${r.rounding > 0 ? "+" : ""}${money(r.rounding)})` : "");
   if (c) c.textContent = CART.lines.length;
   if (!cashEl) return;
   if (POS.paidOverride === null) { cashEl.value = t.total; cardEl.value = 0; }
@@ -327,6 +340,7 @@ function drawTotals() {
 async function checkout(mount) {
   if (!CART.lines.length) { toast("السلة فاضية", "err"); return; }
   const t = cartTotals();
+  t.total = roundCash(t.total).total;
   const cashAmt = Number((mount.querySelector("#pay-cash") || {}).value || 0);
   const cardAmt = Number((mount.querySelector("#pay-card") || {}).value || 0);
   const covered = Math.round((cashAmt + cardAmt) * 100) / 100;
@@ -448,8 +462,10 @@ async function ensureShift(mount) {
   SHIFT = r && r.ok ? r.shift : null;
   const me = (S.session && S.session.user) || {};
   if (SHIFT) {
-    bar.innerHTML = `<span class="badge badge-green">وردية مفتوحة</span>
-      <span class="muted">عهدة ${money(SHIFT.opening_float)} — بدأت ${new Date(SHIFT.opened_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+    const hoursOpen = (Date.now() - new Date(SHIFT.opened_at).getTime()) / 36e5;
+    const stale = hoursOpen >= 12;
+    bar.innerHTML = `<span class="badge ${stale ? "badge-red" : "badge-green"}">وردية مفتوحة${stale ? " — من فترة طويلة" : ""}</span>
+      <span class="muted">عهدة ${money(SHIFT.opening_float)} — بدأت ${new Date(SHIFT.opened_at).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${stale ? " — نسيتم تقفيلها؟" : ""}</span>
       <button class="btn btn-ghost btn-sm" id="shift-close">تقفيل الوردية</button>`;
     bar.querySelector("#shift-close").onclick = () => closeShiftDialog(mount);
   } else {
@@ -655,4 +671,22 @@ async function reprintLastSale() {
       sub: r.sale.subtotal, discount: r.sale.discount, total: r.sale.total
     });
   } catch (e) { toast(e.message, "err"); }
+}
+
+/* أصناف بديلة لما الصنف يخلص */
+function openSubstitutes(item) {
+  const items = cacheGet("items").filter(i => i.active !== false);
+  const manual = (item.substitute_ids || []).map(id => items.find(i => i.id === id)).filter(Boolean);
+  const auto = items.filter(i => i.id !== item.id && i.category_id && i.category_id === item.category_id && stockOf(i.id) > 0);
+  const list = manual.length ? manual : auto;
+  const m = modal({
+    title: "الصنف ده خلص — بدائل متاحة",
+    body: `<p class="muted">${esc(item.name)} رصيده صفر. دي أصناف بديلة ${manual.length ? "محددة" : "من نفس القسم"} وعندها رصيد:</p>
+      <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>السعر</th><th>المتاح</th><th></th></tr></thead>
+      <tbody>${list.map(i => `<tr><td class="wrap">${esc(i.name)}</td><td>${money(i.sale_price)}</td><td>${num(stockOf(i.id), 2)}</td>
+        <td><button class="btn btn-primary btn-sm" data-add="${esc(i.id)}">أضف</button></td></tr>`).join("")
+        || `<tr><td colspan="4"><div class="empty">مفيش بدائل متاحة</div></td></tr>`}</tbody></table></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+  });
+  m.body.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { addToCart(b.dataset.add); m.close(); });
 }

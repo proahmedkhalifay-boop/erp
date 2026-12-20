@@ -37,6 +37,7 @@ function drawPurchaseOrders(mount) {
               <td><span class="badge ${p.status === "received" ? "badge-green" : p.status === "cancelled" ? "badge-red" : "badge-amber"}">${PO_STATUS[p.status] || p.status}</span></td>
               <td>
                 ${p.status !== "received" && p.status !== "cancelled" ? `<button class="btn btn-primary btn-sm" data-recv>استلام</button>` : ""}
+                ${p.status === "draft" ? `<button class="btn btn-ghost btn-sm" data-approve>اعتماد</button>` : ""}
                 <button class="btn btn-ghost btn-sm" data-view>عرض</button>
                 ${p.status === "draft" || p.status === "confirmed" ? `<button class="icon-btn" data-cancel title="إلغاء">✕</button>` : ""}
               </td></tr>`;
@@ -47,6 +48,13 @@ function drawPurchaseOrders(mount) {
   mount.querySelector("#po-new").onclick = () => openPOCreate(mount);
   mount.querySelectorAll("[data-recv]").forEach(b => b.onclick = () => openPOReceive(b.closest("tr").dataset.id, mount));
   mount.querySelectorAll("[data-view]").forEach(b => b.onclick = () => openPOView(b.closest("tr").dataset.id, mount));
+  mount.querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => {
+    try {
+      const r = await rpc("api_po_approve", { p_id: b.closest("tr").dataset.id });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الاعتماد");
+      toast("الأمر اتعتمد ✅"); route();
+    } catch (e) { toast(e.message, "err"); }
+  });
   mount.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => {
     if (!confirm("إلغاء أمر الشراء؟")) return;
     try {
