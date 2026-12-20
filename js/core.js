@@ -331,6 +331,7 @@ function setNet(online) {
   if (dot) dot.classList.toggle("off", !online);
   if (txt) txt.textContent = online ? "متصل — البيانات بتتزامن" : "أوفلاين — الشغل محفوظ وبيروح لوحده لما النت يرجع";
   if (pill) { pill.textContent = online ? "متصل" : "أوفلاين"; pill.classList.toggle("warn", !online); }
+  document.querySelectorAll("[data-net-banner]").forEach(b => { b.style.display = online ? "none" : ""; });
   document.querySelectorAll("[data-net-badge]").forEach(b => {
     b.textContent = online ? "متصل" : "أوفلاين";
     b.className = "badge " + (online ? "badge-green" : "badge-amber");

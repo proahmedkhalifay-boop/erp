@@ -362,7 +362,7 @@ function renderDashboard(mount) {
       return low.length ? `<div class="alert alert-amber">${ic("alert")} ${low.length} صنف تحت حد الطلب — <a href="#/lowstock"><b>اعمل قائمة طلب شراء</b></a></div>` : "";
     })()}
     ${noBarcode.length ? `<div class="alert alert-amber">${ic("alert")} ${noBarcode.length} صنف من غير باركود — الباركود بيخلي الكاشير أسرع.</div>` : ""}
-    ${!S.online ? `<div class="alert alert-amber">أوفلاين — كل تعديل بيتسجل على الجهاز ويتزامن لوحده لما النت يرجع.</div>` : ""}
+    <div class="alert alert-amber" data-net-banner style="${S.online ? "display:none" : ""}">أوفلاين — كل تعديل بيتسجل على الجهاز ويتزامن لوحده لما النت يرجع.</div>
 
     <div class="cards">
       <div class="card"><h3 style="margin-bottom:8px">${ic("play")} اختصارات</h3>
