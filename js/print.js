@@ -438,7 +438,15 @@ function printOptsHtml(p, part) {
     </div>`;
 }
 
+let PRINT_TAB_FRESH = false;
 function renderPrintTab(body, storeKey) {
+  if (!PRINT_TAB_FRESH) {
+    PRINT_TAB_FRESH = true;
+    refreshAll(["screen_settings"]).then(() => {
+      const active = document.querySelector('#set-tabs .tab.active');
+      if (document.body.contains(body) && active && active.dataset.tab === "print") renderPrintTab(body, storeKey);
+    }).catch(() => {});
+  }
   const editable = (typeof can === "function" ? can("settings.manage") : true) || (S.session.user && S.session.user.role === "super_admin");
   const cfg = printCfg(storeKey);
   const lock = editable ? "" : "disabled";

@@ -85,6 +85,8 @@ async function bootApp() {
   }
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
+  // إعدادات الطباعة والمحل بنجيبها بدري عشان أول طباعة بعد الدخول تطلع صح
+  refreshAll(["screen_settings", "store_settings"]).then(() => { try { printApply(); } catch (e) {} }).catch(() => {});
   if (location.hash) route(); else location.hash = "#/dashboard";
   refreshAll().then(() => {
     $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
