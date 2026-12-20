@@ -145,6 +145,40 @@ async function openLedgerBackfill(afterDone) {
   };
 }
 
+
+/* فحص أرصدة المخزون والقيود + إصلاح أرصدة المخزون من الحركات */
+async function openBalanceAudit(afterDone) {
+  let r;
+  try { r = await rpc("api_balance_audit", {}); } catch (e) { toast(e.message, "err"); return; }
+  const a = (r && r.audit) || {};
+  const stock = a.stock || [], neg = a.negative || [];
+  const clean = !stock.length && !neg.length && !Number(a.orphan_moves) && !Number(a.unbalanced_entries);
+  if (clean) { toast("كل الأرصدة مظبوطة ✅ (مخزون، حركات، قيود)"); return; }
+  const m = modal({
+    title: "فحص الأرصدة",
+    wide: true,
+    body: `<div class="alert alert-amber">فيه فروق بين أرصدة المخزون وحركات المخزون. الإصلاح بيبني الرصيد من الحركات (الحركات هي المصدر).</div>
+      ${stock.length ? `<div class="table-wrap" style="max-height:300px"><table><thead><tr><th>الصنف</th><th>المخزن</th><th>الرصيد الحالي</th><th>من الحركات</th><th>الفرق</th></tr></thead>
+        <tbody>${stock.map(x => `<tr><td>${esc(x.item)}</td><td>${esc(x.warehouse)}</td><td>${num(x.stock_qty,3)}</td><td>${num(x.moves_qty,3)}</td><td><b style="color:#B91C1C">${num(x.diff,3)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${neg.length ? `<p class="muted" style="margin-top:8px">أصناف برصيد سالب: ${neg.map(x => esc(x.item) + " (" + esc(x.warehouse) + ")").join(" · ")}</p>` : ""}
+      ${Number(a.unbalanced_entries) ? `<p class="muted">قيود غير متوازنة: ${a.unbalanced_entries}</p>` : ""}
+      ${Number(a.orphan_moves) ? `<p class="muted">حركات مخزون لأصناف محذوفة: ${a.orphan_moves}</p>` : ""}`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>
+      ${stock.length ? `<button class="btn btn-primary" id="ba-fix">إصلاح أرصدة المخزون</button>` : ""}`
+  });
+  const fix = m.foot.querySelector("#ba-fix");
+  if (fix) fix.onclick = async () => {
+    const ok = await typedConfirm("إصلاح", "هيتم ضبط أرصدة المخزون على حركات المخزون للمحل الحالي.", "إصلاح");
+    if (!ok) return;
+    try {
+      const res = await rpc("api_balance_fix_stock", {});
+      if (!res || !res.ok) throw new Error((res && res.message) || "تعذر الإصلاح");
+      m.close(); toast("اتصلح " + (res.fixed || 0) + " رصيد ✅");
+      if (afterDone) afterDone();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
 /* ============ القيود اليومية ============ */
 async function renderJournal(body) {
   const today = new Date().toLocaleDateString("en-CA");
@@ -155,9 +189,12 @@ async function renderJournal(body) {
       <button class="btn btn-primary btn-sm" id="jv-run">تشغيل</button>
       ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-add">+ قيد يدوي</button>` : ""}
       ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-backfill">ترحيل قيود المستندات الناقصة</button>` : ""}
+      ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-audit">فحص وإصلاح الأرصدة</button>` : ""}
     </div><div id="jv-list"><div class="empty">جارٍ التحميل…</div></div>`;
   const bf = body.querySelector("#jv-backfill");
   if (bf) bf.onclick = () => openLedgerBackfill(draw);
+  const au = body.querySelector("#jv-audit");
+  if (au) au.onclick = () => openBalanceAudit(draw);
   const draw = async () => {
     const f = body.querySelector("#jv-from").value, t = body.querySelector("#jv-to").value;
     const box = body.querySelector("#jv-list");
