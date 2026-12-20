@@ -281,7 +281,7 @@ async function renderReportDetail(mount, key) {
     const days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
     const prevTo = new Date(d1.getTime() - 86400000);
     const prevFrom = new Date(prevTo.getTime() - (days - 1) * 86400000);
-    const iso = d => d.toISOString().slice(0, 10);
+    const iso = d => new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
     const moneyCol = (current.cols || []).map(c => c[1]).find(k => (current.money || []).includes(k));
     if (!moneyCol) { toast("التقرير ده مفيهوش عمود مبلغ للمقارنة", "warn"); return; }
     const sumOf = (res) => (res.rows || []).reduce((a, r) => a + Number(r[moneyCol] || 0), 0);
