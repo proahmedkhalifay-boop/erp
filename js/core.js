@@ -139,6 +139,8 @@ async function rest(table, { select = "*", filters = "", order = "", limit = 0, 
   });
   const txt = await res.text();
   let data; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+  if (res.ok && !S.online) setNet(true);
+  else if (!res.ok && !S.online && res.status < 500 && res.status !== 408 && res.status !== 429) setNet(true);
   if (!res.ok) {
     const msg = (data && (data.message || data.hint || data.details)) || ("خطأ " + res.status);
     const err = new Error(msg); err.status = res.status; err.data = data; throw err;
@@ -261,7 +263,7 @@ async function saveRow(table, row, isNew) {
       const out = await rest(table, { method: "POST", body: payload, prefer: "return=representation" });
       if (out && out[0]) cacheMerge(table, out);
       return (out && out[0]) || payload;
-    } catch (e) { queueOp({ kind: "insert", table, payload }); setNet(false); throw e; }
+    } catch (e) { if (isNetError(e)) setNet(false); queueOp({ kind: "insert", table, payload }); throw e; }
   }
   payload.updated_at = now;
   delete payload.created_at;
@@ -271,17 +273,39 @@ async function saveRow(table, row, isNew) {
     const out = await rest(table, { method: "PATCH", filters: "id=eq." + row.id, body: payload, prefer: "return=representation" });
     if (out && out[0]) cacheMerge(table, out);
     return (out && out[0]) || row;
-  } catch (e) { queueOp({ kind: "update", table, id: row.id, payload }); setNet(false); throw e; }
+  } catch (e) { if (isNetError(e)) setNet(false); queueOp({ kind: "update", table, id: row.id, payload }); throw e; }
 }
 
 async function deleteRow(table, id) {
   cacheRemove(table, id);
   if (!S.online) { queueOp({ kind: "delete", table, id }); return; }
   try { await rest(table, { method: "DELETE", filters: "id=eq." + id }); }
-  catch (e) { queueOp({ kind: "delete", table, id }); setNet(false); throw e; }
+  catch (e) { if (isNetError(e)) setNet(false); queueOp({ kind: "delete", table, id }); throw e; }
 }
 
 /* ---------- حالة الشبكة ---------- */
+/* رفض من السيرفر (اسم مكرر، صلاحية، رصيد…) مش معناه إن النت قاطع */
+function isNetError(e) {
+  if (!e) return false;
+  const st = e.status;
+  if (!st) return true;
+  return st >= 500 || st === 408 || st === 429;
+}
+
+/* فحص اتصال حقيقي: أي رد من السيرفر (حتى 4xx) معناه النت شغال */
+let netProbeBusy = false;
+async function probeNet() {
+  if (!apiReady() || netProbeBusy) return S.online;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) { setNet(false); return false; }
+  netProbeBusy = true;
+  try {
+    const res = await fetch(CFG.SUPABASE_URL + "/rest/v1/units?select=id&limit=1", { headers: headers(), signal: timeoutSignal(7000) });
+    setNet(!!res);
+  } catch (e) { setNet(false); }
+  netProbeBusy = false;
+  return S.online;
+}
+
 function setNet(online) {
   S.online = online;
   const dot = $("#net-dot"), txt = $("#net-text"), pill = $("#net-pill");
@@ -291,7 +315,9 @@ function setNet(online) {
   renderOutboxBadge();
 }
 
-window.addEventListener("online", () => { setNet(true); flushOutbox().then(() => refreshAll()); });
+window.addEventListener("online", () => { probeNet().then(() => flushOutbox()).then(() => refreshAll()); });
+setInterval(() => probeNet(), 45000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) probeNet(); });
 window.addEventListener("offline", () => setNet(false));
 
 /* خانات التاريخ: عرض عربي يوم/شهر/سنة مع منتقي تقويم أصلي */

@@ -227,6 +227,13 @@ function renderItemUnits(mount, item, redraw) {
     const common = Object.entries(v.factors).sort((a, b) => b[1] - a[1])[0][0];
     return { name: nm, factor: Number(common), count: v.count };
   }).sort((a, b) => b.count - a.count);
+  // وحدات قائمة المحل (شاشة الوحدات) تظهر كاقتراح حتى لو ما استخدمتش في صنف قبل كده
+  (cacheGet("units") || []).forEach(u => {
+    const nm = (u.name || "").trim();
+    if (!nm || u.active === false) return;
+    if (suggest.some(sg => sg.name.trim().toLowerCase() === nm.toLowerCase())) return;
+    suggest.push({ name: nm, factor: 1, count: 0, fromList: true });
+  });
 
   mount.innerHTML = `
     <div class="alert alert-green">
@@ -257,7 +264,7 @@ function renderItemUnits(mount, item, redraw) {
     <div class="grid3" style="margin-top:12px">
       <label class="field"><span>اسم الوحدة (اكتبه أو اختار من المستخدم قبل كده)</span>
         <input id="nu-name" list="unit-suggest" placeholder="كرتونة / بالته / دستة…" autocomplete="off">
-        <datalist id="unit-suggest">${suggest.map(sg => `<option value="${esc(sg.name)}">المعامل الشائع ${num(sg.factor, 3)} — مستخدمة في ${sg.count} صنف</option>`).join("")}</datalist>
+        <datalist id="unit-suggest">${suggest.map(sg => `<option value="${esc(sg.name)}">${sg.fromList ? "من قائمة وحدات المحل" : "المعامل الشائع " + num(sg.factor, 3) + " — مستخدمة في " + sg.count + " صنف"}</option>`).join("")}</datalist>
         <small id="nu-note" class="muted" style="font-size:11px;line-height:1.6"></small>
       </label>
       <label class="field"><span>المعامل (كام ${esc(baseName)} في الوحدة دي)</span><input id="nu-factor" type="number" step="0.001" value="1"></label>
@@ -296,8 +303,13 @@ function renderItemUnits(mount, item, redraw) {
     const hit = suggest.find(sg => sg.name.trim().toLowerCase() === nm);
     if (!noteEl) return;
     if (!nm) { noteEl.textContent = ""; return; }
+    if (hit && hit.fromList && !allIU.some(u => (refName("units", u.unit_id) || "").trim().toLowerCase() === nm)) {
+      noteEl.style.color = "";
+      noteEl.textContent = "من قائمة وحدات المحل — حدد المعامل بتاعها في الصنف ده.";
+      return;
+    }
     if (hit) {
-      if (!factorInp.dataset.touched) factorInp.value = hit.factor;
+      if (!factorInp.dataset.touched && !hit.fromList) factorInp.value = hit.factor;
       const others = allIU.filter(u => u.item_id !== item.id && (refName("units", u.unit_id) || "").trim().toLowerCase() === nm)
         .map(u => Number(u.factor));
       const diff = [...new Set(others)].filter(f => Math.abs(f - Number(factorInp.value)) > 1e-9);

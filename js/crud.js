@@ -41,6 +41,7 @@ function formValues(scope, fields) {
 }
 
 function cellValue(f, row) {
+  if (typeof f.compute === "function") { try { return esc(f.compute(row)); } catch (e) { return "—"; } }
   const v = row[f.key];
   if (f.type === "bool") return v ? `<span class="badge badge-green">مفعّل</span>` : `<span class="badge badge-gray">موقوف</span>`;
   if (f.type === "money") return money(v);
@@ -66,6 +67,7 @@ function renderList(key, mount) {
           <button class="btn btn-primary btn-sm" id="add">${ic("plus")} إضافة</button>
         </div>
       </div>
+      ${ent.pageNote ? `<div class="alert alert-green" style="margin:0 0 10px">${ent.pageNote}</div>` : ""}
       <div class="table-wrap">
         <table>
           <thead><tr>${cols.map(f => `<th>${esc(f.label)}</th>`).join("")}<th>إجراءات</th></tr></thead>
@@ -107,7 +109,8 @@ function renderList(key, mount) {
 function openForm(key, row, after) {
   const ent = ENTITIES[key];
   const isNew = !row;
-  const body = `<div class="grid2">${ent.fields.map(f => fieldInput(f, row ? row[f.key] : (f.type === "bool" ? true : ""))).join("")}</div>
+  const body = `${ent.formNote ? `<div class="alert alert-green" style="margin-bottom:10px">${ent.formNote}</div>` : ""}
+    <div class="grid2">${ent.fields.filter(f => typeof f.compute !== "function").map(f => fieldInput(f, row ? row[f.key] : (f.type === "bool" ? true : ""))).join("")}</div>
     ${!S.online ? `<div class="alert alert-amber">أوفلاين — الحفظ هيتسجل محليًا ويتزامن لوحده لما النت يرجع.</div>` : ""}`;
   const m = modal({
     title: (isNew ? "إضافة " : "تعديل ") + ent.title.replace(/^ال/, ""),
