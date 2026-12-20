@@ -23,8 +23,8 @@ async function renderDues(mount, tab) {
     <div class="table-wrap" style="max-height:none"><table>
       <thead><tr><th>${active === "customer" ? "العميل" : "المورد"}</th><th>إجمالي الفواتير</th><th>المدفوع</th><th>المتبقي</th><th>فواتير مفتوحة</th><th></th></tr></thead>
       <tbody>${rows.map(x => `<tr data-id="${esc(x.id)}">
-        <td><b>${esc(x.name)}</b>
-          ${x.over_limit ? `<span class="badge badge-red" title="تعدّى حد الائتمان بـ ${money(x.over_by)}">عدّى الحد</span>` : ""}
+        <td><b style="display:block">${esc(x.name)}</b>
+          ${x.over_limit ? `<div style="margin:3px 0"><span class="badge badge-red" title="تعدّى حد الائتمان بـ ${money(x.over_by)}">عدّى الحد بـ ${money(x.over_by)}</span></div>` : ""}
           <div class="muted" style="font-size:11px">${esc(x.phone || "")}${Number(x.credit_limit) > 0 ? ` · حد الائتمان ${money(x.credit_limit)}` : ""}</div></td>
         <td>${money(x.total)}</td><td>${money(x.paid)}</td>
         <td><b style="color:${Number(x.due) > 0 ? "#B91C1C" : "inherit"}">${money(x.due)}</b></td>
