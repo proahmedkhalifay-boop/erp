@@ -154,6 +154,9 @@ td.wrap{white-space:normal;min-width:200px}
   .table-wrap th,.table-wrap td{padding:7px 8px;white-space:nowrap}
   .table-wrap td.wrap{white-space:normal;min-width:120px}
   .col-opt{display:none}
+  /* أي جدول جوه بانل أو مودال بدون .table-wrap يفضل قابل للسكرول */
+  .panel table,.modal-body table,.card table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:12.5px}
+  .panel table th,.panel table td,.modal-body table th,.modal-body table td{padding:7px 8px;white-space:nowrap}
   .cards{grid-template-columns:1fr 1fr}
   .toolbar{flex-wrap:wrap;gap:6px}
   .panel-head{flex-wrap:wrap;gap:8px}
