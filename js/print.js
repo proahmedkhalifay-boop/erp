@@ -142,18 +142,26 @@ function printLogo(p, name) {
   return `<div class="pd-logo pd-mono">${esc(ch)}</div>`;
 }
 
-function printChrome(p, bodyHtml, data) {
+function printHeadHtml(p, data) {
   const st = (cacheGet("store_settings") || [])[0] || {};
   const store = (S.session && S.session.store) || {};
   const name = store.name || st.receipt_header || "";
   const title = data && data.title ? `<div class="pd-title">${esc(data.title)}</div>` : "";
-  const head = (p.show_logo || name || title)
-    ? `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}</div></div>` : "";
+  if (!(p.show_logo || name || title)) return "";
+  return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}</div></div>`;
+}
+
+function printFootHtml(p, data) {
+  const st = (cacheGet("store_settings") || [])[0] || {};
   const qr = p.show_qr ? `<div class="pd-qr">${qrSvg(printQrText(p, data), Number(p.qr_size) || 22)}</div>` : "";
   const notes = p.show_notes && p.notes_text ? `<div class="pd-notes">${printMultiline(p.notes_text)}</div>` : "";
   const footText = p.footer_text || st.receipt_footer || "";
   const foot = p.show_footer && footText ? `<div class="pd-foot">${printMultiline(footText)}</div>` : "";
-  return `<div class="pd">${head}<div class="pd-body">${bodyHtml}</div>${qr}${notes}${foot}</div>`;
+  return qr + notes + foot;
+}
+
+function printChrome(p, bodyHtml, data) {
+  return `<div class="pd">${printHeadHtml(p, data)}<div class="pd-body">${bodyHtml}</div>${printFootHtml(p, data)}</div>`;
 }
 
 function printCopies(p) { return Math.max(1, Math.min(9, Number(p.copies) || 1)); }
@@ -213,11 +221,11 @@ function printPage(part) {
   const host = document.querySelector(".page") || document.body;
   const head = document.createElement("div");
   head.id = "print-head"; head.className = "print-only";
-  head.innerHTML = printChrome(p, "", null);
+  head.innerHTML = printHeadHtml(p, null);
   host.insertBefore(head, host.firstChild);
   const foot = document.createElement("div");
   foot.id = "print-foot"; foot.className = "print-only";
-  foot.innerHTML = "";
+  foot.innerHTML = printFootHtml(p, null);
   host.appendChild(foot);
   window.print();
   setTimeout(printExit, 600);
