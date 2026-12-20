@@ -64,7 +64,7 @@ async function renderSalesDocs(mount) {
         try {
           const r = await rpc("api_sales_doc_status", { p_id: b.dataset.confirm, p_status: "confirmed" });
           if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التأكيد");
-          toast("تم التأكيد ✅ — الكميات بقت محجوزة"); draw();
+          toast(SD.kind === "order" ? "تم التأكيد ✅ — الكميات بقت محجوزة" : "تم تأكيد عرض السعر ✅ — الحجز بيتم عند تحويله لأمر بيع"); draw();
         } catch (e) { toast(e.message, "err"); }
       });
       box.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => {
