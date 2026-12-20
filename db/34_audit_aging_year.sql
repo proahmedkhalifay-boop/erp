@@ -94,8 +94,7 @@ begin
   end if;
   if p_year is null or p_year < 2000 then return jsonb_build_object('ok', false, 'error', 'bad_year'); end if;
   if exists (select 1 from public.periods where store_id = v_store and status = 'closed'
-              and start_date >= make_date(p_year,1,1) and start_date <= make_date(p_year,12,31)
-              and name like '%سنوي%') then
+              and name = 'تقفيل سنة ' || p_year) then
     return jsonb_build_object('ok', false, 'error', 'already', 'message', 'السنة مقفولة بالفعل');
   end if;
   select coalesce(sum(total),0) into v_sales from public.sales
