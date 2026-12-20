@@ -176,7 +176,7 @@ function openStoreForm(after) {
           ${plans.map(p => `<option value="${esc(p.id)}">${esc(p.name)} — ${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("")}</select></label>
         <label class="field"><span>ينتهي في</span><input data-k="subscription_end" type="date"></label>
       </div>
-      <div class="alert alert-green">هيتعمل للمحل تلقائيًا: إعداداته + مخزن رئيسي + وحدات أساسية + مدير محل.</div>
+      <div class="alert alert-green">هيتعمل للمحل تلقائيًا: إعداداته + شجرة حسابات جاهزة (٣٠ حساب) + خزينة رئيسية + حسابات الشيكات + مخزن رئيسي + وحدات أساسية + مدير محل.</div>
       <div class="grid2">
         <label class="field"><span>يوزر المدير *</span><input data-k="mgr_user" placeholder="manager"></label>
         <label class="field"><span>باسورد المدير *</span><input data-k="mgr_pass" placeholder="6 أحرف على الأقل"></label>
