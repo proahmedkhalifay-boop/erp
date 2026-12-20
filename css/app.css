@@ -15,6 +15,8 @@ h1,h2,h3,h4{margin:0;font-weight:800;letter-spacing:-.2px}
 button{font-family:inherit}
 
 /* ===== login ===== */
+.login-lockup{display:block;width:100%;max-width:270px;height:auto}
+.side-brand img.brand-img{width:34px;height:34px;object-fit:contain;border-radius:9px;background:#fff}
 .login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;
   background:radial-gradient(1200px 600px at 80% -10%,#14654D 0%,transparent 60%),
              linear-gradient(160deg,#06281E,#0B3D2E 55%,#0F4C3A)}

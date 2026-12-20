@@ -60,8 +60,10 @@ async function bootApp() {
   $("#wh-pill").style.display = S.session.store ? "" : "none";
   setNet(S.online);
 
-  $("#brand-mark").innerHTML = ic("cart", 26);
-  $("#brand-mark-sm").innerHTML = ic("cart", 20);
+  const bm = document.getElementById("brand-mark");
+  if (bm) bm.innerHTML = "";
+  const sm = document.getElementById("brand-mark-sm");
+  if (sm) sm.innerHTML = `<img class="brand-img" src="img/icon-192.png" alt="">`;
   renderNav();
   $("#logout").onclick = logout;
   const pinBtn = $("#pin-switch");
