@@ -246,7 +246,22 @@ function renderPOS(mount) {
   const dispBtn = mount.querySelector("#pos-display");
   if (dispBtn) dispBtn.onclick = openCustomerDisplay;
   const lastBtn = mount.querySelector("#pos-last");
-  if (lastBtn) lastBtn.onclick = () => reprintLastSale();
+  if (lastBtn) lastBtn.onclick = async () => {
+    try {
+      const rows = await rest("sales", { filters: "store_id=eq." + (S.session.store ? S.session.store.id : "") + "&status=eq.posted", order: "created_at.desc", limit: 1 });
+      const last = (rows || [])[0];
+      if (!last) { toast("مفيش فواتير بعد", "warn"); return; }
+      const m = modal({
+        title: "طباعة آخر فاتورة — " + (last.invoice_no || ""),
+        body: `<p class="muted">اختار نوع الطباعة: إيصال حراري على الطابعة الصغيرة، أو فاتورة A4 كاملة بالتفقيط.</p>`,
+        footer: `<button class="btn btn-ghost" data-close>إلغاء</button>
+          <button class="btn btn-ghost" id="pl-roll">إيصال حراري</button>
+          <button class="btn btn-primary" id="pl-a4">فاتورة A4</button>`
+      });
+      m.foot.querySelector("#pl-roll").onclick = () => { m.close(); reprintLastSale(); };
+      m.foot.querySelector("#pl-a4").onclick = () => { m.close(); printSaleDoc(last.id); };
+    } catch (e) { toast(e.message, "err"); }
+  };
   const holdBtn = mount.querySelector("#pos-hold");
   if (holdBtn) holdBtn.onclick = () => holdSale(mount);
   const resumeBtn = mount.querySelector("#pos-resume");

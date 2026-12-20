@@ -10,7 +10,7 @@ const PRINT_DEF = {
   receipt: {
     size: "80", orientation: "portrait",
     margin: { t: 3, r: 3, b: 3, l: 3 },
-    font: 11, copies: 1,
+    font: 11, copies: 1, mono: false,
     show_logo: true, logo_url: "",
     show_footer: true, footer_text: "",
     show_notes: false, notes_text: "",
@@ -19,7 +19,7 @@ const PRINT_DEF = {
   doc: {
     size: "A4", orientation: "portrait",
     margin: { t: 12, r: 12, b: 12, l: 12 },
-    font: 12, copies: 1,
+    font: 12, copies: 1, mono: false,
     show_logo: true, logo_url: "",
     show_footer: true, footer_text: "",
     show_notes: true, notes_text: "",
@@ -164,7 +164,7 @@ function printFootHtml(p, data) {
 }
 
 function printChrome(p, bodyHtml, data) {
-  return `<div class="pd">${printHeadHtml(p, data)}<div class="pd-body">${bodyHtml}</div>${printFootHtml(p, data)}</div>`;
+  return `<div class="pd${p && p.mono ? " pd-mono" : ""}">${printHeadHtml(p, data)}<div class="pd-body">${bodyHtml}</div>${printFootHtml(p, data)}</div>`;
 }
 
 function printCopies(p) { return Math.max(1, Math.min(9, Number(p.copies) || 1)); }
@@ -358,6 +358,7 @@ function printOptsHtml(p, part) {
       ${part === "receipt" ? "" : `<label class="field"><span>اتجاه الصفحة</span>${sel("orientation", [["portrait", "طولي"], ["landscape", "عرضي"]], p.orientation)}</label>`}
       <label class="field"><span>حجم الخط (pt)</span>${numIn("font", p.font)}</label>
       <label class="field"><span>عدد النسخ</span>${numIn("copies", p.copies, 'min="1" max="9"')}</label>
+      <label class="field"><span>ألوان المستند</span>${sel("mono", [["false", "ملوّن (لون لكل نوع مستند)"], ["true", "أبيض وأسود"]], String(!!p.mono))}</label>
     </div>
     <div class="grid4" style="margin-top:10px">
       <label class="field"><span>هامش أعلى (مم)</span>${numIn("margin.t", p.margin.t)}</label>

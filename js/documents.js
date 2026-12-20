@@ -41,10 +41,12 @@ function renderDocuments(mount) {
           <td>${docBadge(d.status)}${d.status === "void" && d.void_reason ? `<div class="muted" style="font-size:11px">${esc(d.void_reason)}</div>` : ""}</td>
           <td><div class="row-actions">
             <button class="icon-btn" data-open="${i}" title="فتح">${ic("eye")}</button>
+            <button class="icon-btn" data-pdoc="${i}" title="طباعة">${ic("printer")}</button>
             ${d.status !== "void" && ["sales", "purchases", "vouchers", "returns"].includes(d.doc_type) ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
             ${d.status !== "void" ? `<button class="icon-btn" data-void="${i}" title="إلغاء">${ic("trash")}</button>` : ""}
           </div></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">مفيش مستندات في الفترة دي</div></td></tr>`;
       rowsEl.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openDoc(docs[+b.dataset.open], run));
+      rowsEl.querySelectorAll("[data-pdoc]").forEach(b => b.onclick = () => printAnyDoc(docs[+b.dataset.pdoc]));
       rowsEl.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDoc(docs[+b.dataset.edit], run));
       rowsEl.querySelectorAll("[data-void]").forEach(b => b.onclick = () => voidDoc(docs[+b.dataset.void], run));
     } catch (e) { rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">محتاج نت لجلب المستندات</div></td></tr>`; }

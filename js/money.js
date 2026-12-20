@@ -14,8 +14,8 @@ async function renderAccounts(mount) {
         <button class="btn btn-primary btn-sm" id="v-receipt">سند قبض</button>
         <button class="btn btn-danger btn-sm" id="v-payment">سند صرف</button>
       </div></div>
-      <div class="table-wrap"><table><thead><tr><th>رقم السند</th><th>النوع</th><th>الحساب</th><th>الجهة</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th><th>ملاحظات</th></tr></thead>
-        <tbody id="v-list"><tr><td colspan="8"><div class="empty">—</div></td></tr></tbody></table></div></div>`;
+      <div class="table-wrap"><table><thead><tr><th>رقم السند</th><th>النوع</th><th>الحساب</th><th>الجهة</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th><th>ملاحظات</th><th></th></tr></thead>
+        <tbody id="v-list"><tr><td colspan="9"><div class="empty">—</div></td></tr></tbody></table></div></div>`;
 
   let accounts = [];
   const drawCards = (rows) => {
@@ -45,10 +45,12 @@ async function renderAccounts(mount) {
           <td><b>${money(v.amount)}</b></td>
           <td>${ACC_MODE[v.mode] || v.mode}</td>
           <td>${esc(fmtDT(v.voucher_date))}</td>
-          <td class="wrap">${esc(v.note || "—")}</td></tr>`;
-      }).join("") || `<tr><td colspan="8"><div class="empty">مفيش سندات لسه</div></td></tr>`;
+          <td class="wrap">${esc(v.note || "—")}</td>
+          <td><button class="btn btn-ghost btn-sm" data-pv="${esc(v.id)}">${ic("printer", 14)} طباعة</button></td></tr>`;
+      }).join("") || `<tr><td colspan="9"><div class="empty">مفيش سندات لسه</div></td></tr>`;
+      mount.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => printVoucherDoc(b.dataset.pv));
     } catch (e) {
-      mount.querySelector("#v-list").innerHTML = `<tr><td colspan="8"><div class="empty">محتاج نت</div></td></tr>`;
+      mount.querySelector("#v-list").innerHTML = `<tr><td colspan="9"><div class="empty">محتاج نت</div></td></tr>`;
     }
   };
 

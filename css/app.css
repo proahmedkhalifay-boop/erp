@@ -372,3 +372,95 @@ html[data-theme="dark"] .sidebar{background:#0B1713}
 .inv-sum-col .total{font-size:16px;font-weight:800;border-top:1px dashed #DDE7E2;margin-top:4px;padding-top:6px}
 .type-row{display:grid;grid-template-columns:96px 1fr;gap:6px}
 @media(max-width:900px){.inv-sum{grid-template-columns:1fr}}
+
+/* ===== المستندات المطبوعة: عنوان وجداول وتفقيط + لون لكل نوع ===== */
+.pd-doc{--doc-accent:#0F4C3A;--doc-soft:#E6F4EE;font-size:1em}
+.pd-doc.doc-sale{--doc-accent:#0F4C3A;--doc-soft:#E6F4EE}
+.pd-doc.doc-purchase{--doc-accent:#1D4ED8;--doc-soft:#E7EDFB}
+.pd-doc.doc-return{--doc-accent:#B4530A;--doc-soft:#FDF1E4}
+.pd-doc.doc-transfer{--doc-accent:#4338CA;--doc-soft:#ECEBFB}
+.pd-doc.doc-po{--doc-accent:#0369A1;--doc-soft:#E6F3FA}
+.pd-doc.doc-receipt{--doc-accent:#15803D;--doc-soft:#E7F6EC}
+.pd-doc.doc-payment{--doc-accent:#B91C1C;--doc-soft:#FDECEC}
+.pd-doc.doc-journal{--doc-accent:#334155;--doc-soft:#EEF1F5}
+.pd-doc-title{font-size:1.2em;font-weight:800;color:var(--doc-accent);border-bottom:2px solid var(--doc-accent);padding-bottom:5px;margin-bottom:9px}
+.pd-meta{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:.92em}
+.pd-meta th{text-align:start;font-weight:700;color:#3F4E48;width:30%;padding:3px 7px;background:#F6F9F7;border:.2mm solid #DCE5E0}
+.pd-meta td{padding:3px 7px;border:.2mm solid #DCE5E0}
+.pd-items{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:.92em}
+.pd-items th{background:var(--doc-soft);color:#12332A;padding:4px 6px;border:.2mm solid #CBD8D2;font-weight:800;text-align:center}
+.pd-items td{padding:3px 6px;border:.2mm solid #E1E9E5;text-align:center}
+.pd-items tfoot th{background:#F6F9F7;border:.2mm solid #CBD8D2}
+.pd-totals{width:48%;margin-inline-start:auto;border-collapse:collapse;font-size:.95em}
+.pd-totals th{text-align:start;padding:3px 8px;font-weight:600;color:#3F4E48}
+.pd-totals td{text-align:end;padding:3px 8px;font-weight:700}
+.pd-totals tr.strong th,.pd-totals tr.strong td{border-top:1.5px solid var(--doc-accent);font-size:1.05em;color:var(--doc-accent);padding-top:5px}
+.pd-tafqit{margin-top:8px;padding:6px 9px;background:#F6F9F7;border:.2mm solid #DCE5E0;border-radius:2mm;font-weight:700;font-size:.92em}
+.pd-note{margin-top:6px;font-size:.86em;color:#4B5B55}
+.pd-sign{display:flex;justify-content:space-between;gap:10mm;margin-top:14mm;font-size:.85em;color:#4B5B55}
+/* أبيض وأسود: يشيل كل الألوان من المستند */
+.pd.pd-mono .pd-doc{--doc-accent:#111;--doc-soft:#E8E8E8}
+.pd.pd-mono .pd-doc *{color:#111!important;background:#fff!important;border-color:#666!important}
+.pd.pd-mono .pd-items th,.pd.pd-mono .pd-meta th,.pd.pd-mono .pd-tafqit{background:#EDEDED!important}
+@media print{.pd-doc{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* ===== سياق الشاشة: مبيعات (أخضر) / مشتريات (أزرق) / مرتجعات (كهرماني) / تحويلات (بنفسجي) / سندات (تركواز) / قيود (رمادي) ===== */
+body[data-ctx="sale"] .topbar{border-bottom:3px solid var(--green-600)}
+body[data-ctx="sale"] .topbar h2{color:var(--green-800)}
+body[data-ctx="sale"] .topbar h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--green-600);margin-inline-end:9px;vertical-align:middle}
+body[data-ctx="sale"] .panel-head{border-bottom:2px solid #CFE8DC}
+body[data-ctx="sale"] .panel-head h3{color:var(--green-800)}
+body[data-ctx="sale"] th{background:var(--green-50);color:var(--green-800)}
+body[data-ctx="sale"] .btn-primary{background:linear-gradient(145deg,var(--green-700),var(--green-600))}
+body[data-ctx="sale"] .tab.active{color:var(--green-700)}
+body[data-ctx="sale"] .stat .value,body[data-ctx="sale"] .big-num{color:var(--green-800)}
+
+body[data-ctx="purchase"] .topbar{border-bottom:3px solid #1D4ED8;background:#FBFCFE}
+body[data-ctx="purchase"] .topbar h2{color:#1E3A8A}
+body[data-ctx="purchase"] .topbar h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#1D4ED8;margin-inline-end:9px;vertical-align:middle}
+body[data-ctx="purchase"] .panel{border-color:#D3DEF7}
+body[data-ctx="purchase"] .panel-head{border-bottom:2px solid #D3DEF7;background:#FBFCFF}
+body[data-ctx="purchase"] .panel-head h3{color:#1E3A8A}
+body[data-ctx="purchase"] th{background:#E7EDFB;color:#1E3A8A}
+body[data-ctx="purchase"] tbody tr:hover{background:#F7FAFF}
+body[data-ctx="purchase"] .btn-primary{background:linear-gradient(145deg,#1E40AF,#2563EB);box-shadow:var(--shadow-sm)}
+body[data-ctx="purchase"] .btn-ghost{background:#E7EDFB;border-color:#D3DEF7;color:#1E3A8A}
+body[data-ctx="purchase"] .btn-ghost:hover{background:#D8E3F8}
+body[data-ctx="purchase"] .stat .value,body[data-ctx="purchase"] .big-num{color:#1D4ED8}
+body[data-ctx="purchase"] .tab.active{color:#1D4ED8}
+body[data-ctx="purchase"] .pill{border-color:#D3DEF7;background:#E7EDFB;color:#1E3A8A}
+body[data-ctx="purchase"] .field input:focus,body[data-ctx="purchase"] .field select:focus{border-color:#1D4ED8;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+body[data-ctx="purchase"] .prod-price{color:#1D4ED8}
+
+body[data-ctx="transfer"] .topbar{border-bottom:3px solid #4338CA;background:#FCFBFF}
+body[data-ctx="transfer"] .topbar h2{color:#3730A3}
+body[data-ctx="transfer"] .topbar h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#4338CA;margin-inline-end:9px;vertical-align:middle}
+body[data-ctx="transfer"] .panel-head{border-bottom:2px solid #DBD8F7}
+body[data-ctx="transfer"] .panel-head h3{color:#3730A3}
+body[data-ctx="transfer"] th{background:#ECEBFB;color:#3730A3}
+body[data-ctx="transfer"] .btn-primary{background:linear-gradient(145deg,#3730A3,#4F46E5)}
+body[data-ctx="transfer"] .tab.active{color:#4338CA}
+body[data-ctx="transfer"] .stat .value{color:#4338CA}
+
+body[data-ctx="money"] .topbar{border-bottom:3px solid #0F766E;background:#F9FDFC}
+body[data-ctx="money"] .topbar h2{color:#115E59}
+body[data-ctx="money"] .topbar h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#0F766E;margin-inline-end:9px;vertical-align:middle}
+body[data-ctx="money"] .panel-head{border-bottom:2px solid #CFE8E4}
+body[data-ctx="money"] .panel-head h3{color:#115E59}
+body[data-ctx="money"] th{background:#E6F4F1;color:#115E59}
+body[data-ctx="money"] .btn-primary{background:linear-gradient(145deg,#115E59,#0F766E)}
+body[data-ctx="money"] .tab.active{color:#0F766E}
+body[data-ctx="money"] .stat .value{color:#0F766E}
+
+body[data-ctx="journal"] .topbar{border-bottom:3px solid #334155;background:#FAFBFC}
+body[data-ctx="journal"] .topbar h2{color:#1E293B}
+body[data-ctx="journal"] .topbar h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#334155;margin-inline-end:9px;vertical-align:middle}
+body[data-ctx="journal"] .panel-head{border-bottom:2px solid #DCE2E9}
+body[data-ctx="journal"] .panel-head h3{color:#1E293B}
+body[data-ctx="journal"] th{background:#EEF1F5;color:#1E293B}
+body[data-ctx="journal"] .btn-primary{background:linear-gradient(145deg,#1E293B,#334155)}
+body[data-ctx="journal"] .tab.active{color:#334155}
+
+.nav a.ctx-purchase{border-inline-start:3px solid #2563EB}
+.nav a.ctx-transfer{border-inline-start:3px solid #4F46E5}
+.nav a.ctx-money{border-inline-start:3px solid #0F766E}

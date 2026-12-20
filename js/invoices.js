@@ -87,8 +87,8 @@ function renderInvoiceScreen(mount, kind) {
     </div>
     <div class="panel">
       <div class="panel-head"><h3>${isPurchase ? "آخر المشتريات" : "آخر المرتجعات"}</h3></div>
-      <div class="table-wrap"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
-        <tbody id="inv-list"><tr><td colspan="5"><div class="empty">—</div></td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th></th></tr></thead>
+        <tbody id="inv-list"><tr><td colspan="6"><div class="empty">—</div></td></tr></tbody></table></div>
     </div>`;
 
   const suggest = mount.querySelector("#inv-suggest");
@@ -268,8 +268,11 @@ async function loadInvList(mount, kind) {
         <td>${esc(fmtDT(isPurchase ? r.purchase_date : r.return_date))}</td>
         <td><b>${money(r.total)}</b></td>
         <td>${money(r.paid || 0)}</td>
-        <td>${money(r.due || 0)}</td></tr>`).join("") || `<tr><td colspan="5"><div class="empty">مفيش فواتير</div></td></tr>`;
-  } catch (e) { box.innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت لعرض الفواتير</div></td></tr>`; }
+        <td>${money(r.due || 0)}</td>
+        <td><button class="btn btn-ghost btn-sm" data-pdoc="${esc(r.id)}">${ic("printer", 14)} طباعة</button></td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">مفيش فواتير</div></td></tr>`;
+    box.querySelectorAll("[data-pdoc]").forEach(b => b.onclick = () =>
+      (isPurchase ? printPurchaseDoc(b.dataset.pdoc) : printReturnDoc(b.dataset.pdoc)));
+  } catch (e) { box.innerHTML = `<tr><td colspan="6"><div class="empty">محتاج نت لعرض الفواتير</div></td></tr>`; }
 }
 
 /* استلام سيريالات لسطر شراء: لصق قائمة بعدد الكمية */

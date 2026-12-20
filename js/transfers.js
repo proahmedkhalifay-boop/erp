@@ -45,7 +45,8 @@ function drawTransfers(mount) {
             <td>${esc(t.received_by || "—")}</td>
             <td><span class="badge ${t.status === "posted" ? "badge-green" : t.status === "cancelled" ? "badge-red" : "badge-amber"}">${t.status === "posted" ? "مرحّل" : t.status === "cancelled" ? "ملغي" : "مسودة"}</span></td>
             <td>${t.status === "draft" ? `<button class="btn btn-primary btn-sm" data-post>ترحيل واستلام</button>
-                <button class="icon-btn" data-cancel title="إلغاء">✕</button>` : `<button class="btn btn-ghost btn-sm" data-print>طباعة</button>`}</td>
+                <button class="icon-btn" data-cancel title="إلغاء">✕</button>` : ""}
+                <button class="btn btn-ghost btn-sm" data-docprint>${ic("printer", 14)} طباعة</button></td>
           </tr>`;
         }).join("") || `<tr><td colspan="6"><div class="empty">مفيش تحويلات</div></td></tr>`}</tbody></table></div></div></div>`;
   }
@@ -71,6 +72,7 @@ function drawTransfers(mount) {
       try { await rpc("api_transfer_cancel", { p_id: b.closest("tr").dataset.id }); toast("اتلغى"); renderTransfers(mount); }
       catch (e) { toast(e.message, "err"); }
     });
+    container.querySelectorAll("[data-docprint]").forEach(b => b.onclick = () => printTransferDoc(b.closest("tr").dataset.id));
     container.querySelectorAll("[data-print]").forEach(b => b.onclick = () => {
       const tr = b.closest("tr");
       const t = (cacheGet("transfers") || []).find(x => x.id === tr.dataset.id);

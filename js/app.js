@@ -240,7 +240,11 @@ function route() {
     "admin-plans": ["الباقات", "حدود المستخدمين والمخازن"]
   };
   const t = titles[key] || ["—", "—"];
-  const CTX = { pos: "sale", purchases: "sale", "return-sale": "return", "return-purchase": "return" };
+  const CTX = {
+    pos: "sale", purchases: "purchase", "return-sale": "return", "return-purchase": "return",
+    transfers: "transfer", accounts: "money", dues: "money", cash: "money",
+    ledger: "journal", documents: "sale"
+  };
   document.body.dataset.ctx = CTX[key] || "";
   $("#page-title").textContent = t[0];
   $("#page-sub").textContent = t[1];

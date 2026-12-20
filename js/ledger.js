@@ -140,7 +140,8 @@ async function renderJournal(body) {
             <td>${esc(srcLabel(e.source))}</td>
             <td class="col-opt">${esc(e.memo || "—")}</td>
             <td>${money(e.total)}</td><td>${money(e.total)}</td>
-            <td><button class="btn btn-ghost btn-sm" data-open>تفاصيل</button></td>
+            <td><button class="btn btn-ghost btn-sm" data-open>تفاصيل</button>
+              <button class="btn btn-ghost btn-sm" data-jprint>${ic("printer", 14)} طباعة</button></td>
           </tr>
           <tr class="hidden" data-lines="${esc(e.id)}"><td colspan="7">
             <table><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th><th>بيان</th></tr></thead><tbody>
@@ -148,6 +149,7 @@ async function renderJournal(body) {
             </tbody></table></td></tr>`;
         }).join("") || `<tr><td colspan="7"><div class="empty">مفيش قيود في الفترة دي</div></td></tr>`}</tbody>
       </table></div>`;
+      box.querySelectorAll("[data-jprint]").forEach(b => b.onclick = () => printJournalDoc(b.closest("tr").dataset.id));
       box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
         const id = b.closest("tr").dataset.id;
         const row = box.querySelector(`[data-lines="${id}"]`);
