@@ -14,7 +14,7 @@ async function renderLowStock(mount) {
           <div class="rep-meta" id="ls-meta"></div>
         </div>
         <div class="table-wrap" style="max-height:none"><table id="ls-table">
-          <thead><tr><th>الصنف</th><th>المخزن</th><th>الكمية الحالية</th><th>حد الطلب</th><th>الناقص</th><th>الكمية المطلوبة</th></tr></thead>
+          <thead><tr><th>الصنف</th><th>المخزن</th><th>الكمية الحالية</th><th>حد الطلب</th><th>الناقص</th><th>الكمية المطلوبة</th><th></th></tr></thead>
           <tbody id="ls-rows"><tr><td colspan="6"><div class="empty">جارٍ التحميل…</div></td></tr></tbody></table></div>
       </div></div>`;
 
@@ -39,9 +39,21 @@ async function renderLowStock(mount) {
       mount.querySelector("#ls-rows").innerHTML = rows.map((x, i) => `<tr>
           <td class="wrap">${esc(x.name)}</td><td>${esc(x.warehouse || "—")}</td>
           <td>${num(x.qty, 2)}</td><td>${num(x.min_qty, 2)}</td><td>${num(x.short, 2)}</td>
-          <td><input type="number" step="1" min="0" value="${x.suggest}" data-ord="${i}" style="width:90px"></td></tr>`).join("")
+          <td><input type="number" step="1" min="0" value="${x.suggest}" data-ord="${i}" style="width:90px"></td>
+          <td><button class="icon-btn" data-exclude="${i}" title="استبعاد من التنبيه">${ic("trash", 14)}</button></td></tr>`).join("")
         || `<tr><td colspan="6"><div class="empty">مفيش نواقص — كل الأصناف فوق حد الطلب 👌</div></td></tr>`;
       mount.querySelectorAll("[data-ord]").forEach(inp => inp.oninput = () => { rows[+inp.dataset.ord].suggest = Number(inp.value || 0); });
+      mount.querySelectorAll("[data-exclude]").forEach(b => b.onclick = () => {
+        const name = rows[+b.dataset.exclude].name;
+        const item = cacheGet("items").find(i => i.name === name);
+        if (!item) return;
+        const ex = JSON.parse(localStorage.getItem("sm.lowExcluded") || "[]");
+        if (!ex.includes(item.id)) ex.push(item.id);
+        localStorage.setItem("sm.lowExcluded", JSON.stringify(ex));
+        toast("تم استبعاد الصنف من التنبيه");
+        if (typeof renderLowBell === "function") renderLowBell();
+        load();
+      });
     } catch (e) {
       mount.querySelector("#ls-rows").innerHTML = `<tr><td colspan="6"><div class="empty">محتاج نت لجلب النواقص</div></td></tr>`;
     }

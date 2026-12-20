@@ -225,3 +225,5 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
 }
 .doc-void td{opacity:.62}
 .doc-void td:nth-child(2){text-decoration:line-through}
+#low-bell{position:relative}
+.bell-count{position:absolute;top:-4px;inset-inline-end:-4px;background:#C2410C;color:#fff;border-radius:999px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.4}

@@ -51,6 +51,7 @@ async function bootApp() {
   $("#menu-toggle").innerHTML = ic("menu", 20);
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;
+  renderLowBell();
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   if (location.hash) route(); else location.hash = "#/dashboard";
@@ -305,6 +306,7 @@ function renderSettings(mount) {
             <label class="field"><span>بادئة الفاتورة</span><input data-k="invoice_prefix" value="${esc(s.invoice_prefix || "INV")}"></label>
             <label class="field"><span>العملة</span><input data-k="currency" value="${esc(s.currency || "EGP")}"></label>
             <label class="field"><span>ضريبة افتراضية %</span><input data-k="default_tax_rate" type="number" step="0.01" value="${esc(s.default_tax_rate || 0)}"></label>
+            <label class="field"><span>حد الطلب الافتراضي (للأصناف اللي ملهاش حد)</span><input data-k="default_min_qty" type="number" step="0.01" value="${esc(s.default_min_qty || 0)}"></label>
           </div>
           <button class="btn btn-primary" id="save-settings">حفظ الإعدادات</button>
         </div>
@@ -320,7 +322,8 @@ function renderSettings(mount) {
         scale_weight_unit: g("scale_weight_unit") || "kg",
         invoice_prefix: g("invoice_prefix") || "INV",
         currency: g("currency") || "EGP",
-        default_tax_rate: Number(g("default_tax_rate") || 0)
+        default_tax_rate: Number(g("default_tax_rate") || 0),
+        default_min_qty: Number(g("default_min_qty") || 0)
       };
       try {
         const out = await rest("store_settings", { method: "PATCH", filters: "store_id=eq." + storeKey, body: payload, prefer: "return=representation" });
@@ -414,3 +417,33 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#login-screen").classList.remove("hidden");
   $("#app").classList.add("hidden");
 });
+
+
+/* ===== جرس النواقص ===== */
+function lowStockItems() {
+  const s = (cacheGet("store_settings") || [])[0] || {};
+  const defMin = Number(s.default_min_qty || 0);
+  const excluded = JSON.parse(localStorage.getItem("sm.lowExcluded") || "[]");
+  const st = cacheGet("item_stock");
+  return cacheGet("items").filter(i => {
+    if (excluded.includes(i.id)) return false;
+    const min = Number(i.min_qty || 0) || defMin;
+    if (!min) return false;
+    const q = st.filter(x => x.item_id === i.id).reduce((a, x) => a + Number(x.qty || 0), 0);
+    return q <= min;
+  });
+}
+
+function renderLowBell() {
+  const bell = document.getElementById("low-bell");
+  if (!bell) return;
+  const low = lowStockItems();
+  bell.style.display = S.session && S.session.store ? "" : "none";
+  bell.innerHTML = `<span class="bell-ic">${ic("alert", 18)}</span>${low.length ? `<span class="bell-count">${low.length}</span>` : ""}`;
+  bell.title = low.length ? `${low.length} صنف تحت حد الطلب` : "مفيش نواقص";
+  bell.onclick = () => { location.hash = "#/lowstock"; };
+  if (low.length && !sessionStorage.getItem("sm.lowBanner")) {
+    sessionStorage.setItem("sm.lowBanner", "1");
+    toast(`${low.length} صنف تحت حد الطلب — افتح «النواقص وطلب الشراء»`, "warn");
+  }
+}
