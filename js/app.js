@@ -14,6 +14,7 @@ const NAV = [
   { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
   { id: "units", label: "الوحدات", icon: "scale", roles: ["super_admin","store_manager"] },
   { group: "الحسابات والتقارير" },
+  { id: "accounts", label: "الحسابات والسندات", icon: "wallet", roles: ["super_admin","store_manager","cashier","accountant"] },
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "reports", label: "التقارير", icon: "chart", roles: ["super_admin","store_manager","accountant"] },
   { id: "periods", label: "الفترات المالية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
@@ -122,6 +123,7 @@ function route() {
     periods: ["الفترات المالية", "فتح وتقفيل الفترات"],
     users: ["المستخدمين", "الصلاحيات والأدوار"],
     settings: ["الإعدادات", "باركود الميزان، العملة، الفواتير"],
+    accounts: ["الحسابات والسندات", "أرصدة الحسابات وسندات القبض والصرف"],
     "admin-stores": ["المحلات", "إدارة كل المحلات على النظام"],
     "admin-plans": ["الباقات", "حدود المستخدمين والمخازن"]
   };
@@ -142,6 +144,7 @@ function route() {
   if (ENTITIES[key]) return renderList(key, page);
   if (key === "users") return openUsers(null);
   if (key === "settings") return renderSettings(page);
+  if (key === "accounts") return renderAccounts(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);
   renderDashboard(page);
