@@ -365,3 +365,10 @@ html[data-theme="dark"] .sidebar{background:#0B1713}
   .pos-top .pos-top-item{flex:1 1 45%}
   .pay-methods{grid-template-columns:1fr 1fr}
 }
+
+/* ملخص الفاتورة (بيع/شراء/مرتجع) */
+.inv-sum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;background:#F8FBFA;border:1px solid #E8F0ED;border-radius:12px;padding:12px}
+.inv-sum-col .row-between{font-size:13.5px;padding:2px 0}
+.inv-sum-col .total{font-size:16px;font-weight:800;border-top:1px dashed #DDE7E2;margin-top:4px;padding-top:6px}
+.type-row{display:grid;grid-template-columns:96px 1fr;gap:6px}
+@media(max-width:900px){.inv-sum{grid-template-columns:1fr}}
