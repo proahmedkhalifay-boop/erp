@@ -218,9 +218,10 @@ function sdToInvoice(id, doc, lines) {
     return { item_id: l.item_id, name: it.name || "", unit_id: l.unit_id, factor: Number(l.factor || 1),
       qty: Number(l.qty), unit_price: Number(l.unit_price), discount: Number(l.discount || 0) };
   });
-  LS.set("sm.prefillOrder", { doc_id: id, doc_no: doc.doc_no, customer_id: doc.customer_id, lines: cart, at: Date.now() });
-  toast("السلة اتجهزت في الكاشير — كمّل الدفع");
-  location.hash = "#/pos";
+  LS.set("sm.prefillInvoice", { doc_id: id, doc_no: doc.doc_no, customer_id: doc.customer_id,
+    warehouse_id: doc.warehouse_id || null, lines: cart, at: Date.now() });
+  toast("أمر البيع " + (doc.doc_no || "") + " جاهز في فاتورة المبيعات — راجع وارحّل");
+  location.hash = "#/sales-invoice";
 }
 
 function printSalesDoc(d, lines) {

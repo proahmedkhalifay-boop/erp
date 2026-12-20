@@ -296,7 +296,6 @@ function isNetError(e) {
 let netProbeBusy = false;
 async function probeNet() {
   if (!apiReady() || netProbeBusy) return S.online;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) { setNet(false); return false; }
   netProbeBusy = true;
   try {
     const res = await fetch(CFG.SUPABASE_URL + "/rest/v1/units?select=id&limit=1", { headers: headers(), signal: timeoutSignal(7000) });

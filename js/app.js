@@ -6,6 +6,7 @@ const NAV = [
   { id: "pos", label: "الكاشير", icon: "cart", roles: ["super_admin","store_manager","cashier"] },
   { id: "pricecheck", label: "فحص سعر", icon: "search", roles: ["super_admin","store_manager","cashier","warehouse"] },
   { id: "purchases", label: "فاتورة مشتريات", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "sales-invoice", label: "فاتورة مبيعات", icon: "receipt", roles: ["super_admin","store_manager","cashier"] },
   { id: "purchase-orders", label: "أوامر الشراء", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { id: "salesdocs", label: "عروض وأوامر بيع", icon: "receipt", roles: ["super_admin","store_manager","cashier"] },
   { id: "return-sale", label: "مرتجع بيع", icon: "receipt", roles: ["super_admin","store_manager","cashier"] },
@@ -117,7 +118,7 @@ function warehouseName() {
 }
 
 const NAV_PERM = {
-  pos: "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
+  pos: "pos.sell", "sales-invoice": "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
   ledger: "reports.view", dues: "reports.view", cheques: "cash.vouchers", serials: "stocktake.do", assets: "reports.view", hr: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
@@ -222,6 +223,7 @@ function route() {
     suppliers: ["الموردين", "أرصدة الموردين"],
     pos: ["الكاشير", "بيع سريع بالباركود — يشتغل أوفلاين"],
     purchases: ["فاتورة مشتريات", "تسجيل شراء وتحديث المتوسط المرجح"],
+    "sales-invoice": ["فاتورة مبيعات", "فاتورة بيع كاملة — عميل، وحدات، خصم، مدفوع وآجل"],
     salesdocs: ["عروض الأسعار وأوامر البيع", "عرض سعر → أمر بيع → فاتورة، مع حجز الكميات"],
     availability: ["المتاح والمحجوز", "الموجود ناقص المحجوز في أوامر البيع المؤكدة"],
     "return-sale": ["مرتجع بيع", "إرجاع صنف من عميل"],
@@ -260,7 +262,7 @@ function route() {
   };
   const t = titles[key] || ["—", "—"];
   const CTX = {
-    pos: "sale", purchases: "purchase", "return-sale": "return", "return-purchase": "return",
+    pos: "sale", purchases: "purchase", "sales-invoice": "sale", "return-sale": "return", "return-purchase": "return",
     transfers: "transfer", accounts: "money", dues: "money", cash: "money",
     ledger: "journal", documents: "sale", cheques: "money"
   };
@@ -272,6 +274,7 @@ function route() {
   if (key === "pos") return renderPOS(page);
   if (key === "pricecheck") return renderPriceCheck(page);
   if (key === "purchases") return renderInvoiceScreen(page, "purchase");
+  if (key === "sales-invoice") return renderInvoiceScreen(page, "sale");
   if (key === "purchase-orders") return renderPurchaseOrders(page);
   if (key === "salesdocs") return renderSalesDocs(page);
   if (key === "availability") return renderAvailability(page);
