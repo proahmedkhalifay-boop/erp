@@ -735,6 +735,10 @@ async function openShiftDialog() {
         <label class="field"><span>العهدة الافتتاحية</span><input id="sh-float" type="number" step="0.01" value="0"></label>`,
       footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>فتح الوردية</button>`
     });
+    // لو الكاشير قفل النافذة، لازم الـPromise تتحل بـfalse — وإلا زر «دفع» يعلّق للأبد
+    const cancel = m.foot.querySelector("[data-close]");
+    if (cancel) cancel.onclick = () => { m.close(); resolve(false); };
+    m.el.addEventListener("click", (e) => { if (e.target === m.el) resolve(false); });
     m.foot.querySelector("[data-ok]").onclick = async () => {
       const val = Number(m.body.querySelector("#sh-float").value || 0);
       try {
