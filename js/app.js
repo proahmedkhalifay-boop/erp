@@ -31,6 +31,7 @@ const NAV = [
   { id: "suppliers", label: "الموردين", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { group: "الإدارة" },
   { id: "users", label: "المستخدمين", icon: "user", roles: ["super_admin", "store_manager"] },
+  { id: "audit", label: "سجل التعديلات", icon: "folder", roles: ["super_admin","store_manager"] },
   { id: "settings", label: "الإعدادات", icon: "settings", roles: ["super_admin", "store_manager"] },
   { id: "admin-stores", label: "المحلات", icon: "buildings", roles: ["super_admin"] },
   { id: "admin-plans", label: "الباقات", icon: "card", roles: ["super_admin"] }
@@ -79,7 +80,7 @@ const NAV_PERM = {
   pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  periods: "reports.view", documents: "docs.edit", prices: "items.price", transfers: "stocktake.do"
+  periods: "reports.view", documents: "docs.edit", prices: "items.price", transfers: "stocktake.do", audit: "reports.view"
 };
 
 function can(perm) {
@@ -195,6 +196,7 @@ function route() {
   if (ENTITIES[key]) return renderList(key, page);
   if (key === "users") return openUsers(null);
   if (key === "settings") return renderSettings(page);
+  if (key === "audit") return renderAudit(page);
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
   if (key === "prices") return renderPriceLists(page);

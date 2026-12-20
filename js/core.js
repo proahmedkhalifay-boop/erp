@@ -14,7 +14,7 @@ const S = {
 };
 
 const TABLES = ["warehouses", "categories", "units", "items", "item_units", "item_barcodes",
-  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches"];
+  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches", "audit_log"];
 
 /* ---------- أدوات عامة ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -181,7 +181,7 @@ async function refreshTable(table) {
 }
 
 async function refreshAll(tables) {
-  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches"];
+  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches", "audit_log"];
   if (!tables && S.session && S.session.user.role === "super_admin") list = list.concat(["stores", "app_users", "plans"]);
   let ok = 0;
   for (const t of list) {
@@ -218,7 +218,16 @@ async function flushOutbox() {
       else if (item.kind === "rpc") await rpc(item.fn, item.args);
       else if (item.kind === "sale") {
         const r = await rpc("api_post_sale", { p: item.payload });
-        if (!r || !r.ok) { if (r && r.error === "forbidden") continue; throw new Error((r && r.message) || "sale failed"); }
+        if (!r || !r.ok) {
+          if (r && (r.error === "forbidden" || r.error === "no_shift")) { toast("فواتير أوفلاين مرفوضة: " + (r.message || ""), "err"); continue; }
+          if (r && r.error === "insufficient_stock") {
+            // تعارض أوفلاين: صنف اتباع على جهاز تاني وخلص
+            toast("فاتورة أوفلاين مرفوضة — " + (r.message || "الرصيد مش كافي") + ". راجع الفاتورة قبل إعادة المحاولة.", "err");
+            LS.set("sm.conflict", (LS.get("sm.conflict", []) || []).concat([{ at: Date.now(), message: r.message, items: r.items }]));
+            continue;
+          }
+          throw new Error((r && r.message) || "sale failed");
+        }
       }
     } catch (e) {
       if (e.status && e.status >= 400 && e.status < 500) { toast("عملية لم تُقبل: " + e.message, "err"); continue; }

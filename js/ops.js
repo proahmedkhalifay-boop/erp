@@ -148,7 +148,8 @@ async function renderCash(mount) {
 
 /* ================= الفترات المالية ================= */
 async function renderPeriods(mount) {
-  mount.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("card")} الفترات المالية</h3></div>
+  mount.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("card")} الفترات المالية</h3><div class="spacer"></div>
+      <button class="btn btn-ghost btn-sm" id="per-year">تقفيل سنة</button></div>
       <div class="table-wrap"><table><thead><tr><th>الفترة</th><th>من</th><th>إلى</th><th>الحالة</th><th></th></tr></thead>
         <tbody id="per-list"><tr><td colspan="5"><div class="empty">—</div></td></tr></tbody></table></div></div>`;
   try {
@@ -165,6 +166,17 @@ async function renderPeriods(mount) {
       toast("تم التقفيل وفتح فترة جديدة ✅"); renderPeriods(mount);
     });
   } catch (e) { mount.querySelector("#per-list").innerHTML = `<tr><td colspan="5"><div class="empty">محتاج نت</div></td></tr>`; }
+
+  const yBtn = mount.querySelector("#per-year");
+  if (yBtn) yBtn.onclick = async () => {
+    const year = prompt("تقفيل سنة — اكتب السنة (مثال 2026):", String(new Date().getFullYear()));
+    if (!year) return;
+    if (!(await confirmBox("تقفيل سنة " + year + "؟ الفترات المفتوحة في السنة دي هتتقفل ومش هينفع ترحّل عليها.", "تقفيل السنة"))) return;
+    const r = await rpc("api_year_close", { p_year: Number(year) });
+    if (!r || !r.ok) { toast((r && r.message) || "تعذر تقفيل السنة", "err"); return; }
+    toast("اتقفلت سنة " + year + " — مبيعات " + money(r.sales) + " / مشتريات " + money(r.purchases) + " / فرق " + money(r.profit));
+    renderPeriods(mount);
+  };
 }
 
 /* ================= التقارير ================= */

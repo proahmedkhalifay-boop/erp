@@ -71,6 +71,18 @@ const REPORT_DEFS = [
         { label: "الربح (السعر الحالي)", value: r.profit_current }
       ] };
     } },
+  { key: "aging", section: "الخزينة والحسابات", title: "أعمار الديون — عملاء", desc: "مديونية العملاء موزعة على فترات التأخر", range: false,
+    run: async () => {
+      const r = await rpc("api_report_aging", { p_kind: "customers" });
+      return { cols: [["العميل", "name"], ["٠-٣٠", "d0_30"], ["٣١-٦٠", "d31_60"], ["٦١-٩٠", "d61_90"], ["أكتر من ٩٠", "d90"], ["الإجمالي", "total"]],
+        rows: (r && r.rows) || [], money: ["d0_30", "d31_60", "d61_90", "d90", "total"] };
+    } },
+  { key: "aging-sup", section: "الخزينة والحسابات", title: "أعمار الديون — موردين", desc: "المستحق للموردين موزع على فترات", range: false,
+    run: async () => {
+      const r = await rpc("api_report_aging", { p_kind: "suppliers" });
+      return { cols: [["المورد", "name"], ["٠-٣٠", "d0_30"], ["٣١-٦٠", "d31_60"], ["٦١-٩٠", "d61_90"], ["أكتر من ٩٠", "d90"], ["الإجمالي", "total"]],
+        rows: (r && r.rows) || [], money: ["d0_30", "d31_60", "d61_90", "d90", "total"] };
+    } },
   { key: "tax", section: "الخزينة والحسابات", title: "تقرير الضريبة", desc: "ضريبة المبيعات يوم بيوم مع الإجمالي", range: true,
     run: async (f, t) => {
       const r = await rpc("api_report_tax", { p_from: f, p_to: t });
