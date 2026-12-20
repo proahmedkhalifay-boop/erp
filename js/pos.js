@@ -1,5 +1,6 @@
 /* pos.js — الكاشير: بحث/باركود، سلة، خصم، دفع، طباعة، ويعمل أوفلاين */
 const CART = { lines: [], discount: 0, customerId: null, method: "cash" };
+const POS = { cat: "", paidOverride: null };
 
 function posClear() { CART.lines = []; CART.discount = 0; CART.method = "cash"; }
 
@@ -20,6 +21,10 @@ function renderPOS(mount) {
   const pcfg = screenCfg("pos");
   const items = cacheGet("items").filter(i => i.active !== false);
   const custs = cacheGet("customers");
+  const cats = cacheGet("categories");
+  const whs = cacheGet("warehouses");
+  const accs = cacheGet("accounts").filter(a => a.active !== false);
+  POS.cat = POS.cat || "";
   mount.innerHTML = `
     <div class="pos-wrap">
       <div class="panel pos-left">
@@ -27,6 +32,7 @@ function renderPOS(mount) {
           <input id="pos-search" class="pos-search" placeholder="امسح الباركود أو اكتب اسم الصنف…" autocomplete="off">
           <button class="btn btn-ghost btn-sm" id="pos-scale">ميزان</button>
         </div>
+        <div id="pos-cats" class="pos-cats"></div>
         <div id="pos-grid" class="pos-grid"></div>
       </div>
 
@@ -35,6 +41,12 @@ function renderPOS(mount) {
           <div class="spacer"></div><button class="icon-btn" id="cart-clear" title="تفريغ">${ic("trash")}</button></div>
         <div class="cart-lines" id="cart-lines"></div>
         <div class="cart-foot">
+          <div class="grid2" style="gap:8px;margin-bottom:8px">
+            <label class="field" style="margin:0"><span>المخزن</span>
+              <select id="pos-wh">${whs.map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
+            <label class="field" style="margin:0"><span>الخزينة / الحساب</span>
+              <select id="pos-acc">${accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
+          </div>
           <label class="field" style="margin:0 0 8px"><span>العميل</span>
             <select id="pos-customer"><option value="">عميل نقدي</option>
               ${custs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
@@ -42,6 +54,9 @@ function renderPOS(mount) {
           ${pcfg.allow_discount === false ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
             <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
           <div class="row-between total"><span>الإجمالي</span><b id="t-total">0.00</b></div>
+          <label class="field" style="margin:8px 0"><span>المدفوع</span>
+            <input id="pos-paid" type="number" step="0.01" value="0"></label>
+          <div class="row-between" id="pos-change-row"><span>الباقي / الفكة</span><b id="t-change">0.00</b></div>
           <div class="pay-row">
             <button class="btn btn-ghost" data-pay="cash">كاش</button>
             <button class="btn btn-ghost" data-pay="card">فيزا</button>
@@ -54,15 +69,34 @@ function renderPOS(mount) {
     </div>`;
 
   const grid = mount.querySelector("#pos-grid");
+  const hueOf = (name) => { let h = 0; for (let i = 0; i < (name || "").length; i++) h = (h * 31 + name.charCodeAt(i)) % 360; return h; };
+  const catName = (id) => { const c = cats.find(x => x.id === id); return c ? c.name : ""; };
+
+  const drawCats = () => {
+    const box = mount.querySelector("#pos-cats");
+    box.innerHTML = `<button class="cat-chip ${POS.cat === "" ? "active" : ""}" data-cat="">كل الأصناف</button>` +
+      cats.map(c => `<button class="cat-chip ${POS.cat === c.id ? "active" : ""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join("");
+    box.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { POS.cat = b.dataset.cat; drawCats(); drawGrid(mount.querySelector("#pos-search").value); });
+  };
+
   const drawGrid = (q) => {
     const term = (q || "").trim().toLowerCase();
     const list = items.filter(i => (pcfg.show_zero_stock !== false || stockOf(i.id) !== 0))
-      .filter(i => !term || i.name.toLowerCase().includes(term) || (i.code || "").includes(term)).slice(0, 60);
-    grid.innerHTML = list.map(i => `<button class="prod" data-id="${esc(i.id)}">
+      .filter(i => !POS.cat || i.category_id === POS.cat)
+      .filter(i => {
+        if (!term) return true;
+        if (i.name.toLowerCase().includes(term) || (i.code || "").includes(term)) return true;
+        return cacheGet("item_barcodes").some(b => b.item_id === i.id && (b.barcode || "").includes(term));
+      }).slice(0, 60);
+    grid.innerHTML = list.map(i => {
+      const hue = hueOf(catName(i.category_id) || i.name);
+      return `<button class="prod prod-card" data-id="${esc(i.id)}" style="--h:${hue}">
+        <span class="prod-avatar">${esc((i.name || "؟").trim().charAt(0))}</span>
         <span class="prod-name">${esc(i.name)}</span>
         <span class="prod-price">${money(i.sale_price)}</span>
         <span class="prod-stock">${num(stockOf(i.id), 2)}</span>
-      </button>`).join("") || `<div class="empty">مفيش أصناف مطابقة</div>`;
+      </button>`;
+    }).join("") || `<div class="empty">مفيش أصناف مطابقة</div>`;
     grid.querySelectorAll("[data-id]").forEach(b => b.onclick = () => addToCart(b.dataset.id));
   };
 
@@ -94,7 +128,17 @@ function renderPOS(mount) {
     }).catch(() => toast("محتاج نت لفك باركود الميزان", "warn"));
   };
 
-  mount.querySelector("#cart-clear").onclick = () => { posClear(); drawCart(); };
+  mount.querySelector("#cart-clear").onclick = () => { posClear(); POS.paidOverride = null; drawCart(); };
+  const paidInput = mount.querySelector("#pos-paid");
+  if (paidInput) paidInput.oninput = () => { POS.paidOverride = Number(paidInput.value || 0); drawTotals(); };
+  const whSel = mount.querySelector("#pos-wh");
+  if (whSel) whSel.onchange = async () => {
+    S.warehouseId = whSel.value; LS.set("sm.warehouse", S.warehouseId);
+    const pill = document.getElementById("wh-pill"); if (pill) pill.textContent = "المخزن: " + warehouseName();
+    try { await rpc("api_set_warehouse", { p_warehouse_id: S.warehouseId }); } catch (e) {}
+    toast("تم تغيير المخزن");
+  };
+  mount.querySelector("#pos-calc").onclick = () => openCalculator();
   const discEl = mount.querySelector("#pos-discount");
   if (discEl) discEl.oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
   mount.querySelector("#pos-customer").onchange = (e) => { CART.customerId = e.target.value || null; };
@@ -164,9 +208,19 @@ function drawCart() {
 function drawTotals() {
   const t = cartTotals();
   const s = document.getElementById("t-sub"), tt = document.getElementById("t-total"), c = document.getElementById("cart-count");
+  const paidEl = document.getElementById("pos-paid"), chEl = document.getElementById("t-change");
   if (s) s.textContent = money(t.sub);
   if (tt) tt.textContent = money(t.total);
   if (c) c.textContent = CART.lines.length;
+  if (paidEl) {
+    if (POS.paidOverride === null) paidEl.value = t.total;
+    const paid = Number(paidEl.value || 0);
+    if (chEl) {
+      const diff = Math.round((paid - t.total) * 100) / 100;
+      chEl.textContent = diff === 0 ? "مطابق" : (diff > 0 ? "فكة " + money(diff) : "ناقص " + money(Math.abs(diff)));
+      chEl.style.color = diff < 0 ? "#B91C1C" : (diff > 0 ? "#0F766E" : "");
+    }
+  }
 }
 
 async function checkout(mount) {
@@ -178,7 +232,8 @@ async function checkout(mount) {
     customer_id: CART.customerId,
     payment_method: CART.method,
     discount: Number(CART.discount || 0),
-    paid: CART.method === "credit" ? 0 : t.total,
+    account_id: (mount.querySelector("#pos-acc") || {}).value || null,
+    paid: CART.method === "credit" ? 0 : Number((mount.querySelector("#pos-paid") || {}).value || t.total),
     items: CART.lines.map(l => ({
       item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
       unit_price: l.unit_price, discount: l.discount, total: Math.round((l.qty * l.unit_price - l.discount) * 100) / 100
@@ -192,7 +247,7 @@ async function checkout(mount) {
     if (!r || !r.ok) throw new Error((r && r.message) || "تعذر ترحيل الفاتورة");
     snapshot.invoice_no = r.invoice_no;
     toast("تم البيع — فاتورة " + r.invoice_no);
-    posClear();
+    posClear(); POS.paidOverride = null;
     drawCart();
     if (screenCfg("pos").auto_print !== false) printReceipt(snapshot);
     refreshAll(["items", "item_stock", "sales"]).then(() => route());
@@ -223,4 +278,30 @@ function printReceipt(sale) {
   if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
   box.innerHTML = html;
   window.print();
+}
+
+
+/* حاسبة سريعة جوه الكاشير */
+function openCalculator() {
+  let expr = "";
+  const m = modal({
+    title: "حاسبة",
+    body: `<div class="calc">
+      <input id="calc-disp" readonly value="0" dir="ltr" style="width:100%;font-size:22px;text-align:left;padding:10px;border-radius:10px;border:1.5px solid var(--line)">
+      <div class="calc-keys" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">
+        ${["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "0", ".", "=", "+"].map(k => `<button class="btn btn-ghost" data-k="${k}">${k}</button>`).join("")}
+        <button class="btn btn-ghost" data-k="C" style="grid-column:1/3">مسح</button>
+        <button class="btn btn-ghost" data-k="⌫" style="grid-column:3/5">حذف</button>
+      </div></div>`,
+    footer: `<button class="btn btn-primary" data-close>تم</button>`
+  });
+  const disp = m.body.querySelector("#calc-disp");
+  m.body.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (k === "C") expr = "";
+    else if (k === "⌫") expr = expr.slice(0, -1);
+    else if (k === "=") { try { expr = String(Function("return (" + (expr || "0") + ")")()); } catch (e) { expr = "خطأ"; } }
+    else expr += k;
+    disp.value = expr || "0";
+  });
 }

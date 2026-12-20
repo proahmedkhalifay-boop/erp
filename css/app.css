@@ -227,3 +227,17 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
 .doc-void td:nth-child(2){text-decoration:line-through}
 #low-bell{position:relative}
 .bell-count{position:absolute;top:-4px;inset-inline-end:-4px;background:#C2410C;color:#fff;border-radius:999px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.4}
+
+/* ===== الكاشير: كروت الأصناف والتصنيفات ===== */
+.pos-cats{display:flex;gap:8px;overflow:auto;padding:8px 0 4px}
+.cat-chip{border:1.5px solid #DDE7E2;background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;color:#0F4C3A;cursor:pointer;white-space:nowrap}
+.cat-chip.active{background:linear-gradient(145deg,var(--green-700),var(--green-600));color:#fff;border-color:transparent}
+.prod-card{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;border-radius:16px;padding:12px;border:1px solid #E6EEEA;
+  background:linear-gradient(160deg,hsl(var(--h) 55% 96%),hsl(var(--h) 45% 90%));transition:transform .12s ease,box-shadow .12s ease;cursor:pointer}
+.prod-card:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 10px 22px rgba(6,40,30,.12)}
+.prod-card:active{transform:scale(.98)}
+.prod-avatar{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;font-size:18px;
+  background:linear-gradient(145deg,hsl(var(--h) 62% 46%),hsl(var(--h) 58% 34%));box-shadow:0 4px 10px hsl(var(--h) 50% 40% / .25)}
+.prod-card .prod-name{font-weight:800;font-size:13px;color:#12332A;line-height:1.35}
+.prod-card .prod-price{color:hsl(var(--h) 65% 30%);font-weight:800;font-size:14px}
+.prod-card .prod-stock{font-size:11px;color:#6B7B75;background:#fff;border-radius:999px;padding:1px 8px}
