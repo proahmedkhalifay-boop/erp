@@ -14,7 +14,7 @@ const S = {
 };
 
 const TABLES = ["warehouses", "categories", "units", "items", "item_units", "item_barcodes",
-  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches", "audit_log", "recurring_expenses", "doc_attachments", "promotions", "sales", "cash_movements", "sales_docs", "sales_doc_items", "cost_centers"];
+  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches", "audit_log", "recurring_expenses", "doc_attachments", "promotions", "sales", "cash_movements", "sales_docs", "sales_doc_items", "cost_centers", "employees"];
 
 /* ---------- أدوات عامة ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);

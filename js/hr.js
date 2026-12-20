@@ -22,19 +22,24 @@ async function hrEmployees(body) {
       <button class="btn btn-primary btn-sm" id="hr-add">+ موظف جديد</button>
       <span class="muted" style="font-size:12px">المرتب = أساسي + بدلات − خصومات − غياب − تأمين</span></div>
     <div class="table-wrap" style="max-height:none"><table>
-      <thead><tr><th>الموظف</th><th class="col-opt">الوظيفة</th><th>الأساسي</th><th class="col-opt">بدلات</th><th class="col-opt">خصومات</th><th class="col-opt">تأمين %</th><th>الحالة</th><th></th></tr></thead>
+      <thead><tr><th>الموظف</th><th class="col-opt">الوظيفة</th><th>نوع المرتب</th><th>المبلغ</th><th class="col-opt">بدلات</th><th class="col-opt">خصومات</th><th>الحالة</th><th></th></tr></thead>
       <tbody>${rows.map(e => `<tr data-id="${esc(e.id)}">
         <td><b>${esc(e.name)}</b><div class="muted" style="font-size:11px">${esc(e.phone || "")}</div></td>
         <td class="col-opt">${esc(e.position || "—")}</td>
+        <td>${esc(SALARY_TYPE[e.salary_type] || "شهري")}</td>
         <td>${money(e.basic_salary)}</td>
         <td class="col-opt">${money(e.allowances)}</td>
         <td class="col-opt">${money(e.other_deductions)}</td>
-        <td class="col-opt">${num(e.insurance_rate, 0)}%</td>
         <td>${e.active ? '<span class="badge badge-green">شغال</span>' : '<span class="badge badge-gray">موقوف</span>'}</td>
-        <td><button class="icon-btn" data-edit>${ic("settings", 14)}</button></td>
+        <td><button class="btn btn-ghost btn-sm" data-stmt>كشف حساب</button>
+            <button class="icon-btn" data-edit>${ic("settings", 14)}</button></td>
       </tr>`).join("") || `<tr><td colspan="8"><div class="empty">مفيش موظفين — اضغط «موظف جديد»</div></td></tr>`}</tbody>
     </table></div>`;
   body.querySelector("#hr-add").onclick = () => hrEmployeeForm(null, () => hrEmployees(body));
+  body.querySelectorAll("[data-stmt]").forEach(b => b.onclick = () => {
+    const id = b.closest("tr").dataset.id;
+    employeeStatement(id);
+  });
   body.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => {
     const id = b.closest("tr").dataset.id;
     hrEmployeeForm(rows.find(x => x.id === id), () => hrEmployees(body));
@@ -51,11 +56,14 @@ function hrEmployeeForm(e, after) {
         <label class="field"><span>الوظيفة</span><input id="he-pos" value="${esc(e ? e.position || "" : "")}"></label>
         <label class="field"><span>التليفون</span><input id="he-phone" dir="ltr" value="${esc(e ? e.phone || "" : "")}"></label>
         <label class="field"><span>تاريخ التعيين</span><input id="he-date" type="date" value="${esc(e ? e.hire_date || "" : new Date().toLocaleDateString("en-CA"))}"></label>
-        <label class="field"><span>المرتب الأساسي</span><input id="he-basic" type="number" step="0.01" value="${e ? Number(e.basic_salary) : 0}"></label>
+        <label class="field"><span>نوع المرتب</span><select id="he-type">
+          ${[["daily","يومي"],["weekly","أسبوعي"],["monthly","شهري"]].map(([k,v]) => `<option value="${k}" ${e && e.salary_type === k ? "selected" : ""}>${v}</option>`).join("")}
+        </select></label>
+        <label class="field"><span id="he-basic-label">قيمة المرتب</span><input id="he-basic" type="number" step="0.01" value="${e ? Number(e.basic_salary) : 0}"></label>
         <label class="field"><span>بدلات</span><input id="he-all" type="number" step="0.01" value="${e ? Number(e.allowances) : 0}"></label>
         <label class="field"><span>خصومات ثابتة</span><input id="he-ded" type="number" step="0.01" value="${e ? Number(e.other_deductions) : 0}"></label>
-        <label class="field"><span>تأمين الموظف %</span><input id="he-ins" type="number" step="0.01" value="${e ? Number(e.insurance_rate) : 0}"></label>
-      </div>`,
+      </div>
+      <p class="muted" style="font-size:12px">التأمينات مش نسبة على الموظف — بتتسجل كبند مصروف من سند صرف. السلفة بتتصرف من «سند صرف نقدية» وبتختار الموظف.</p>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="he-save">حفظ</button>`
   });
   m.foot.querySelector("#he-save").onclick = async () => {
@@ -69,7 +77,8 @@ function hrEmployeeForm(e, after) {
       basic_salary: Number(m.body.querySelector("#he-basic").value || 0),
       allowances: Number(m.body.querySelector("#he-all").value || 0),
       other_deductions: Number(m.body.querySelector("#he-ded").value || 0),
-      insurance_rate: Number(m.body.querySelector("#he-ins").value || 0)
+      salary_type: m.body.querySelector("#he-type").value,
+      insurance_rate: 0
     };
     if (!payload.name) { toast("الاسم مطلوب", "err"); return; }
     try {
@@ -88,10 +97,7 @@ async function hrAttendance(body) {
       <label class="field" style="margin:0"><span>الموظف</span><select id="ha-emp">${emps.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}</select></label>
       <label class="field" style="margin:0"><span>اليوم</span><input id="ha-day" type="date" value="${today}"></label>
       <label class="field" style="margin:0"><span>الحالة</span><select id="ha-status">
-        <option value="present">حاضر</option><option value="absent">غايب</option>
-        <option value="leave">إجازة</option><option value="half">نص يوم</option></select></label>
-      <label class="field" style="margin:0"><span>من</span><input id="ha-in" type="time"></label>
-      <label class="field" style="margin:0"><span>إلى</span><input id="ha-out" type="time"></label>
+        <option value="present">حاضر</option><option value="absent">غايب</option></select></label>
       <button class="btn btn-primary btn-sm" id="ha-save">تسجيل</button>
     </div>
     <div class="toolbar" style="margin-bottom:10px">
@@ -104,8 +110,8 @@ async function hrAttendance(body) {
       p_employee: body.querySelector("#ha-emp").value,
       p_day: body.querySelector("#ha-day").value,
       p_status: body.querySelector("#ha-status").value,
-      p_in: body.querySelector("#ha-in").value || null,
-      p_out: body.querySelector("#ha-out").value || null,
+      p_in: null,
+      p_out: null,
       p_note: null
     });
     if (!r || !r.ok) { toast((r && r.message) || "تعذر التسجيل", "err"); return; }
@@ -119,10 +125,10 @@ async function hrAttendance(body) {
     const name = id => (emps.find(e => e.id === id) || {}).name || "—";
     const label = s => ({ present: "حاضر", absent: "غايب", leave: "إجازة", holiday: "عطلة", half: "نص يوم" }[s] || s);
     body.querySelector("#ha-out").innerHTML = `<div class="table-wrap" style="max-height:none"><table>
-      <thead><tr><th>اليوم</th><th>الموظف</th><th>الحالة</th><th>من</th><th>إلى</th></tr></thead>
+      <thead><tr><th>اليوم</th><th>الموظف</th><th>الحالة</th></tr></thead>
       <tbody>${rows.map(x => `<tr><td dir="ltr">${esc(x.day)}</td><td>${esc(name(x.employee_id))}</td>
-        <td>${esc(label(x.status))}</td><td dir="ltr">${esc(x.check_in || "—")}</td><td dir="ltr">${esc(x.check_out || "—")}</td></tr>`).join("")
-        || `<tr><td colspan="5"><div class="empty">مفيش سجلات حضور الشهر ده</div></td></tr>`}</tbody></table></div>`;
+        <td>${x.status === "present" ? '<span class="badge badge-green">حاضر</span>' : '<span class="badge badge-red">غايب</span>'}</td></tr>`).join("")
+        || `<tr><td colspan="3"><div class="empty">مفيش سجلات حضور الشهر ده</div></td></tr>`}</tbody></table></div>`;
   };
   body.querySelector("#ha-load").onclick = load;
   load();
@@ -145,11 +151,14 @@ async function hrPayroll(body) {
           ${run.status === "posted" ? '<span class="badge badge-green">مرحّل</span>' : `<button class="btn btn-primary btn-sm" data-post="${esc(run.run_id)}">ترحيل المسير</button>`}
           <span class="muted" style="margin-inline-start:8px">إجمالي ${money(run.total)}</span></div>
         <div class="panel-body" style="padding:0"><div class="table-wrap" style="max-height:none"><table>
-          <thead><tr><th>الموظف</th><th>أساسي</th><th class="col-opt">بدلات</th><th class="col-opt">غياب</th><th class="col-opt">تأمين</th><th>الصافي</th></tr></thead>
-          <tbody>${(run.items || []).map(i => `<tr><td>${esc(i.employee)}</td><td>${money(i.basic)}</td>
-            <td class="col-opt">${money(i.allowances)}</td>
-            <td class="col-opt">${i.absence_days ? i.absence_days + " يوم (" + money(i.absence_deduction) + ")" : "—"}</td>
-            <td class="col-opt">${money(i.insurance)}</td><td><b>${money(i.net)}</b></td></tr>`).join("")}</tbody>
+          <thead><tr><th>الموظف</th><th class="col-opt">النوع</th><th>أيام حضور</th><th class="col-opt">غياب</th><th>المستحق</th><th class="col-opt">سلف مخصومة</th><th>الصافي</th></tr></thead>
+          <tbody>${(run.items || []).map(i => `<tr><td>${esc(i.employee)}</td>
+            <td class="col-opt">${esc(SALARY_TYPE[i.salary_type] || "شهري")}</td>
+            <td>${num(i.days_present, 0)}</td>
+            <td class="col-opt">${i.absence_days ? i.absence_days + " (" + money(i.absence_deduction) + ")" : "—"}</td>
+            <td>${money(i.gross)}</td>
+            <td class="col-opt">${i.advance_deduction ? money(i.advance_deduction) : "—"}</td>
+            <td><b>${money(i.net)}</b></td></tr>`).join("")}</tbody>
         </table></div></div></div>`).join("") || `<div class="empty">مفيش مسيرات لسه — اضغط «تجهيز المسير»</div>`;
     out.querySelectorAll("[data-post]").forEach(b => b.onclick = async () => {
       if (!confirm("ترحيل المسير بيعمل قيد مرتبات نهائي. تأكد؟")) return;
@@ -167,4 +176,29 @@ async function hrPayroll(body) {
   };
   body.querySelector("#hp-print").onclick = () => printPage("doc");
   draw();
+}
+
+const SALARY_TYPE = { daily: "يومي", weekly: "أسبوعي", monthly: "شهري" };
+
+/* كشف حساب موظف: مرتبات + سلف + الباقي */
+async function employeeStatement(empId) {
+  const r = await rpc("api_employee_statement", { p_employee: empId });
+  if (!r || !r.ok) { toast((r && r.message) || "تعذر جلب الكشف", "err"); return; }
+  modal({
+    title: `كشف حساب — ${r.employee}`,
+    wide: true,
+    body: `<div class="cards" style="margin-bottom:10px">
+        <div class="card"><div class="stat"><span class="label">نوع المرتب</span><span class="value" style="font-size:18px">${esc(SALARY_TYPE[r.salary_type] || "شهري")}</span><span class="muted">${money(r.amount)}</span></div></div>
+        <div class="card"><div class="stat"><span class="label">مرتبات مرحلة</span><span class="value">${money(r.salaries)}</span></div></div>
+        <div class="card"><div class="stat"><span class="label">سلف مصروفة</span><span class="value">${money(r.advances)}</span></div></div>
+        <div class="card"><div class="stat"><span class="label">الباقي على الموظف</span><span class="value">${money(r.balance)}</span></div></div>
+      </div>
+      <div class="table-wrap" style="max-height:none"><table>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>مرتب</th><th>سلفة</th></tr></thead>
+        <tbody>${(r.rows || []).map(x => `<tr><td dir="ltr">${esc(x.date)}</td><td>${esc(x.kind)}</td><td>${esc(x.desc)}</td>
+          <td>${x.debit ? money(x.debit) : "—"}</td><td>${x.credit ? money(x.credit) : "—"}</td></tr>`).join("")
+          || `<tr><td colspan="5"><div class="empty">مفيش حركات</div></td></tr>`}</tbody>
+      </table></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+  });
 }

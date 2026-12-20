@@ -32,7 +32,7 @@ async function renderAccounts(mount) {
       if (r && r.ok) drawCards(r.rows || []);
       accounts = await rest("accounts", { filters: "store_id=eq." + storeId() + "&active=eq.true", order: "created_at.asc" });
       const vs = await rest("vouchers", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 30 });
-      const custs = cacheGet("customers"), sups = cacheGet("suppliers");
+      const custs = cacheGet("customers"), sups = cacheGet("suppliers"), emps = cacheGet("employees") || [];
       const accName = id => { const a = accounts.find(x => x.id === id); return a ? a.name : "—"; };
       mount.querySelector("#v-list").innerHTML = vs.map(v => {
         const party = v.party_type === "customer" ? (custs.find(c => c.id === v.party_id) || {}).name
@@ -61,13 +61,14 @@ async function renderAccounts(mount) {
             ${accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)} — ${ACC_KIND[a.kind]}</option>`).join("")}</select></label>
           <label class="field"><span>المبلغ *</span><input data-k="amount" type="number" step="0.01" placeholder="0.00"></label>
           <label class="field"><span>الجهة</span><select data-k="party_type">
-            <option value="other">بدون جهة</option><option value="customer">عميل</option><option value="supplier">مورد</option></select></label>
+            <option value="other">بدون جهة</option><option value="customer">عميل</option><option value="supplier">مورد</option><option value="employee">موظف (سلفة)</option></select></label>
           <label class="field"><span>الطريقة</span><select data-k="mode">
             <option value="cash">نقدي</option><option value="credit">آجل</option></select></label>
-          <label class="field" style="grid-column:1/-1"><span>العميل / المورد</span><select data-k="party_id">
+          <label class="field" style="grid-column:1/-1"><span>العميل / المورد / الموظف</span><select data-k="party_id">
             <option value="">— اختر —</option>
             ${custs.map(c => `<option value="${esc(c.id)}" data-pt="customer">${esc(c.name)}</option>`).join("")}
-            ${sups.map(s => `<option value="${esc(s.id)}" data-pt="supplier">${esc(s.name)}</option>`).join("")}</select></label>
+            ${sups.map(s => `<option value="${esc(s.id)}" data-pt="supplier">${esc(s.name)}</option>`).join("")}
+            ${emps.map(e => `<option value="${esc(e.id)}" data-pt="employee">${esc(e.name)}</option>`).join("")}</select></label>
           <label class="field" style="grid-column:1/-1"><span>ملاحظات</span><input data-k="note"></label>
         </div>`,
       footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ السند</button>`
