@@ -148,6 +148,15 @@ td.wrap{white-space:normal;min-width:200px}
   .topbar{padding:12px 14px}
   .grid2,.grid3,.grid4{grid-template-columns:1fr}
   .search input{min-width:150px}
+  /* جداول طويلة على الموبايل: سكرول أفقي + خط أصغر + أعمدة ثانوية تختفي */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .table-wrap table{font-size:12.5px}
+  .table-wrap th,.table-wrap td{padding:7px 8px;white-space:nowrap}
+  .table-wrap td.wrap{white-space:normal;min-width:120px}
+  .col-opt{display:none}
+  .cards{grid-template-columns:1fr 1fr}
+  .toolbar{flex-wrap:wrap;gap:6px}
+  .panel-head{flex-wrap:wrap;gap:8px}
 }
 
 /* ===== الكاشير ===== */

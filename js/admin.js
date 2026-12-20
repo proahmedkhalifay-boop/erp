@@ -78,15 +78,15 @@ async function renderAdminStores(mount) {
             <button class="btn btn-primary btn-sm" id="add-store">${ic("plus")} محل جديد</button>
           </div></div>
         <div class="table-wrap"><table>
-          <thead><tr><th>المحل</th><th>صاحب المحل</th><th>الإيميل</th><th>التليفون</th><th>من</th><th>إلى</th><th>الباقي</th><th>التكلفة</th><th>الدعم</th><th>الحالة</th><th></th></tr></thead>
+          <thead><tr><th>المحل</th><th>صاحب المحل</th><th class="col-opt">الإيميل</th><th class="col-opt">التليفون</th><th>من</th><th>إلى</th><th>الباقي</th><th>التكلفة</th><th>الدعم</th><th>الحالة</th><th></th></tr></thead>
           <tbody>${list.map(x => {
             const [label, cls] = statusOf(x);
             const sup = x.support_status === "pending" ? "معلّق" : x.support_status === "late" ? "متأخر" : "تمام";
             return `<tr data-id="${esc(x.id)}">
               <td class="wrap"><b>${esc(x.name)}</b><div class="muted" style="font-size:12px">${esc(x.code)} · ${x.users} مستخدم</div></td>
               <td>${esc(x.owner_name || "—")}</td>
-              <td dir="ltr" style="font-size:12px">${esc(x.owner_email || "—")}</td>
-              <td dir="ltr">${esc(x.owner_phone || "—")}</td>
+              <td class="col-opt" dir="ltr" style="font-size:12px">${esc(x.owner_email || "—")}</td>
+              <td class="col-opt" dir="ltr">${esc(x.owner_phone || "—")}</td>
               <td>${esc(x.sub_start || "—")}</td>
               <td>${esc(x.sub_end || "—")}</td>
               <td>${x.days_left == null ? "—" : (x.days_left < 0 ? "منتهي" : x.days_left + " يوم")}</td>
