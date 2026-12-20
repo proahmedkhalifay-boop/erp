@@ -17,6 +17,7 @@ const NAV = [
   { id: "expiry", label: "الصلاحيات والباتشات", icon: "alert", roles: ["super_admin","store_manager","warehouse"] },
   { id: "reorder", label: "اقتراح إعادة طلب", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { id: "transfers", label: "التحويلات والتسويات", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "promotions", label: "العروض", icon: "card", roles: ["super_admin","store_manager"] },
   { id: "prices", label: "قوائم الأسعار", icon: "card", roles: ["super_admin","store_manager"] },
   { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
   { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
@@ -84,7 +85,7 @@ const NAV_PERM = {
   pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  periods: "reports.view", documents: "docs.edit", prices: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
+  periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
 function can(perm) {
@@ -206,6 +207,7 @@ function route() {
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
   if (key === "prices") return renderPriceLists(page);
+  if (key === "promotions") return renderPromotions(page);
   if (key === "transfers") return renderTransfers(page);
   if (key === "expiry") return renderExpiry(page);
   if (key === "reorder") return renderReorder(page);

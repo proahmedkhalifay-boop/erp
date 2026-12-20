@@ -103,3 +103,73 @@ function openListPrices(listId, mount) {
     if (mount) renderPriceLists(mount);
   };
 }
+
+/* العروض */
+async function renderPromotions(mount) {
+  try { await refreshAll(["promotions"]); } catch (e) {}
+  const promos = cacheGet("promotions") || [];
+  const items = cacheGet("items") || [];
+  const cats = cacheGet("categories") || [];
+  const target = p => p.item_id ? (items.find(i => i.id === p.item_id) || {}).name || "—" : (cats.find(c => c.id === p.category_id) || {}).name || "كل الأصناف";
+  mount.innerHTML = `<div class="panel">
+      <div class="panel-head"><h3>العروض</h3><div class="spacer"></div>
+        <button class="btn btn-primary btn-sm" id="pr-add">+ عرض جديد</button></div>
+      <div class="panel-body" style="padding:16px">
+        <p class="muted">العروض بتتطبق تلقائي في الكاشير وقت البيع.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>الاسم</th><th>النوع</th><th>على</th><th>التفاصيل</th><th>الحالة</th><th></th></tr></thead>
+          <tbody>${promos.map(p => `<tr data-id="${esc(p.id)}">
+            <td>${esc(p.name)}</td>
+            <td>${p.kind === "bxgy" ? "اشتري وخد" : "خصم %"}</td>
+            <td>${esc(target(p))}</td>
+            <td>${p.kind === "bxgy" ? `اشتري ${num(p.buy_qty,0)} وخد ${num(p.free_qty,0)}` : `خصم ${num(p.percent,0)}%`}</td>
+            <td>${p.active !== false ? '<span class="badge badge-green">مفعّل</span>' : '<span class="badge badge-gray">موقوف</span>'}</td>
+            <td><button class="icon-btn" data-toggle>${p.active !== false ? "⏸️" : "▶️"}</button>
+                <button class="icon-btn" data-del>🗑️</button></td></tr>`).join("")
+            || `<tr><td colspan="6"><div class="empty">مفيش عروض</div></td></tr>`}</tbody></table></div>
+      </div></div>`;
+  mount.querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
+    const row = promos.find(p => p.id === b.closest("tr").dataset.id);
+    await rest("promotions", { method: "PATCH", filters: "id=eq." + row.id, body: { active: !(row.active !== false) } });
+    renderPromotions(mount);
+  });
+  mount.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("حذف العرض؟")) return;
+    await rest("promotions", { method: "DELETE", filters: "id=eq." + b.closest("tr").dataset.id });
+    renderPromotions(mount);
+  });
+  mount.querySelector("#pr-add").onclick = () => {
+    const m = modal({
+      title: "عرض جديد",
+      body: `<label class="field"><span>اسم العرض</span><input id="pr-name" placeholder="اشتري ٢ وخد ١"></label>
+        <div class="grid3">
+          <label class="field"><span>النوع</span><select id="pr-kind">
+            <option value="bxgy">اشتري X وخد Y</option><option value="percent">خصم نسبة %</option></select></label>
+          <label class="field"><span>الصنف</span><select id="pr-item"><option value="">— كل الأصناف في القسم —</option>
+            ${items.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select></label>
+          <label class="field"><span>أو القسم</span><select id="pr-cat"><option value="">—</option>
+            ${cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
+        </div>
+        <div class="grid3">
+          <label class="field"><span>اشتري (كمية)</span><input id="pr-buy" type="number" value="2"></label>
+          <label class="field"><span>خد (كمية مجانًا)</span><input id="pr-free" type="number" value="1"></label>
+          <label class="field"><span>نسبة الخصم %</span><input id="pr-pct" type="number" value="0"></label>
+        </div>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-go>حفظ</button>`
+    });
+    m.foot.querySelector("[data-go]").onclick = async () => {
+      const name = m.body.querySelector("#pr-name").value.trim() || "عرض";
+      try {
+        await rest("promotions", { method: "POST", body: {
+          store_id: storeId(), name, kind: m.body.querySelector("#pr-kind").value,
+          item_id: m.body.querySelector("#pr-item").value || null,
+          category_id: m.body.querySelector("#pr-cat").value || null,
+          buy_qty: Number(m.body.querySelector("#pr-buy").value || 0),
+          free_qty: Number(m.body.querySelector("#pr-free").value || 0),
+          percent: Number(m.body.querySelector("#pr-pct").value || 0), active: true
+        }, prefer: "return=representation" });
+        m.close(); toast("العرض اتضاف ✅"); renderPromotions(mount);
+      } catch (e) { toast(e.message, "err"); }
+    };
+  };
+}
