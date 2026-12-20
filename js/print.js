@@ -148,7 +148,7 @@ function printHeadHtml(p, data) {
   const name = store.name || st.receipt_header || "";
   const title = data && data.title ? `<div class="pd-title">${esc(data.title)}</div>` : "";
   if (!(p.show_logo || name || title)) return "";
-  return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}</div></div>`;
+  return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}<div class="pd-sys">${esc(CFG.APP_NAME || "El yaqeen ERP system")}</div></div></div>`;
 }
 
 function printFootHtml(p, data) {

@@ -827,7 +827,7 @@ function applyBranding() {
   if (st.accent_color) root.style.setProperty("--amber", st.accent_color);
   const name = st.display_name || (S.session.store ? S.session.store.name : "");
   if (name) {
-    document.title = name + " — نظام إدارة السوبر ماركت";
+    document.title = name + " — " + (CFG.APP_NAME || "El yaqeen ERP system");
     const sn = document.getElementById("side-store-name");
     if (sn) sn.textContent = name;
   }

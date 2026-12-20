@@ -1,7 +1,7 @@
 {
-  "name": "نظام إدارة السوبر ماركت",
-  "short_name": "سوبر ماركت",
-  "description": "نظام إدارة سوبر ماركت: أصناف، مخازن، مبيعات، حسابات — يعمل أوفلاين",
+  "name": "El yaqeen ERP system",
+  "short_name": "El yaqeen",
+  "description": "El yaqeen ERP system — نظام إدارة سوبر ماركت: أصناف، مخازن، مبيعات، حسابات — يعمل أوفلاين",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
@@ -10,6 +10,11 @@
   "lang": "ar",
   "dir": "rtl",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
