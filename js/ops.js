@@ -7,16 +7,7 @@ async function renderStocktake(mount) {
         <tbody id="st-list"><tr><td colspan="5"><div class="empty">—</div></td></tr></tbody></table></div></div>
     <div id="st-body"></div>`;
 
-  mount.querySelector("#st-new").onclick = async () => {
-    if (!S.warehouseId) { toast("اختر المخزن الأول", "err"); return; }
-    try {
-      const r = await rpc("api_stocktake_new", { p_warehouse: S.warehouseId });
-      if (!r || !r.ok) { toast((r && r.message) || "تعذر إنشاء الجرد", "err"); return; }
-      toast("تم إنشاء جرد جديد — اكتب الكميات الفعلية");
-      await loadList();
-      openStocktake(r.stocktake_id, loadList);
-    } catch (e) { toast(e.message, "err"); }
-  };
+  mount.querySelector("#st-new").onclick = () => openStocktakeNew(loadList);
 
   const loadList = async () => {
     try {
@@ -265,4 +256,61 @@ async function renderReports(mount) {
     } catch (e) { body.innerHTML = `<div class="alert alert-red">${esc(e.message)}</div>`; }
   }
   run();
+}
+
+/* جرد جديد: كامل أو جزئي (أصناف/قسم/اللي ليه رصيد) */
+function openStocktakeNew(after) {
+  if (!S.warehouseId) { toast("اختر المخزن الأول", "err"); return; }
+  const cats = cacheGet("categories") || [];
+  const m = modal({
+    title: "جرد جديد",
+    body: `<label class="field"><span>نوع الجرد</span><select id="st-mode">
+        <option value="all">جرد كامل (كل الأصناف)</option>
+        <option value="stock">الأصناف اللي ليها رصيد بس</option>
+        <option value="cat">قسم معين</option>
+        <option value="pick">أصناف محددة</option>
+      </select></label>
+      <label class="field" id="st-cat-wrap" style="display:none"><span>القسم</span>
+        <select id="st-cat">${cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
+      <div id="st-pick-wrap" style="display:none">
+        <label class="field"><span>دوّر على الصنف</span><input id="st-search" placeholder="اسم الصنف…"></label>
+        <div id="st-pick-list" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px"></div>
+      </div>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-go>إنشاء الجرد</button>`
+  });
+  const mode = m.body.querySelector("#st-mode");
+  const picked = new Set();
+  const drawPicks = (term) => {
+    const list = (cacheGet("items") || []).filter(i => i.active !== false)
+      .filter(i => !term || i.name.includes(term)).slice(0, 80);
+    m.body.querySelector("#st-pick-list").innerHTML = list.map(i =>
+      `<label style="display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:13px">
+        <input type="checkbox" data-pick="${esc(i.id)}" ${picked.has(i.id) ? "checked" : ""}> ${esc(i.name)}</label>`).join("") || `<p class="muted">مفيش نتائج</p>`;
+    m.body.querySelectorAll("[data-pick]").forEach(cb => cb.onchange = () => {
+      if (cb.checked) picked.add(cb.dataset.pick); else picked.delete(cb.dataset.pick);
+    });
+  };
+  mode.onchange = () => {
+    m.body.querySelector("#st-cat-wrap").style.display = mode.value === "cat" ? "" : "none";
+    m.body.querySelector("#st-pick-wrap").style.display = mode.value === "pick" ? "" : "none";
+    if (mode.value === "pick") drawPicks("");
+  };
+  m.body.querySelector("#st-search").oninput = (e) => drawPicks(e.target.value.trim());
+  m.foot.querySelector("[data-go]").onclick = async () => {
+    try {
+      let r;
+      if (mode.value === "all") r = await rpc("api_stocktake_new", { p_warehouse: S.warehouseId });
+      else if (mode.value === "stock") r = await rpc("api_stocktake_new_partial", { p_warehouse: S.warehouseId, p_only_stock: true });
+      else if (mode.value === "cat") r = await rpc("api_stocktake_new_partial", { p_warehouse: S.warehouseId, p_category: m.body.querySelector("#st-cat").value });
+      else {
+        if (!picked.size) { toast("اختر صنف واحد على الأقل", "err"); return; }
+        r = await rpc("api_stocktake_new_partial", { p_warehouse: S.warehouseId, p_item_ids: [...picked] });
+      }
+      if (!r || !r.ok) { toast((r && r.message) || "تعذر إنشاء الجرد", "err"); return; }
+      m.close();
+      toast("تم إنشاء جرد (" + (r.lines || 0) + " صنف) — اكتب الكميات الفعلية");
+      if (after) await after();
+      openStocktake(r.stocktake_id, after);
+    } catch (e) { toast(e.message, "err"); }
+  };
 }
