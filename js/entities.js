@@ -55,6 +55,7 @@ const ENTITIES = {
       { key: "tax_rate", label: "ضريبة %", type: "number", hideInTable: true },
       { key: "image_url", label: "رابط صورة الصنف", type: "text", hideInTable: true },
       { key: "track_serials", label: "متتبَّع بالسيريال/IMEI", type: "bool", hideInTable: true },
+      { key: "no_price_change", label: "ممنوع تغيير سعر البيع (حتى لو المستخدم عنده الصلاحية)", type: "bool", hideInTable: true },
       { key: "track_expiry", label: "متتبَّع بالصلاحية (باتشات)", type: "bool", hideInTable: true },
       { key: "notes", label: "ملاحظات", type: "textarea", hideInTable: true },
       { key: "active", label: "مفعّل", type: "bool" }

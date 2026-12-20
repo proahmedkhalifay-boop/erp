@@ -16,6 +16,12 @@ const REPORT_DEFS = [
       const rows = await rest("returns", { filters: "store_id=eq." + storeId() + "&kind=eq.sale&return_date=gte." + f + "&return_date=lte." + t + "T23:59:59", order: "return_date.desc", limit: 500 });
       return { cols: [["التاريخ", "return_date", "dt"], ["رقم", "return_no"], ["الإجمالي", "total"], ["السبب", "reason"]], rows, money: ["total"] };
     } },
+  { key: "price-changes", section: "المبيعات", title: "تغييرات الأسعار", desc: "مين غيّر سعر إيه في الكاشير — قبل وبعد", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_price_changes", { p_from: f, p_to: t });
+      return { cols: [["الوقت", "at", "dt"], ["الصنف", "item"], ["الوحدة", "unit"], ["السعر قبل", "old_price"], ["السعر بعد", "new_price"], ["الكمية", "qty"], ["المستخدم", "user"], ["الفاتورة", "invoice"]],
+        rows: (r && r.rows) || [], money: ["old_price", "new_price"] };
+    } },
   { key: "purchases", section: "المشتريات", title: "تقرير المشتريات", desc: "فواتير الشراء والمتبقي على الموردين", range: true,
     run: async (f, t) => {
       const rows = await rest("purchases", { filters: "store_id=eq." + storeId() + "&purchase_date=gte." + f + "&purchase_date=lte." + t + "T23:59:59", order: "purchase_date.desc", limit: 500 });

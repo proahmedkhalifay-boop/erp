@@ -91,7 +91,9 @@ function drawTransfers(mount) {
         <div class="grid3" style="align-items:end">
           <label class="field" style="margin:0"><span>الصنف</span><select id="tr-item">${items.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select></label>
           <label class="field" style="margin:0"><span>الكمية</span><input id="tr-qty" type="number" step="0.001" value="1"></label>
+          <label class="field" style="margin:0"><span>الوحدة</span><select id="tr-unit"></select></label>
           <button class="btn btn-ghost" id="tr-add">+ إضافة بند</button>
+          <small class="muted" id="tr-unit-hint"></small>
         </div>
         <div id="tr-lines" style="margin-top:10px"></div>
         <div class="grid2" style="margin-top:10px">
@@ -109,9 +111,22 @@ function drawTransfers(mount) {
     };
     body.querySelector("#tr-add").onclick = () => {
       const it = items.find(i => i.id === body.querySelector("#tr-item").value);
+      const fillUnits = () => {
+        const sel = body.querySelector("#tr-unit");
+        if (!sel) return;
+        const itm = items.find(i => i.id === body.querySelector("#tr-item").value);
+        const us = (cacheGet("item_units") || []).filter(u => u.item_id === (itm && itm.id));
+        sel.innerHTML = us.length
+          ? us.map(u => `<option value="${esc(u.id)}">${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""}</option>`).join("")
+          : `<option value="">الوحدة الأساسية</option>`;
+      };
+      const itemSel = body.querySelector("#tr-item");
+      if (itemSel) { itemSel.onchange = fillUnits; fillUnits(); }
       const qty = Number(body.querySelector("#tr-qty").value || 0);
       if (!it || qty <= 0) { toast("اختر صنف وكمية", "err"); return; }
-      rows.push({ item_id: it.id, name: it.name, qty, factor: 1 });
+      const uSel = body.querySelector("#tr-unit");
+      const iu = uSel && uSel.value ? (cacheGet("item_units") || []).find(u => u.id === uSel.value) : null;
+      rows.push({ item_id: it.id, name: it.name, qty, factor: iu ? Number(iu.factor || 1) : 1, unit_id: iu ? iu.unit_id : null });
       drawRows();
     };
     body.querySelector("#tr-save").onclick = async () => {
@@ -123,7 +138,7 @@ function drawTransfers(mount) {
           to_warehouse_id: body.querySelector("#tr-to").value,
           received_by: body.querySelector("#tr-recv").value || null,
           notes: body.querySelector("#tr-notes").value || null,
-          items: rows.map(r => ({ item_id: r.item_id, qty: r.qty, factor: 1 }))
+          items: rows.map(r => ({ item_id: r.item_id, qty: r.qty, factor: r.factor || 1, unit_id: r.unit_id || null }))
         } });
         if (!saved || !saved.ok) throw new Error((saved && saved.message) || "تعذر الحفظ");
         const posted = await rpc("api_transfer_post", { p_id: saved.transfer_id, p_received_by: body.querySelector("#tr-recv").value || null });

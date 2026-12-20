@@ -133,7 +133,7 @@ async function printSaleDoc(saleId) {
     items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "زيادة", "الإجمالي"],
       lines.map(l => {
         const it = im.get(l.item_id) || {};
-        return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
+        return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
           money(l.addition || 0), money(l.total)];
       })),
     totals: [
@@ -166,7 +166,7 @@ async function printPurchaseDoc(purchaseId) {
     items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "زيادة", "الإجمالي"],
       lines.map(l => {
         const it = im.get(l.item_id) || {};
-        return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
+        return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
           money(l.addition || 0), money(l.total)];
       })),
     totals: [
@@ -201,7 +201,7 @@ async function printReturnDoc(returnId) {
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],
       lines.map(l => {
         const it = im.get(l.item_id) || {};
-        return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.total)];
+        return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2), money(l.unit_price), money(l.total)];
       })),
     totals: [
       { label: "الخصم", value: r.discount || 0 },
@@ -233,7 +233,7 @@ async function printTransferDoc(transferId) {
       ["الحالة", t.status === "received" || t.status === "posted" ? "مرحّل ومستلم" : t.status === "cancelled" ? "ملغي" : "مسودة"]],
     items: cash ? "" : docItemsTable(["الصنف", "الكمية"], lines.map(l => {
       const it = im.get(l.item_id) || {};
-      return [esc(it.name || "—"), num(l.qty, 2)];
+      return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2)];
     })),
     totals: cash ? [{ label: "المبلغ", value: t.amount, strong: true }] : null,
     tafqitValue: cash ? t.amount : null,
@@ -256,7 +256,7 @@ async function printPODoc(poId) {
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],
       lines.map(l => {
         const it = im.get(l.item_id) || {};
-        return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.qty * l.unit_price)];
+        return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2), money(l.unit_price), money(l.qty * l.unit_price)];
       })),
     totals: [{ label: "الإجمالي", value: po.total || 0, strong: true }],
     tafqitValue: po.total || 0,
