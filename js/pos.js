@@ -61,6 +61,7 @@ function renderPOS(mount) {
             <button class="btn btn-ghost" data-pay="cash">كاش</button>
             <button class="btn btn-ghost" data-pay="card">فيزا</button>
             ${pcfg.allow_credit === false ? "" : `<button class="btn btn-ghost" data-pay="credit">آجل</button>`}
+            <button class="btn btn-ghost" id="pos-calc" type="button">حاسبة</button>
           </div>
           <button class="btn btn-primary btn-block" id="pos-pay">دفع وطباعة</button>
           <p class="muted" id="pos-net">${S.online ? "متصل" : "أوفلاين — الفاتورة هتتحفظ وتترحّل لما النت يرجع"}</p>
@@ -138,7 +139,8 @@ function renderPOS(mount) {
     try { await rpc("api_set_warehouse", { p_warehouse_id: S.warehouseId }); } catch (e) {}
     toast("تم تغيير المخزن");
   };
-  mount.querySelector("#pos-calc").onclick = () => openCalculator();
+  const calcBtn = mount.querySelector("#pos-calc");
+  if (calcBtn) calcBtn.onclick = () => openCalculator();
   const discEl = mount.querySelector("#pos-discount");
   if (discEl) discEl.oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
   mount.querySelector("#pos-customer").onchange = (e) => { CART.customerId = e.target.value || null; };
