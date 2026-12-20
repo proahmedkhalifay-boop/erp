@@ -148,7 +148,7 @@ function printHeadHtml(p, data) {
   const name = store.name || st.receipt_header || "";
   const title = data && data.title ? `<div class="pd-title">${esc(data.title)}</div>` : "";
   if (!(p.show_logo || name || title)) return "";
-  return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}<div class="pd-sys">${esc(CFG.APP_NAME || "El yaqeen ERP system")}</div></div></div>`;
+  return `<div class="pd-head">${p.show_logo ? printLogo(p, name) : ""}<div class="pd-hd"><div class="pd-store">${esc(name)}</div>${title}</div></div>`;
 }
 
 function printFootHtml(p, data) {
@@ -157,7 +157,8 @@ function printFootHtml(p, data) {
   const notes = p.show_notes && p.notes_text ? `<div class="pd-notes">${printMultiline(p.notes_text)}</div>` : "";
   const footText = p.footer_text || st.receipt_footer || "";
   const foot = p.show_footer && footText ? `<div class="pd-foot">${printMultiline(footText)}</div>` : "";
-  return qr + notes + foot;
+  const by = `<div class="pd-by">تم بواسطة ${esc(CFG.APP_NAME || "El yaqeen ERP system")}</div>`;
+  return qr + notes + foot + by;
 }
 
 function printChrome(p, bodyHtml, data) {

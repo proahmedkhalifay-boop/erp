@@ -825,12 +825,13 @@ function applyBranding() {
   root.style.setProperty("--green-100", shade(base, 0.86));
   root.style.setProperty("--green-50", shade(base, 0.94));
   if (st.accent_color) root.style.setProperty("--amber", st.accent_color);
-  const name = st.display_name || (S.session.store ? S.session.store.name : "");
-  if (name) {
-    document.title = name + " — " + (CFG.APP_NAME || "El yaqeen ERP system");
-    const sn = document.getElementById("side-store-name");
-    if (sn) sn.textContent = name;
-  }
+  const isOwner = !S.session.store || (S.session.user && S.session.user.role === "super_admin");
+  const name = isOwner ? (CFG.APP_NAME || "El yaqeen ERP system") : (st.display_name || (S.session.store ? S.session.store.name : ""));
+  document.title = isOwner ? name : (name + " — " + (CFG.APP_NAME || "El yaqeen ERP system"));
+  const sn = document.getElementById("side-store-name");
+  if (sn) sn.textContent = name;
+  const sc = document.getElementById("side-store-code");
+  if (sc && isOwner) sc.textContent = "نسخة المالك";
   const mark = document.getElementById("brand-mark-sm");
   if (mark && st.logo_url) mark.innerHTML = `<img src="${esc(st.logo_url)}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`;
 }
