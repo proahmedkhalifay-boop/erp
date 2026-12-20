@@ -84,8 +84,20 @@ function can(perm) {
 function renderNav() {
   const role = S.session.user.role;
   const CTXNAV = { pos: "ctx-sale", purchases: "ctx-sale", "return-sale": "ctx-return", "return-purchase": "ctx-return" };
-  $("#nav").innerHTML = NAV.filter(n => !n.roles || n.roles.includes(role))
-    .filter(n => !NAV_PERM[n.id] || can(NAV_PERM[n.id])).map(n => {
+  const shown = NAV.filter(n => !n.roles || n.roles.includes(role))
+    .filter(n => !NAV_PERM[n.id] || can(NAV_PERM[n.id]));
+  const out = [];
+  shown.forEach((n, i) => {
+    if (n.group) {
+      const rest = shown.slice(i + 1);
+      const firstItem = rest.findIndex(x => !x.group);
+      const firstGroup = rest.findIndex(x => x.group);
+      if (firstItem < 0) return;
+      if (firstGroup >= 0 && firstGroup < firstItem) return;
+    }
+    out.push(n);
+  });
+  $("#nav").innerHTML = out.map(n => {
     if (n.group) return `<div class="nav-group">${esc(n.group)}</div>`;
     if (n.soon) return `<a class="soon" data-soon="${esc(n.label)}" href="javascript:void(0)">${ic(n.icon)} <span>${esc(n.label)}</span>
       <span class="badge badge-amber" style="margin-inline-start:auto">قريب</span></a>`;
@@ -217,7 +229,7 @@ function renderDashboard(mount) {
       </div>
       <div class="card"><h3 style="margin-bottom:8px">${ic("barcode")} باركود الميزان</h3>
         <p class="muted">الصنف الواحد بيقبل باركود ثابت + باركودات ميزان متغيرة. الإعدادات: ${esc(scaleSummary())}</p>
-        <a class="btn btn-ghost btn-sm" href="#/settings">تعديل الإعدادات</a>
+        ${can("settings.manage") ? `<a class="btn btn-ghost btn-sm" href="#/settings">تعديل الإعدادات</a>` : ""}
       </div>
       <div class="card"><h3 style="margin-bottom:8px">${ic("chart")} المرحلة الجاية</h3>
         <p class="muted">المبيعات والكاشير، المشتريات والمرتجعات، الجرد والحركة، الحسابات والأرباح، التقارير، تقفيل الفترة.</p>
