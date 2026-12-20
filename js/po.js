@@ -2,7 +2,7 @@
 const PO_STATUS = { draft: "مسودة", confirmed: "مؤكد", partial: "استلام جزئي", received: "مستلم", cancelled: "ملغي" };
 
 async function renderPurchaseOrders(mount) {
-  try { await refreshAll(["purchase_orders", "purchase_order_items", "supplier_item_prices", "suppliers", "items", "warehouses"]); } catch (e) {}
+  try { await refreshAll(["purchase_orders", "purchase_order_items", "supplier_item_prices"]); } catch (e) {}
   const pos = (cacheGet("purchase_orders") || []).slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   const supName = id => (cacheGet("suppliers").find(s => s.id === id) || {}).name || "—";
   const items = cacheGet("purchase_order_items") || [];
