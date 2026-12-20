@@ -116,7 +116,7 @@ begin
     end loop;
     select coalesce(sum(total),0) into v_sub from public.return_items where return_id = p_id;
     v_total := round(v_sub, 2);
-    v_period := coalesce(v_ret.period_id, public.open_period(v_store));
+    v_period := public.open_period(v_store);
     update public.returns set total = v_total, reason = coalesce(p->>'reason', reason), updated_at = now() where id = p_id;
     delete from public.stock_moves where store_id = v_store and ref_table = 'returns' and ref_id = p_id;
     insert into public.stock_moves(store_id, warehouse_id, item_id, unit_id, qty, unit_cost, kind, ref_table, ref_id, period_id, user_id)
