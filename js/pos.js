@@ -408,10 +408,13 @@ function applyPriceList() {
 function drawCart() {
   const box = document.getElementById("cart-lines");
   if (!box) return;
-  box.innerHTML = CART.lines.map((l, idx) => `<div class="cart-line">
+  box.innerHTML = CART.lines.map((l, idx) => {
+    const it = cacheGet("items").find(i => i.id === l.item_id) || {};
+    const low = belowListPrice(it, l.unit_id, l.factor, l.unit_price);
+    return `<div class="cart-line${low ? " line-low" : ""}">
       <div class="cl-main">
         <b>${esc(l.name)}</b>
-        <span class="muted">${esc(unitName(l.unit_id))} — ${money(l.unit_price)}</span>
+        <span class="muted">${esc(unitName(l.unit_id))} — <span class="${low ? "price-low" : ""}">${money(l.unit_price)}</span>${low ? ` <small class="price-low">(أقل من ${money(declaredPrice(it, l.unit_id, l.factor))})</small>` : ""}</span>
       </div>
       <div class="cl-qty">
         <button class="icon-btn" data-dec="${idx}">−</button>
@@ -422,7 +425,8 @@ function drawCart() {
       ${(cacheGet("items").find(i => i.id === l.item_id) || {}).track_serials
         ? `<button class="btn btn-ghost btn-sm" data-ser="${idx}" title="اختيار السيريال">سيريال ${(l.serials || []).length}/${l.qty}</button>` : ""}
       <button class="icon-btn" data-del="${idx}">${ic("trash", 14)}</button>
-    </div>`).join("") || `<div class="empty">السلة فاضية — امسح باركود أو اختار صنف</div>`;
+    </div>`;
+  }).join("") || `<div class="empty">السلة فاضية — امسح باركود أو اختار صنف</div>`;
   box.querySelectorAll("[data-inc]").forEach(b => b.onclick = () => { const i = +b.dataset.inc; CART.lines[i].qty = Math.round((CART.lines[i].qty + 1) * 1000) / 1000; drawCart(); });
   box.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => {
     const i = +b.dataset.dec;

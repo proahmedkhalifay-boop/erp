@@ -206,7 +206,7 @@ function renderInvoiceScreen(mount, kind) {
         try { await rpc("api_sales_doc_invoiced", { p_id: INV.fromDoc, p_sale_id: r.sale_id }); }
         catch (e) { toast("الفاتورة اترحلت بس أمر البيع ما اتعلّمش كمحوّل", "warn"); }
       }
-      toast("تم الترحيل ✅ " + (r.invoice_no || ""));
+      toast("تم الترحيل ✅ " + (r.invoice_no || r.return_no || ""));
       invClear(kind); route();
       refreshAll(isSale
         ? ["items", "item_stock", "customers", "sales", "sales_docs", "cash_movements"]
@@ -260,6 +260,8 @@ function drawInv() {
   if (!tb) return;
   tb.innerHTML = INV.lines.map((l, i) => {
     const lineTotal = l.qty * l.unit_price - Number(l.discount || 0) + Number(l.addition || 0);
+    // سعر بيع أقل من السعر المعلن → أحمر (عرض فقط، مش للشراء أو المرتجع)
+    const lowPrice = INV.kind === "sale" && belowListPrice(cacheGet("items").find(x => x.id === l.item_id) || {}, l.unit_id, l.factor, l.unit_price);
     return `<tr class="inv-line">
       <td class="wrap" data-label="الصنف">${esc(l.name)}<div style="margin-top:2px">${(() => {
         const us = (cacheGet("item_units") || []).filter(u => u.item_id === l.item_id);
@@ -269,7 +271,8 @@ function drawInv() {
         </select>`;
       })()}</div></td>
       <td data-label="الكمية"><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"></td>
-      <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}></td>
+      <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" class="${lowPrice ? "price-low" : ""}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}>
+        ${lowPrice ? `<div class="price-low" style="font-size:10px">أقل من ${money(declaredPrice(cacheGet("items").find(x => x.id === l.item_id) || {}, l.unit_id, l.factor))}</div>` : ""}</td>
       <td data-label="خصم"><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
       ${INV.kind === "sale" ? "" : `<td data-label="زيادة"><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
       <td data-label="الإجمالي"><b>${money(lineTotal)}</b><div class="muted" style="font-size:10.5px">${esc(unitBreakdown(l.item_id, l.qty * l.factor))}</div>
@@ -348,7 +351,7 @@ async function loadInvList(mount, kind) {
       order: (isPurchase ? "purchase_date" : (isSale ? "sale_date" : "return_date")) + ".desc", limit: 15
     });
     box.innerHTML = rows.map(r => `<tr>
-        <td dir="ltr">${esc(r.invoice_no || r.id.slice(0, 8))}</td>
+        <td dir="ltr">${esc(r.invoice_no || r.return_no || r.id.slice(0, 8))}</td>
         <td>${esc(fmtDT(isPurchase ? r.purchase_date : (isSale ? r.sale_date : r.return_date)))}</td>
         <td><b>${money(r.total)}</b></td>
         <td>${money(r.paid || 0)}</td>

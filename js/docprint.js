@@ -195,7 +195,7 @@ async function printReturnDoc(returnId) {
     : (cacheGet("suppliers") || []).find(s => s.id === r.party_id);
   const body = docBody({
     title: DOC_STYLE[kind].label, cls: DOC_STYLE[kind].cls,
-    meta: [["رقم المستند", r.id.slice(0, 8)], ["التاريخ", String(r.return_date || r.created_at).slice(0, 10)],
+    meta: [["رقم المستند", r.return_no || r.id.slice(0, 8)], ["التاريخ", String(r.return_date || r.created_at).slice(0, 10)],
       [r.kind === "sale" ? "العميل" : "المورد", party ? party.name : "—"],
       ["السبب", r.reason || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],

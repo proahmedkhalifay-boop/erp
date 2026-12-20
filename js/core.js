@@ -154,6 +154,20 @@ async function rest(table, { select = "*", filters = "", order = "", limit = 0, 
 }
 
 /* ---------- الكاش + المزامنة ---------- */
+/* السعر المعلن للوحدة: سعر الوحدة لو متحدد، وإلا سعر الصنف × المعامل */
+function declaredPrice(item, unitId, factor) {
+  if (!item) return 0;
+  const iu = (cacheGet("item_units") || []).find(u => u.item_id === item.id && u.unit_id === unitId);
+  if (iu && Number(iu.sale_price) > 0) return Number(iu.sale_price);
+  const f = Number(factor || (iu ? iu.factor : 1) || 1);
+  return Math.round(Number(item.sale_price || 0) * f * 100) / 100;
+}
+/* بيع بأقل من السعر المعلن؟ (بنقارن بفرق نصف قرش) */
+function belowListPrice(item, unitId, factor, unitPrice) {
+  const d = declaredPrice(item, unitId, factor);
+  return d > 0 && Number(unitPrice || 0) < d - 0.005;
+}
+
 function cacheGet(table) {
   if (!S.cache[table]) S.cache[table] = LS.get("sm.cache." + table, []);
   return S.cache[table];
@@ -193,7 +207,9 @@ async function refreshTable(table) {
   const filters = table === "stores" || table === "app_users" || table === "plans"
     ? "" : "store_id=eq." + storeId();
   // من غير order: بعض الجداول مش فيها created_at وكان بيرجع 400 ويزوّد ضوضاء في الكونسول
-  let rows = await rest(table, { filters, limit: 2000 });
+  // الأصناف بتتقرا من items_view: بترجع سعر الشراء null لغير المصرح لهم (الكاشير)
+  const src = table === "items" ? "items_view" : table;
+  let rows = await rest(src, { filters, limit: 2000 });
   rows = scopeFilter(table, rows);
   cacheSet(table, rows);
   return rows;
