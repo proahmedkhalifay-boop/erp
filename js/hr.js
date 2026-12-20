@@ -138,6 +138,8 @@ async function hrPayroll(body) {
   const month = new Date().toISOString().slice(0, 7);
   body.innerHTML = `<div class="toolbar" style="margin-bottom:10px">
       <label class="field" style="margin:0"><span>الشهر</span><input id="hp-month" type="month" value="${month}"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+        <input type="checkbox" id="hp-auto" checked> خصم السلف تلقائيًا من المرتب</label>
       <button class="btn btn-primary btn-sm" id="hp-prepare">تجهيز المسير</button>
       <button class="btn btn-ghost btn-sm" id="hp-print">طباعة</button>
     </div>
@@ -175,6 +177,14 @@ async function hrPayroll(body) {
     draw();
   };
   body.querySelector("#hp-print").onclick = () => printPage("doc");
+  rpc("api_hr_get", {}).then(cfg => {
+    if (cfg && cfg.ok) body.querySelector("#hp-auto").checked = (cfg.settings || {}).auto_advance_deduct !== false;
+  }).catch(() => {});
+  body.querySelector("#hp-auto").onchange = (e) => {
+    rpc("api_hr_settings", { p: { auto_advance_deduct: e.target.checked } })
+      .then(() => toast(e.target.checked ? "خصم السلف مفعّل" : "خصم السلف متوقف — السلف هتفضل رصيد"))
+      .catch(() => {});
+  };
   draw();
 }
 
