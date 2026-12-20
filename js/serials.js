@@ -93,7 +93,7 @@ async function serialsReceive(after) {
       <p class="muted" style="font-size:12px">السيريال المكرر في نفس المحل بيترفض تلقائيًا، والصنف بيتحول لمتتبع سيريالات.</p>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="sr-save">استلام</button>`
   });
-  m.body.querySelector("#sr-save").onclick = async () => {
+  m.foot.querySelector("#sr-save").onclick = async () => {
     const list = m.body.querySelector("#sr-list").value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
     if (!list.length) { toast("اكتب سيريال واحد على الأقل", "err"); return; }
     try {
@@ -136,7 +136,7 @@ async function pickLineSerials(idx) {
     m.body.querySelector("#ps-count").textContent = count();
     if (count() > need) { c.checked = false; m.body.querySelector("#ps-count").textContent = count(); toast(`المطلوب ${need} بس`, "warn"); }
   });
-  m.body.querySelector("#ps-ok").onclick = () => {
+  m.foot.querySelector("#ps-ok").onclick = () => {
     const picked = [...m.body.querySelectorAll("[data-pick]:checked")].map(c => c.value);
     if (picked.length !== need) { toast(`اختار ${need} سيريال`, "err"); return; }
     CART.lines[idx].serials = picked;

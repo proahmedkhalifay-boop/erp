@@ -92,7 +92,7 @@ function coaForm(acc, rows, body) {
     </div>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="coa-save">حفظ</button>`
   });
-  m.body.querySelector("#coa-save").onclick = async () => {
+  m.foot.querySelector("#coa-save").onclick = async () => {
     const payload = {
       code: m.body.querySelector("#coa-code").value.trim(),
       name: m.body.querySelector("#coa-name").value.trim(),
@@ -190,7 +190,7 @@ async function manualEntry(after) {
   };
   m.body.querySelectorAll("input").forEach(i => i.oninput = calc);
   calc();
-  m.body.querySelector("#me-save").onclick = async () => {
+  m.foot.querySelector("#me-save").onclick = async () => {
     const { d, c } = calc();
     if (Math.abs(d - c) > 0.005) { toast("القيد غير متوازن — المدين لازم يساوي الدائن", "err"); return; }
     const lines = [];
