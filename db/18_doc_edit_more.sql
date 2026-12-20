@@ -97,6 +97,44 @@ begin
     end if;
     return jsonb_build_object('ok', true, 'total', v_total, 'paid', v_paid, 'due', v_due);
 
+  elsif p_type = 'returns' then
+    if not public.can_write_sales() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
+    select * into v_ret from public.returns where id = p_id and store_id = v_store;
+    if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+    if v_ret.status = 'void' then return jsonb_build_object('ok', false, 'error', 'voided', 'message', 'المرتجع ملغي — مش قابل للتعديل'); end if;
+    for v_it in select * from jsonb_array_elements(coalesce(p->'items','[]'::jsonb)) loop
+      select * into v_ri from public.return_items where id = (v_it->>'id')::uuid and return_id = p_id and store_id = v_store;
+      if not found then continue; end if;
+      if v_it ? 'qty' and coalesce((v_it->>'qty')::numeric, -1) >= 0 then
+        v_ri.qty := (v_it->>'qty')::numeric; v_ri.base_qty := v_ri.qty;
+      end if;
+      if v_it ? 'unit_price' and coalesce((v_it->>'unit_price')::numeric, -1) >= 0 then
+        v_ri.unit_price := (v_it->>'unit_price')::numeric;
+      end if;
+      v_ri.total := round(v_ri.qty * v_ri.unit_price, 2);
+      update public.return_items set qty = v_ri.qty, base_qty = v_ri.base_qty, unit_price = v_ri.unit_price, total = v_ri.total where id = v_ri.id;
+    end loop;
+    select coalesce(sum(total),0) into v_sub from public.return_items where return_id = p_id;
+    v_total := round(v_sub, 2);
+    v_period := coalesce(v_ret.period_id, public.open_period(v_store));
+    update public.returns set total = v_total, reason = coalesce(p->>'reason', reason), updated_at = now() where id = p_id;
+    delete from public.stock_moves where store_id = v_store and ref_table = 'returns' and ref_id = p_id;
+    insert into public.stock_moves(store_id, warehouse_id, item_id, unit_id, qty, unit_cost, kind, ref_table, ref_id, period_id, user_id)
+    select v_store, v_ret.warehouse_id, ri.item_id, ri.unit_id,
+           case when v_ret.kind = 'sale' then ri.base_qty else -ri.base_qty end,
+           ri.unit_price,
+           case when v_ret.kind = 'sale' then 'return_in' else 'return_out' end,
+           'returns', p_id, v_period, public.current_user_id()
+    from public.return_items ri where ri.return_id = p_id and ri.store_id = v_store;
+    perform public.recalc_item_stock(v_store);
+    delete from public.cash_movements where store_id = v_store and ref_table = 'returns' and ref_id = p_id;
+    if v_total > 0 then
+      insert into public.cash_movements(store_id, account, kind, amount, ref_table, ref_id, period_id, user_id, note)
+      values (v_store, 'cash', case when v_ret.kind = 'sale' then 'out' else 'in' end, v_total, 'returns', p_id, v_period,
+              public.current_user_id(), case when v_ret.kind = 'sale' then 'مرتجع بيع (بعد تعديل)' else 'مرتجع شراء (بعد تعديل)' end);
+    end if;
+    return jsonb_build_object('ok', true, 'total', v_total);
+
   elsif p_type = 'vouchers' then
     if not public.can_write_sales() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
     select * into v_vou from public.vouchers where id = p_id and store_id = v_store;

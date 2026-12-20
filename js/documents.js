@@ -41,7 +41,7 @@ function renderDocuments(mount) {
           <td>${docBadge(d.status)}${d.status === "void" && d.void_reason ? `<div class="muted" style="font-size:11px">${esc(d.void_reason)}</div>` : ""}</td>
           <td><div class="row-actions">
             <button class="icon-btn" data-open="${i}" title="فتح">${ic("eye")}</button>
-            ${d.status !== "void" && ["sales", "purchases", "vouchers"].includes(d.doc_type) ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
+            ${d.status !== "void" && ["sales", "purchases", "vouchers", "returns"].includes(d.doc_type) ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
             ${d.status !== "void" ? `<button class="icon-btn" data-void="${i}" title="إلغاء">${ic("trash")}</button>` : ""}
           </div></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">مفيش مستندات في الفترة دي</div></td></tr>`;
       rowsEl.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openDoc(docs[+b.dataset.open], run));
@@ -121,6 +121,9 @@ async function editDoc(d, after) {
       sale = (await rest("purchases", { filters: "id=eq." + d.id }))[0] || {};
     } else if (isVoucher) {
       sale = (await rest("vouchers", { filters: "id=eq." + d.id }))[0] || {};
+    } else if (d.doc_type === "returns") {
+      lines = await rest("return_items", { filters: "return_id=eq." + d.id, limit: 200 });
+      sale = (await rest("returns", { filters: "id=eq." + d.id }))[0] || {};
     } else {
       lines = await rest("sale_items", { filters: "sale_id=eq." + d.id, limit: 200 });
       sale = (await rest("sales", { filters: "id=eq." + d.id }))[0] || {};
@@ -182,10 +185,11 @@ async function editDoc(d, after) {
       }))
     };
     try {
-      const r = await rpc("api_doc_update", { p_type: isPurchase ? "purchases" : "sales", p_id: d.id, p: payload });
+      const r = await rpc("api_doc_update", { p_type: isPurchase ? "purchases" : (d.doc_type === "returns" ? "returns" : "sales"), p_id: d.id, p: payload });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التعديل");
       m.close(); toast("تم تعديل الفاتورة وعكس الأثر القديم ✅");
       await refreshAll(["items", "item_stock", "sales", "purchases", "cash_movements"]);
+      if (d.doc_type === "returns") await refreshAll(["returns"]);
       if (after) after();
     } catch (e) { toast(e.message, "err"); }
   };
