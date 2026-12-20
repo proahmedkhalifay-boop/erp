@@ -91,6 +91,47 @@ async function openDoc(d, after) {
       ${d.doc_type === "sales" ? `<button class="btn btn-ghost" data-reprint>إعادة طباعة</button>` : ""}`
   });
 
+  // المرفقات
+  const attWrap = document.createElement("div");
+  attWrap.style.marginTop = "14px";
+  attWrap.innerHTML = `<div class="row-between"><b>المرفقات</b><label class="btn btn-ghost btn-sm" style="cursor:pointer">
+      + إضافة صورة/PDF<input type="file" id="att-file" accept="image/*,application/pdf" style="display:none"></label></div>
+    <div id="att-list" class="muted" style="margin-top:8px">—</div>`;
+  m.body.appendChild(attWrap);
+  const drawAtt = async () => {
+    try {
+      const rows = await rest("doc_attachments", { filters: "store_id=eq." + storeId() + "&doc_id=eq." + d.id, order: "created_at.desc", limit: 20 });
+      attWrap.querySelector("#att-list").innerHTML = rows.length ? rows.map(a =>
+        `<div style="display:flex;gap:8px;align-items:center;margin:4px 0">
+          <a href="${esc(a.data_url || "#")}" target="_blank" rel="noopener" download="${esc(a.filename || "file")}">${esc(a.filename || "ملف")}</a>
+          <span class="muted">${a.byte_size ? Math.round(a.byte_size / 1024) + " ك.ب" : ""}</span>
+          <button class="icon-btn" data-del-att="${esc(a.id)}">🗑️</button></div>`).join("")
+        : "مفيش مرفقات";
+      attWrap.querySelectorAll("[data-del-att]").forEach(b => b.onclick = async () => {
+        try { await rest("doc_attachments", { method: "DELETE", filters: "id=eq." + b.dataset.delAtt }); drawAtt(); }
+        catch (e) { toast(e.message, "err"); }
+      });
+    } catch (e) { attWrap.querySelector("#att-list").textContent = "محتاج نت لعرض المرفقات"; }
+  };
+  attWrap.querySelector("#att-file").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (f.size > 1500000) { toast("الحد الأقصى ١.٥ ميجا", "err"); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        await rest("doc_attachments", { method: "POST", body: {
+          store_id: storeId(), doc_table: d.doc_type, doc_id: d.id,
+          filename: f.name, mime_type: f.type, byte_size: f.size, data_url: reader.result
+        }, prefer: "return=representation" });
+        toast("المرفق اتضاف ✅");
+        drawAtt();
+      } catch (err) { toast(err.message, "err"); }
+    };
+    reader.readAsDataURL(f);
+  };
+  drawAtt();
+
   m.body.querySelectorAll("[data-voidline]").forEach(b => b.onclick = async () => {
     const reason = prompt("سبب إلغاء البند:");
     if (!reason) return;

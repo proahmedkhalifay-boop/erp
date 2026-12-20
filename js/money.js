@@ -147,3 +147,74 @@ async function renderAccounts(mount) {
 
   await load();
 }
+
+/* مصروفات متكررة */
+async function renderRecurring(mount) {
+  const accs = (cacheGet("accounts") || []).filter(a => a.active !== false);
+  mount.innerHTML = `<div class="panel">
+      <div class="panel-head"><h3>المصروفات المتكررة</h3><div class="spacer"></div>
+        <button class="btn btn-ghost btn-sm" id="rc-run">تسجيل المستحق الآن</button>
+        <button class="btn btn-primary btn-sm" id="rc-add">+ مصروف متكرر</button></div>
+      <div class="panel-body" style="padding:16px">
+        <p class="muted">إيجار/كهربا/مرتبات: بيتسجل تلقائيًا كحركة صرف في الخزينة أول مرة تفتح فيها النظام في الشهر بعد يوم الاستحقاق.</p>
+        <div id="rc-body"><p class="muted">بيدوّر…</p></div>
+      </div></div>`;
+  const load = async () => {
+    try {
+      const rows = await rest("recurring_expenses", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 100 });
+      const box = mount.querySelector("#rc-body");
+      box.innerHTML = rows.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>الاسم</th><th>المبلغ</th><th>الخزينة</th><th>يوم الشهر</th><th>آخر تسجيل</th><th>الحالة</th><th></th></tr></thead>
+          <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}">
+            <td>${esc(r.name)}</td><td>${money(r.amount)}</td>
+            <td>${esc((accs.find(a => a.id === r.account_id) || {}).name || "—")}</td>
+            <td>${num(r.day_of_month, 0)}</td><td>${esc(r.last_generated || "—")}</td>
+            <td>${r.active !== false ? '<span class="badge badge-green">مفعّل</span>' : '<span class="badge badge-gray">موقوف</span>'}</td>
+            <td><button class="icon-btn" data-toggle>${r.active !== false ? "⏸️" : "▶️"}</button>
+                <button class="icon-btn" data-del>🗑️</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">مفيش مصروفات متكررة</div>`;
+      box.querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
+        const tr = b.closest("tr");
+        const row = rows.find(r => r.id === tr.dataset.id);
+        await rest("recurring_expenses", { method: "PATCH", filters: "id=eq." + row.id, body: { active: !(row.active !== false) } });
+        load();
+      });
+      box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+        if (!confirm("حذف المصروف المتكرر؟")) return;
+        await rest("recurring_expenses", { method: "DELETE", filters: "id=eq." + b.closest("tr").dataset.id });
+        load();
+      });
+    } catch (e) { mount.querySelector("#rc-body").innerHTML = `<div class="alert alert-amber">محتاج نت</div>`; }
+  };
+  mount.querySelector("#rc-add").onclick = () => {
+    const m = modal({
+      title: "مصروف متكرر",
+      body: `<label class="field"><span>الاسم</span><input id="rc-name" placeholder="إيجار المحل"></label>
+        <div class="grid3">
+          <label class="field"><span>المبلغ</span><input id="rc-amount" type="number" step="0.01" value="0"></label>
+          <label class="field"><span>الخزينة</span><select id="rc-acc">${accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
+          <label class="field"><span>يوم الشهر</span><input id="rc-day" type="number" min="1" max="28" value="1"></label>
+        </div>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-go>حفظ</button>`
+    });
+    m.foot.querySelector("[data-go]").onclick = async () => {
+      const name = m.body.querySelector("#rc-name").value.trim();
+      if (!name) { toast("اكتب الاسم", "err"); return; }
+      await rest("recurring_expenses", { method: "POST", body: {
+        store_id: storeId(), name, amount: Number(m.body.querySelector("#rc-amount").value || 0),
+        account_id: m.body.querySelector("#rc-acc").value || null,
+        day_of_month: Number(m.body.querySelector("#rc-day").value || 1), active: true
+      }, prefer: "return=representation" });
+      m.close(); toast("اتضاف ✅"); load();
+    };
+  };
+  mount.querySelector("#rc-run").onclick = async () => {
+    try {
+      const r = await rpc("api_recurring_run", {});
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التسجيل");
+      toast(r.created ? "اتسجل " + r.created + " مصروف ✅" : "مفيش مصروفات مستحقة", r.created ? "ok" : "warn");
+      load();
+    } catch (e) { toast(e.message, "err"); }
+  };
+  load();
+}

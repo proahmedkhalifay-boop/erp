@@ -23,6 +23,7 @@ const NAV = [
   { id: "units", label: "الوحدات", icon: "scale", roles: ["super_admin","store_manager"] },
   { group: "الحسابات والتقارير" },
   { id: "accounts", label: "الحسابات والسندات", icon: "wallet", roles: ["super_admin","store_manager","cashier","accountant"] },
+  { id: "recurring", label: "مصروفات متكررة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "reports", label: "التقارير", icon: "chart", roles: ["super_admin","store_manager","accountant"] },
   { id: "periods", label: "الفترات المالية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
@@ -80,7 +81,7 @@ const NAV_PERM = {
   pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  periods: "reports.view", documents: "docs.edit", prices: "items.price", transfers: "stocktake.do", audit: "reports.view"
+  periods: "reports.view", documents: "docs.edit", prices: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers"
 };
 
 function can(perm) {
@@ -190,6 +191,7 @@ function route() {
   if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
   if (key === "stocktake") return renderStocktake(page);
   if (key === "cash") return renderCash(page);
+  if (key === "recurring") return renderRecurring(page);
   if (key === "reports") return param ? renderReportDetail(page, param) : renderReportsHub(page);
   if (key === "periods") return renderPeriods(page);
   if (key === "items") { renderItems(page); if (param) openItem(param, () => route()); return; }
