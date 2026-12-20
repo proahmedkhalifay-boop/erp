@@ -12,8 +12,8 @@ function renderDocuments(mount) {
   mount.innerHTML = `
     <div class="panel"><div class="panel-head"><h3>${ic("folder")} المستندات</h3>
       <div class="spacer"></div><div class="toolbar">
-        <label class="field" style="margin:0"><span>من</span><input id="doc-from" type="date" value="${r0.from}"></label>
-        <label class="field" style="margin:0"><span>إلى</span><input id="doc-to" type="date" value="${r0.to}"></label>
+        <label class="field" style="margin:0"><span>من</span><input id="doc-from" type="date" lang="ar-EG" value="${r0.from}"></label>
+        <label class="field" style="margin:0"><span>إلى</span><input id="doc-to" type="date" lang="ar-EG" value="${r0.to}"></label>
         <select id="doc-type" style="min-width:150px">${DOC_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
         <input id="doc-q" placeholder="رقم الفاتورة / السند / الجهة" style="min-width:200px">
         <button class="btn btn-primary btn-sm" id="doc-run">تشغيل</button>

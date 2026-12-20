@@ -184,8 +184,8 @@ async function renderJournal(body) {
   const today = new Date().toLocaleDateString("en-CA");
   const from = new Date(Date.now() - 30 * 864e5).toLocaleDateString("en-CA");
   body.innerHTML = `<div class="toolbar" style="margin-bottom:10px">
-      <label class="field" style="margin:0"><span>من</span><input id="jv-from" type="date" value="${from}"></label>
-      <label class="field" style="margin:0"><span>إلى</span><input id="jv-to" type="date" value="${today}"></label>
+      <label class="field" style="margin:0"><span>من</span><input id="jv-from" type="date" lang="ar-EG" value="${from}"></label>
+      <label class="field" style="margin:0"><span>إلى</span><input id="jv-to" type="date" lang="ar-EG" value="${today}"></label>
       <button class="btn btn-primary btn-sm" id="jv-run">تشغيل</button>
       ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-add">+ قيد يدوي</button>` : ""}
       ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-backfill">ترحيل قيود المستندات الناقصة</button>` : ""}
@@ -249,7 +249,7 @@ async function manualEntry(after) {
     title: "قيد يدوي",
     wide: true,
     body: `<div class="grid2" style="margin-bottom:10px">
-        <label class="field"><span>التاريخ</span><input id="me-date" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label>
+        <label class="field"><span>التاريخ</span><input id="me-date" type="date" lang="ar-EG" value="${new Date().toLocaleDateString("en-CA")}"></label>
         <label class="field"><span>البيان</span><input id="me-memo" placeholder="مثال: رصيد افتتاحي / تسوية"></label>
       </div>
       <div class="table-wrap" style="max-height:none"><table id="me-table">
@@ -294,8 +294,8 @@ async function renderTrialBalance(body) {
   const from = new Date(new Date().getFullYear(), 0, 1).toLocaleDateString("en-CA");
   const to = new Date().toLocaleDateString("en-CA");
   body.innerHTML = `<div class="toolbar" style="margin-bottom:10px">
-      <label class="field" style="margin:0"><span>من</span><input id="tb-from" type="date" value="${from}"></label>
-      <label class="field" style="margin:0"><span>إلى</span><input id="tb-to" type="date" value="${to}"></label>
+      <label class="field" style="margin:0"><span>من</span><input id="tb-from" type="date" lang="ar-EG" value="${from}"></label>
+      <label class="field" style="margin:0"><span>إلى</span><input id="tb-to" type="date" lang="ar-EG" value="${to}"></label>
       <button class="btn btn-primary btn-sm" id="tb-run">تشغيل</button>
       <button class="btn btn-ghost btn-sm" id="tb-print">طباعة</button>
     </div><div id="tb-out"><div class="empty">جارٍ التحميل…</div></div>`;
@@ -324,7 +324,7 @@ async function renderTrialBalance(body) {
 /* ============ المركز المالي ============ */
 async function renderBalanceSheet(body) {
   body.innerHTML = `<div class="toolbar" style="margin-bottom:10px">
-      <label class="field" style="margin:0"><span>كما في</span><input id="bs-asof" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label>
+      <label class="field" style="margin:0"><span>كما في</span><input id="bs-asof" type="date" lang="ar-EG" value="${new Date().toLocaleDateString("en-CA")}"></label>
       <button class="btn btn-primary btn-sm" id="bs-run">تشغيل</button>
       <button class="btn btn-ghost btn-sm" id="bs-print">طباعة</button>
     </div><div id="bs-out"><div class="empty">جارٍ التحميل…</div></div>`;

@@ -83,10 +83,10 @@ function openPOCreate(mount, existing) {
           ${sups.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select></label>
         <label class="field"><span>المخزن</span><select id="po-wh">
           ${whs.map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
-        <label class="field"><span>تاريخ الأمر</span><input id="po-date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+        <label class="field"><span>تاريخ الأمر</span><input id="po-date" type="date" lang="ar-EG" value="${new Date().toISOString().slice(0, 10)}"></label>
       </div>
       <div class="grid2">
-        <label class="field"><span>تاريخ متوقع للاستلام</span><input id="po-exp" type="date"></label>
+        <label class="field"><span>تاريخ متوقع للاستلام</span><input id="po-exp" type="date" lang="ar-EG"></label>
         <label class="field"><span>ملاحظات</span><input id="po-notes" placeholder="اختياري"></label>
       </div>
       <div class="panel" style="margin-top:12px"><div class="panel-body" style="padding:12px">
@@ -178,7 +178,7 @@ async function openPOReceive(poId, mount) {
             <td><input type="number" step="0.001" data-dmg value="0" style="width:90px"></td>
             <td>${money(l.unit_price)}</td>
             <td>${it.track_expiry ? `<input data-batch placeholder="باتش" style="width:80px" dir="ltr">
-                <input data-expiry type="date" style="width:130px">` : `<span class="muted">—</span>`}</td></tr>`;
+                <input data-expiry type="date" lang="ar-EG" style="width:130px">` : `<span class="muted">—</span>`}</td></tr>`;
         }).join("")}</tbody></table></div>
       <label class="field" style="margin-top:10px"><span>المدفوع للمورد الآن (اختياري)</span><input id="po-paid" type="number" step="0.01" value="0"></label>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-go>استلام وترحيل الفاتورة</button>`

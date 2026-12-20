@@ -124,8 +124,8 @@ function sdEditor(mount, kind, doc, lines, after) {
         <label class="field"><span>المخزن</span><select id="sd-wh">
           ${whs.map(w => `<option value="${esc(w.id)}" ${((doc && doc.warehouse_id === w.id) || (!doc && S.warehouseId === w.id)) ? "selected" : ""}>${esc(w.name)}</option>`).join("")}
         </select></label>
-        <label class="field"><span>التاريخ</span><input id="sd-date" type="date" value="${esc(doc && doc.doc_date ? String(doc.doc_date).slice(0, 10) : today())}"></label>
-        ${kind === "quote" ? `<label class="field"><span>صالح لحد</span><input id="sd-until" type="date" value="${esc(doc && doc.valid_until ? String(doc.valid_until).slice(0, 10) : "")}"></label>` : ""}
+        <label class="field"><span>التاريخ</span><input id="sd-date" type="date" lang="ar-EG" value="${esc(doc && doc.doc_date ? String(doc.doc_date).slice(0, 10) : today())}"></label>
+        ${kind === "quote" ? `<label class="field"><span>صالح لحد</span><input id="sd-until" type="date" lang="ar-EG" value="${esc(doc && doc.valid_until ? String(doc.valid_until).slice(0, 10) : "")}"></label>` : ""}
       </div>
       <div class="grid3" style="align-items:end;margin-top:10px">
         <label class="field" style="grid-column:span 2"><span>الصنف</span><select id="sd-item">

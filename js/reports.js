@@ -189,8 +189,8 @@ async function renderReportDetail(mount, key) {
       <button class="btn btn-ghost btn-sm" id="rep-back">→ كل التقارير</button>
       <div class="spacer"></div>
       <div class="toolbar">
-        ${def.range ? `<label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" value="${r0.from}"></label>
-        <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" value="${r0.to}"></label>` : ""}
+        ${def.range ? `<label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" lang="ar-EG" value="${r0.from}"></label>
+        <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" lang="ar-EG" value="${r0.to}"></label>` : ""}
         ${def.needsItem ? `<select id="rep-item" style="min-width:200px">${cacheGet("items").map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>` : ""}
         <button class="btn btn-primary btn-sm" id="rep-run">تشغيل</button>
         ${def.range ? `<button class="btn btn-ghost btn-sm" id="rep-compare">مقارنة بالفترة السابقة</button>` : ""}

@@ -70,7 +70,7 @@ function assetForm(after) {
         <label class="field"><span>اسم الأصل *</span><input id="as-name" placeholder="مثال: ثلاجة عرض"></label>
         <label class="field"><span>كود</span><input id="as-code" dir="ltr"></label>
         <label class="field"><span>التصنيف</span><input id="as-cat" placeholder="أجهزة / أثاث / سيارات"></label>
-        <label class="field"><span>تاريخ الشراء</span><input id="as-date" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label>
+        <label class="field"><span>تاريخ الشراء</span><input id="as-date" type="date" lang="ar-EG" value="${new Date().toLocaleDateString("en-CA")}"></label>
         <label class="field"><span>التكلفة *</span><input id="as-cost" type="number" step="0.01" value="0"></label>
         <label class="field"><span>قيمة الإنقاذ</span><input id="as-salvage" type="number" step="0.01" value="0"></label>
         <label class="field"><span>العمر (شهور)</span><input id="as-life" type="number" value="60"></label>

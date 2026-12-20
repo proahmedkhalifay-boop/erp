@@ -496,3 +496,8 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 /* قائمة الباقة في نموذج المحل */
 .field select{direction:rtl;text-align:right;min-height:44px}
 .field small.muted{display:block;margin-top:4px}
+
+/* خانات التاريخ: اتجاه صح في العربية (يوم/شهر/سنة) */
+input[type="date"],input[type="month"],input[type="time"]{direction:rtl;text-align:right}
+input[type="date"]::-webkit-calendar-picker-indicator{direction:ltr;margin-inline-start:0;margin-inline-end:auto;opacity:.7;cursor:pointer}
+input[type="date"]::-webkit-datetime-edit{text-align:right}

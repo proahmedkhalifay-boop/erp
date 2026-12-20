@@ -192,8 +192,8 @@ async function renderReports(mount) {
     : to.slice(0, 8) + "01";
   mount.innerHTML = `<div class="panel"><div class="panel-head">
       <h3>${ic("chart")} التقارير</h3><div class="spacer"></div>
-      <label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" value="${esc(from)}"></label>
-      <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" value="${esc(to)}"></label>
+      <label class="field" style="margin:0"><span>من</span><input id="rep-from" type="date" lang="ar-EG" value="${esc(from)}"></label>
+      <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" lang="ar-EG" value="${esc(to)}"></label>
       <button class="btn btn-primary btn-sm" id="rep-run">تشغيل</button></div>
       <div class="tabs" id="rep-tabs">
         <button class="tab active" data-t="sales">المبيعات</button>

@@ -230,8 +230,8 @@ async function renderBankRecon(mount) {
         <span class="muted">قارن كشف البنك بحركات الخزينة البنكية وعلّم المتطابق</span></div>
       <div class="panel-body" style="padding:16px">
         <div class="grid3">
-          <label class="field"><span>من تاريخ</span><input id="br-from" type="date" value="${monthStart}"></label>
-          <label class="field"><span>إلى تاريخ</span><input id="br-to" type="date" value="${today}"></label>
+          <label class="field"><span>من تاريخ</span><input id="br-from" type="date" lang="ar-EG" value="${monthStart}"></label>
+          <label class="field"><span>إلى تاريخ</span><input id="br-to" type="date" lang="ar-EG" value="${today}"></label>
           <label class="field"><span>رصيد كشف البنك (اختياري)</span><input id="br-stmt" type="number" step="0.01" placeholder="0.00"></label>
         </div>
         <div id="br-sum" class="grid3" style="margin:10px 0"></div>

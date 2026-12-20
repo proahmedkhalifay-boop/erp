@@ -227,7 +227,14 @@ async function openStoreForm(after) {
           ${plans.length ? plans.map(p => `<option value="${esc(p.id)}" ${defPlan && p.id === defPlan.id ? "selected" : ""}>${esc(p.name)} — ${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("") : `<option value="">مفيش باقات — كلّم الإدارة</option>`}
         </select>
         <small id="plan-hint" class="muted" style="font-size:11px;line-height:1.5">${esc(planDesc(defPlan))}</small></label>
-        <label class="field"><span>ينتهي في</span><input data-k="subscription_end" type="date"></label>
+        <label class="field"><span>ينتهي في</span>
+          <input data-k="subscription_end" type="date" lang="ar-EG">
+          <div class="row-actions" style="margin-top:6px;gap:6px">
+            <button type="button" class="btn btn-ghost btn-sm" data-addmon="1">+ شهر</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-addmon="3">+ ٣ شهور</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-addmon="12">+ سنة</button>
+          </div>
+        </label>
       </div>
       <div class="alert alert-green">هيتعمل للمحل تلقائيًا: إعداداته + شجرة حسابات جاهزة (٣٠ حساب) + خزينة رئيسية + حسابات الشيكات + مخزن رئيسي + وحدات أساسية + مدير محل.</div>
       <div class="grid2">
@@ -236,6 +243,14 @@ async function openStoreForm(after) {
       </div>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>إنشاء المحل</button>`
   });
+  const endInp = m.body.querySelector('[data-k="subscription_end"]');
+  if (endInp) {
+    m.body.querySelectorAll("[data-addmon]").forEach(b => b.onclick = () => {
+      const base = endInp.value ? new Date(endInp.value + "T00:00:00") : new Date();
+      base.setMonth(base.getMonth() + Number(b.dataset.addmon));
+      endInp.value = base.toLocaleDateString("en-CA");
+    });
+  }
   const planSel = m.body.querySelector('[data-k="plan_id"]');
   const planHint = m.body.querySelector("#plan-hint");
   if (planSel && planHint) {

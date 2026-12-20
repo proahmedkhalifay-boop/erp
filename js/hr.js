@@ -55,7 +55,7 @@ function hrEmployeeForm(e, after) {
         <label class="field"><span>كود</span><input id="he-code" dir="ltr" value="${esc(e ? e.code || "" : "")}"></label>
         <label class="field"><span>الوظيفة</span><input id="he-pos" value="${esc(e ? e.position || "" : "")}"></label>
         <label class="field"><span>التليفون</span><input id="he-phone" dir="ltr" value="${esc(e ? e.phone || "" : "")}"></label>
-        <label class="field"><span>تاريخ التعيين</span><input id="he-date" type="date" value="${esc(e ? e.hire_date || "" : new Date().toLocaleDateString("en-CA"))}"></label>
+        <label class="field"><span>تاريخ التعيين</span><input id="he-date" type="date" lang="ar-EG" value="${esc(e ? e.hire_date || "" : new Date().toLocaleDateString("en-CA"))}"></label>
         <label class="field"><span>نوع المرتب</span><select id="he-type">
           ${[["daily","يومي"],["weekly","أسبوعي"],["monthly","شهري"]].map(([k,v]) => `<option value="${k}" ${e && e.salary_type === k ? "selected" : ""}>${v}</option>`).join("")}
         </select></label>
@@ -95,7 +95,7 @@ async function hrAttendance(body) {
   const first = today.slice(0, 8) + "01";
   body.innerHTML = `<div class="toolbar" style="margin-bottom:10px">
       <label class="field" style="margin:0"><span>الموظف</span><select id="ha-emp">${emps.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}</select></label>
-      <label class="field" style="margin:0"><span>اليوم</span><input id="ha-day" type="date" value="${today}"></label>
+      <label class="field" style="margin:0"><span>اليوم</span><input id="ha-day" type="date" lang="ar-EG" value="${today}"></label>
       <label class="field" style="margin:0"><span>الحالة</span><select id="ha-status">
         <option value="present">حاضر</option><option value="absent">غايب</option></select></label>
       <button class="btn btn-primary btn-sm" id="ha-save">تسجيل</button>

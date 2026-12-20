@@ -45,7 +45,7 @@ function renderInvoiceScreen(mount, kind) {
             <select id="inv-wh">${cacheGet("warehouses").map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
           <label class="field"><span>الخزينة / البنك</span>
             <select id="inv-acc">${accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
-          <label class="field"><span>تاريخ المستند</span><input id="inv-date" type="date" value="${today()}"></label>
+          <label class="field"><span>تاريخ المستند</span><input id="inv-date" type="date" lang="ar-EG" value="${today()}"></label>
           <label class="field"><span>القسم</span>
             <select id="inv-cat"><option value="">كل الأقسام</option>${cacheGet("categories").map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
           <label class="field"><span>${isReturn ? "سبب المرتجع" : "ملاحظات"}</span><input id="inv-reason"></label>

@@ -97,7 +97,7 @@ function chequeForm(direction, afterDone) {
             ${parties.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
         <label class="field"><span>اسم الطرف (لو مش في القائمة)</span><input id="chq-name"></label>
         <label class="field"><span>المبلغ *</span><input id="chq-amount" type="number" step="0.01" placeholder="0.00"></label>
-        <label class="field"><span>تاريخ الاستحقاق</span><input id="chq-due" type="date" value="${today()}"></label>
+        <label class="field"><span>تاريخ الاستحقاق</span><input id="chq-due" type="date" lang="ar-EG" value="${today()}"></label>
         <label class="field"><span>${direction === "in" ? "يُحصّل في" : "يُصرف من"}</span>
           <select id="chq-acc">${accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
         <label class="field"><span>ملاحظات</span><input id="chq-notes"></label>

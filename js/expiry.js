@@ -55,7 +55,7 @@ function openBatchAdd(mount) {
         <label class="field"><span>الصنف</span><select id="bt-item">${items.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select></label>
         <label class="field"><span>المخزن</span><select id="bt-wh">${whs.map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
         <label class="field"><span>رقم الباتش</span><input id="bt-no" dir="ltr" placeholder="B-001"></label>
-        <label class="field"><span>تاريخ الصلاحية</span><input id="bt-exp" type="date"></label>
+        <label class="field"><span>تاريخ الصلاحية</span><input id="bt-exp" type="date" lang="ar-EG"></label>
         <label class="field"><span>الكمية</span><input id="bt-qty" type="number" step="0.001" value="0"></label>
         <label class="field"><span>سعر التكلفة</span><input id="bt-cost" type="number" step="0.01" value="0"></label>
       </div>
