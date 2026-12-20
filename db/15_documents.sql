@@ -60,7 +60,8 @@ begin
     from public.purchases p left join public.suppliers sp on sp.id = p.supplier_id
     where p.store_id = v_store and p.purchase_date::date between p_from and p_to
     union all
-    select 'returns', case when r.kind = 'sale' then 'مرتجع بيع' else 'مرتجع شراء' end, r.id, r.return_no, r.return_date,
+    select 'returns', case when r.kind = 'sale' then 'مرتجع بيع' else 'مرتجع شراء' end, r.id,
+           'RET-' || upper(substr(r.id::text, 1, 6)), r.return_date,
            coalesce(case when r.kind = 'sale' then (select c2.name from public.customers c2 where c2.id = r.party_id)
                          else (select sp2.name from public.suppliers sp2 where sp2.id = r.party_id) end, '—'),
            r.total, r.status, r.void_reason
