@@ -161,10 +161,14 @@ function sdEditor(mount, kind, doc, lines, after) {
   };
 
   const unitSel = m.body.querySelector("#sd-unit");
-  const fillUnits = () => {
+  const fillUnits = async () => {
     if (!unitSel) return;
     const id = m.body.querySelector("#sd-item").value;
-    const us = (cacheGet("item_units") || []).filter(u => u.item_id === id);
+    let us = (cacheGet("item_units") || []).filter(u => u.item_id === id);
+    if (!us.length) {
+      try { us = await rest("item_units", { filters: "item_id=eq." + id }); } catch (e) { us = []; }
+      if (us.length && S.cache) { S.cache.item_units = (S.cache.item_units || []).concat(us.filter(x => !(S.cache.item_units || []).some(y => y.id === x.id))); }
+    }
     unitSel.innerHTML = us.length
       ? us.map(u => `<option value="${esc(u.id)}">${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""}</option>`).join("")
       : `<option value="">الوحدة الأساسية</option>`;

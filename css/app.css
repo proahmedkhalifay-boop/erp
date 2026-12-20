@@ -517,3 +517,11 @@ input[type="date"]::-webkit-datetime-edit{text-align:right}
   .row-actions{flex-wrap:wrap}
   .panel-head .spacer{display:none}
 }
+
+/* كروت الوحدات */
+.units-cards{display:grid;gap:10px}
+.unit-card{border:1.5px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+.uc-head{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px}
+.uc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px}
+.uc-grid div{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.uc-grid .muted{font-size:11px}

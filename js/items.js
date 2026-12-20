@@ -238,19 +238,21 @@ function renderItemUnits(mount, item, redraw) {
       الوحدة الأساسية: <b>${esc(baseName)}</b>
       ${other.length ? " — " + other.map(u => "١ " + esc(refName("units", u.unit_id)) + " = " + num(u.factor, 3) + " " + esc(baseName)).join(" · ") : ""}
     </div>
-    <div class="table-wrap"><table><thead><tr>
-      <th>الوحدة</th><th>المعامل</th><th>سعر بيع</th><th>سعر شراء</th><th>أساسية</th><th>افتراضية للبيع</th><th></th>
-    </tr></thead><tbody>
-      ${list.length ? list.map(u => `<tr data-id="${esc(u.id)}">
-        <td><b>${esc(refName("units", u.unit_id))}</b></td>
-        <td>${num(u.factor, 4)}</td>
-        <td>${u.sale_price == null ? "—" : money(u.sale_price)}</td>
-        <td>${u.purchase_price == null ? "—" : money(u.purchase_price)}</td>
-        <td>${u.is_base ? '<span class="badge badge-green">أساسية</span>' : `<button class="btn btn-ghost btn-sm" data-setbase="${esc(u.id)}">تعيين أساسية</button>`}</td>
-        <td>${u.is_default_sale ? "✔" : ""}</td>
-        <td><button class="icon-btn" data-del>${ic("trash", 14)}</button></td></tr>`).join("")
-        : `<tr><td colspan="7"><div class="empty">مفيش وحدات — أضف الوحدة الأساسية الأول</div></td></tr>`}
-    </tbody></table></div>
+    <div class="units-cards">
+      ${list.length ? list.map(u => `<div class="unit-card" data-id="${esc(u.id)}">
+        <div class="uc-head"><b>${esc(refName("units", u.unit_id))}</b>
+          ${u.is_base ? '<span class="badge badge-green">أساسية</span>' : `<button class="btn btn-ghost btn-sm" data-setbase="${esc(u.id)}">تعيين أساسية</button>`}
+        </div>
+        <div class="uc-grid">
+          <div><span class="muted">المعامل</span><b>${num(u.factor, 4)}</b></div>
+          <div><span class="muted">سعر البيع</span><b>${u.sale_price == null ? "—" : money(u.sale_price)}</b></div>
+          <div><span class="muted">سعر الشراء</span><b>${u.purchase_price == null ? "—" : money(u.purchase_price)}</b></div>
+          <div><span class="muted">افتراضية للبيع</span><b>${u.is_default_sale ? "✔" : "—"}</b></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-del>${ic("trash", 14)} حذف</button>
+      </div>`).join("")
+        : `<div class="empty">مفيش وحدات — أضف الوحدة الأساسية الأول</div>`}
+    </div>
 
     <div class="grid3" style="margin-top:12px">
       <label class="field"><span>اسم الوحدة (اكتبه أو اختار من المستخدم قبل كده)</span>

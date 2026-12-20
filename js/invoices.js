@@ -114,6 +114,17 @@ function renderInvoiceScreen(mount, kind) {
     else if (suggest.querySelector("[data-add]")) suggest.querySelector("[data-add]").click();
   };
 
+  // إضافة سريعة للعميل/المورد والمخزن
+  try {
+    const partySel = mount.querySelector("#inv-party");
+    addQuickBtn(partySel, isPurchase || kind === "return_purchase" ? "suppliers" : "customers", (row) => {
+      if (isPurchase || kind === "return_purchase") INV.supplierId = row.id; else INV.customerId = row.id;
+    });
+    addQuickBtn(mount.querySelector("#inv-wh"), "warehouses");
+    const catSel = mount.querySelector("#inv-cat");
+    if (catSel) addQuickBtn(catSel, "categories", () => { drawInv(); });
+  } catch (e) {}
+
   mount.querySelector("#inv-party").onchange = (e) => {
     if (isPurchase || kind === "return_purchase") INV.supplierId = e.target.value || null;
     else INV.customerId = e.target.value || null;

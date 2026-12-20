@@ -17,6 +17,7 @@ function fieldInput(f, value) {
       <select data-k="${f.key}"><option value="">— بدون —</option>${rows.map(r =>
         `<option value="${esc(r.id)}" ${String(v) === String(r.id) ? "selected" : ""}>${esc(r[f.refLabel] || r.name || r.id)}</option>`).join("")}</select></label>`;
   }
+  /* ملاحظة: زر الإضافة السريعة بيتضاف بعد بناء النموذج عن طريق wireQuickAdds */
   if (f.type === "textarea") {
     return `<label class="field"><span>${esc(f.label)}</span><textarea data-k="${f.key}" rows="2"
       style="width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;font-family:inherit">${esc(v)}</textarea></label>`;
@@ -114,6 +115,7 @@ function openForm(key, row, after) {
     footer: `<button class="btn btn-ghost" data-cancel>إلغاء</button>
              <button class="btn btn-primary" data-save>حفظ</button>`
   });
+  wireQuickAdds(m.body, ent.fields);
   m.foot.querySelector("[data-cancel]").onclick = m.close;
   m.foot.querySelector("[data-save]").onclick = async () => {
     const vals = formValues(m.body, ent.fields);
@@ -125,4 +127,13 @@ function openForm(key, row, after) {
       if (after) after(); else route();
     } catch (e) { toast(e.message, "err"); }
   };
+}
+
+/* ربط أزرار الإضافة السريعة بحقول الاختيار في أي نموذج */
+function wireQuickAdds(scope, fields) {
+  (fields || []).forEach(f => {
+    if (f.type !== "ref") return;
+    const el = scope.querySelector(`[data-k="${f.key}"]`);
+    if (el) addQuickBtn(el, f.ref);
+  });
 }

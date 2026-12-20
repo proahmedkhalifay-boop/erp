@@ -350,3 +350,68 @@ function unitBreakdown(itemId, baseQty) {
   const head = num(qty, 3) + " " + baseName;
   return parts.length > 1 ? head + " = " + parts.join(" + ") : head;
 }
+
+/* ===== إضافة سريعة للبيانات الأساسية من أي شاشة ===== */
+const QUICK_ADD = {
+  categories: { title: "قسم جديد", table: "categories", fields: [["name", "اسم القسم", "text", true]] },
+  units: { title: "وحدة جديدة", table: "units", fields: [["name", "اسم الوحدة", "text", true], ["symbol", "الرمز", "text", false]] },
+  warehouses: { title: "مخزن جديد", table: "warehouses", fields: [["name", "اسم المخزن", "text", true]] },
+  customers: { title: "عميل جديد", table: "customers", fields: [["name", "اسم العميل", "text", true], ["phone", "تليفون", "text", false], ["credit_limit", "حد الائتمان", "number", false]] },
+  suppliers: { title: "مورد جديد", table: "suppliers", fields: [["name", "اسم المورد", "text", true], ["phone", "تليفون", "text", false]] },
+  items: { title: "صنف جديد", table: "items", fields: [["name", "اسم الصنف", "text", true], ["sale_price", "سعر البيع", "number", false], ["purchase_price", "سعر الشراء", "number", false]] }
+};
+
+function quickAdd(table, after) {
+  const cfg = QUICK_ADD[table];
+  if (!cfg) { toast("النوع ده مش مدعوم للإضافة السريعة", "err"); return; }
+  const m = modal({
+    title: cfg.title,
+    body: cfg.fields.map(f => `<label class="field"><span>${esc(f[1])}${f[3] ? " *" : ""}</span>
+        <input data-qk="${esc(f[0])}" type="${f[2]}" ${f[2] === "number" ? 'step="0.01"' : ""}></label>`).join("")
+      + `<small class="muted">هيتضاف للمحل الحالي ويظهر في كل الشاشات على طول${navigator.onLine === false ? " — وهيترفع لما النت يرجع" : ""}.</small>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ</button>`
+  });
+  m.foot.querySelector("[data-save]").onclick = async () => {
+    const row = {};
+    let missing = false;
+    cfg.fields.forEach(f => {
+      const el = m.body.querySelector(`[data-qk="${f[0]}"]`);
+      const v = el ? el.value.trim() : "";
+      if (f[3] && !v) missing = true;
+      row[f[0]] = f[2] === "number" ? (v ? Number(v) : 0) : (v || null);
+    });
+    if (missing) { toast("اكمل الحقول المطلوبة", "err"); return; }
+    try {
+      const saved = await saveRow(cfg.table, row, true);
+      m.close();
+      toast("اتضاف ✅");
+      await refreshAll([cfg.table]).catch(() => {});
+      if (after) after(saved);
+    } catch (e) {
+      const msg = String(e.message || "");
+      toast(/duplicate|unique/i.test(msg) ? "الاسم ده موجود بالفعل — اختار اسم تاني" : msg, "err");
+    }
+  };
+}
+
+/* زر + جنب أي قائمة اختيار */
+function addQuickBtn(selectEl, table, afterPick) {
+  if (!selectEl || !selectEl.parentNode) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-ghost btn-sm";
+  btn.textContent = "+";
+  btn.title = "إضافة سريعة";
+  btn.style.cssText = "margin-inline-start:6px;padding:4px 9px;font-weight:700";
+  btn.onclick = () => quickAdd(table, (row) => {
+    if (row && row.id) {
+      const opt = document.createElement("option");
+      opt.value = row.id;
+      opt.textContent = row.name;
+      selectEl.appendChild(opt);
+      selectEl.value = row.id;
+    }
+    if (afterPick) afterPick(row);
+  });
+  selectEl.parentNode.appendChild(btn);
+}
