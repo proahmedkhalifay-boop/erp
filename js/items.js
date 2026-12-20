@@ -206,29 +206,41 @@ function renderBarcodes(mount, item, redraw) {
 }
 
 function renderItemUnits(mount, item, redraw) {
-  const list = cacheGet("item_units").filter(u => u.item_id === item.id);
-  const units = cacheGet("units");
+  const list = (cacheGet("item_units") || []).filter(u => u.item_id === item.id);
+  const units = cacheGet("units") || [];
+  const base = list.find(u => u.is_base) || list[0];
+  const baseName = base ? refName("units", base.unit_id) : "—";
+  const other = list.filter(u => u.id !== (base && base.id)).sort((a, b) => Number(a.factor) - Number(b.factor));
+
   mount.innerHTML = `
-    <div class="alert alert-green">المعامل = كام من الوحدة الأساسية في الوحدة دي. مثال: كرتونة ١٢، بالته ٧٢. سيب السعر فاضي والنظام هيحسبه بالتقسيط من سعر الوحدة الأساسية.</div>
-    <div class="muted" style="font-size:12px;margin-bottom:6px">${(() => {
-      const base = list.find(u => u.is_base) || list[0];
-      if (!base) return "";
-      const baseName = refName("units", base.unit_id);
-      return "الوحدة الأساسية: <b>" + esc(baseName) + "</b>" + (list.length > 1 ? " — " + list.filter(u => !u.is_base).sort((a,b) => Number(a.factor) - Number(b.factor))
-        .map(u => "١ " + esc(refName("units", u.unit_id)) + " = " + num(u.factor, 3) + " " + esc(baseName)).join(" · ") : "");
-    })()}</div>
-    <table><thead><tr><th>الوحدة</th><th>المعامل</th><th>سعر بيع</th><th>سعر شراء</th><th>أساسية</th><th>الافتراضية للبيع</th><th></th></tr></thead>
-      <tbody>${list.map(u => `<tr data-id="${esc(u.id)}">
-        <td>${esc(refName("units", u.unit_id))}</td><td>${num(u.factor, 4)}</td>
+    <div class="alert alert-green">
+      <b>الوحدات خاصة بالصنف ده.</b> المعامل = كام من الوحدة الأساسية في الوحدة دي. تقدر تكتب أي اسم وحدة بنفسك
+      (كرتونة، بالته، دستة، شوال…) وتحدد المعامل والسعر. الاقتراحات من وحدات المحل، ومش إلزامية.
+    </div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px">
+      الوحدة الأساسية: <b>${esc(baseName)}</b>
+      ${other.length ? " — " + other.map(u => "١ " + esc(refName("units", u.unit_id)) + " = " + num(u.factor, 3) + " " + esc(baseName)).join(" · ") : ""}
+    </div>
+    <div class="table-wrap"><table><thead><tr>
+      <th>الوحدة</th><th>المعامل</th><th>سعر بيع</th><th>سعر شراء</th><th>أساسية</th><th>افتراضية للبيع</th><th></th>
+    </tr></thead><tbody>
+      ${list.length ? list.map(u => `<tr data-id="${esc(u.id)}">
+        <td><b>${esc(refName("units", u.unit_id))}</b></td>
+        <td>${num(u.factor, 4)}</td>
         <td>${u.sale_price == null ? "—" : money(u.sale_price)}</td>
         <td>${u.purchase_price == null ? "—" : money(u.purchase_price)}</td>
-        <td>${u.is_base ? "✔" : ""}</td><td>${u.is_default_sale ? "✔" : ""}</td>
-        <td><button class="icon-btn" data-del>🗑️</button></td></tr>`).join("") ||
-        `<tr><td colspan="7"><div class="empty">مفيش وحدات</div></td></tr>`}</tbody></table>
+        <td>${u.is_base ? '<span class="badge badge-green">أساسية</span>' : `<button class="btn btn-ghost btn-sm" data-setbase="${esc(u.id)}">تعيين أساسية</button>`}</td>
+        <td>${u.is_default_sale ? "✔" : ""}</td>
+        <td><button class="icon-btn" data-del>${ic("trash", 14)}</button></td></tr>`).join("")
+        : `<tr><td colspan="7"><div class="empty">مفيش وحدات — أضف الوحدة الأساسية الأول</div></td></tr>`}
+    </tbody></table></div>
+
     <div class="grid3" style="margin-top:12px">
-      <label class="field"><span>الوحدة</span><select id="nu-unit">
-        ${units.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("")}</select></label>
-      <label class="field"><span>المعامل</span><input id="nu-factor" type="number" step="0.001" value="1"></label>
+      <label class="field"><span>اسم الوحدة (اكتبه بنفسك)</span>
+        <input id="nu-name" list="unit-suggest" placeholder="كرتونة / بالته / دستة…" autocomplete="off">
+        <datalist id="unit-suggest">${units.map(u => `<option value="${esc(u.name)}">`).join("")}</datalist>
+      </label>
+      <label class="field"><span>المعامل (كام ${esc(baseName)} في الوحدة دي)</span><input id="nu-factor" type="number" step="0.001" value="1"></label>
       <label class="field"><span>سعر البيع</span><input id="nu-sale" type="number" step="0.01" placeholder="اختياري"></label>
       <label class="field"><span>سعر الشراء</span><input id="nu-buy" type="number" step="0.01" placeholder="اختياري"></label>
     </div>
@@ -238,17 +250,40 @@ function renderItemUnits(mount, item, redraw) {
     try { await deleteRow("item_units", b.closest("tr").dataset.id); redraw(); toast("تم الحذف"); }
     catch (e) { toast(e.message, "err"); }
   });
+
+  mount.querySelectorAll("[data-setbase]").forEach(b => b.onclick = async () => {
+    try {
+      const imp = await rpc("api_item_unit_base_impact", { p_item_unit: b.dataset.setbase });
+      if (!imp || !imp.ok) throw new Error((imp && imp.message) || "تعذر الفحص");
+      const hasImpact = imp.moves > 0 || Number(imp.stock_base_qty) !== 0;
+      const msg = hasImpact
+        ? `الصنف ده عليه ${imp.moves} حركة ورصيد ${num(imp.stock_base_qty, 3)} ${refName("units", (list.find(u => u.id === b.dataset.setbase) || {}).unit_id)}.\nلو عيّنت الوحدة دي أساسية: كل المعاملات هتتحول عليها، والرصيد هيبقى ${num(imp.stock_after, 3)} بدل ${num(imp.stock_base_qty, 3)}.\nتكمل؟`
+        : "تعيين الوحدة دي كأساسية للصنف؟ (مفيش حركات ولا رصيد — آمن)";
+      if (!(await confirmBox(msg, "تعيين كأساسية"))) return;
+      const r = await rpc("api_item_unit_set_base", { p_item_unit: b.dataset.setbase, p_confirm: true });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التغيير");
+      toast("الوحدة الأساسية اتغيّرت ✅");
+      await refreshAll(["items", "item_units", "item_stock"]).catch(() => {});
+      redraw();
+    } catch (e) { toast(e.message, "err"); }
+  });
+
   mount.querySelector("#nu-add").onclick = async () => {
-    const row = {
-      item_id: item.id, unit_id: mount.querySelector("#nu-unit").value,
-      factor: Number(mount.querySelector("#nu-factor").value || 1),
-      sale_price: Number(mount.querySelector("#nu-sale").value || 0) || null,
-      purchase_price: Number(mount.querySelector("#nu-buy").value || 0) || null,
-      is_base: !cacheGet("item_units").some(u => u.item_id === item.id)
-    };
-    if (!row.unit_id) { toast("اختر الوحدة", "err"); return; }
-    try { await saveRow("item_units", row, true); redraw(); toast("تمت الإضافة ✅"); }
-    catch (e) { toast(e.message, "err"); }
+    const name = mount.querySelector("#nu-name").value.trim();
+    if (!name) { toast("اكتب اسم الوحدة", "err"); return; }
+    try {
+      const r = await rpc("api_item_unit_add", { p: {
+        item_id: item.id, unit_name: name,
+        factor: Number(mount.querySelector("#nu-factor").value || 1),
+        sale_price: mount.querySelector("#nu-sale").value || null,
+        purchase_price: mount.querySelector("#nu-buy").value || null
+      } });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الإضافة");
+      toast("اتضافت الوحدة ✅");
+      mount.querySelector("#nu-name").value = "";
+      await refreshAll(["items", "item_units", "units"]).catch(() => {});
+      redraw();
+    } catch (e) { toast(e.message, "err"); }
   };
 }
 
