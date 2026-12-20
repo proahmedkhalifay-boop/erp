@@ -6,6 +6,7 @@ const NAV = [
   { id: "pos", label: "الكاشير", icon: "cart", roles: ["super_admin","store_manager","cashier"] },
   { id: "pricecheck", label: "فحص سعر", icon: "search", roles: ["super_admin","store_manager","cashier","warehouse"] },
   { id: "purchases", label: "فاتورة مشتريات", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "purchase-orders", label: "أوامر الشراء", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { id: "return-sale", label: "مرتجع بيع", icon: "receipt", roles: ["super_admin","store_manager","cashier"] },
   { id: "return-purchase", label: "مرتجع شراء", icon: "receipt", roles: ["super_admin","store_manager","warehouse"] },
   { group: "المخزون" },
@@ -73,7 +74,7 @@ function warehouseName() {
 
 const NAV_PERM = {
   pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
-  purchases: "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
+  purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
   periods: "reports.view", documents: "docs.edit", prices: "items.price"
 };
@@ -180,6 +181,7 @@ function route() {
   if (key === "pos") return renderPOS(page);
   if (key === "pricecheck") return renderPriceCheck(page);
   if (key === "purchases") return renderInvoiceScreen(page, "purchase");
+  if (key === "purchase-orders") return renderPurchaseOrders(page);
   if (key === "return-sale") return renderInvoiceScreen(page, "return_sale");
   if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
   if (key === "stocktake") return renderStocktake(page);
