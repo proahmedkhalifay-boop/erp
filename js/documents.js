@@ -41,9 +41,11 @@ function renderDocuments(mount) {
           <td>${docBadge(d.status)}${d.status === "void" && d.void_reason ? `<div class="muted" style="font-size:11px">${esc(d.void_reason)}</div>` : ""}</td>
           <td><div class="row-actions">
             <button class="icon-btn" data-open="${i}" title="فتح">${ic("eye")}</button>
+            ${d.status !== "void" && d.doc_type === "sales" ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
             ${d.status !== "void" ? `<button class="icon-btn" data-void="${i}" title="إلغاء">${ic("trash")}</button>` : ""}
           </div></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">مفيش مستندات في الفترة دي</div></td></tr>`;
       rowsEl.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openDoc(docs[+b.dataset.open], run));
+      rowsEl.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDoc(docs[+b.dataset.edit], run));
       rowsEl.querySelectorAll("[data-void]").forEach(b => b.onclick = () => voidDoc(docs[+b.dataset.void], run));
     } catch (e) { rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">محتاج نت لجلب المستندات</div></td></tr>`; }
   };
@@ -103,6 +105,77 @@ async function voidDoc(d, after) {
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الإلغاء");
       m.close(); toast("تم إلغاء المستند وعكس أثره ✅");
       await refreshAll(["items", "item_stock", "sales", "purchases"]);
+      if (after) after();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+
+async function editDoc(d, after) {
+  let lines = [], sale = {};
+  try {
+    lines = await rest("sale_items", { filters: "sale_id=eq." + d.id, limit: 200 });
+    sale = (await rest("sales", { filters: "id=eq." + d.id }))[0] || {};
+  } catch (e) { toast("محتاج نت لتحميل الفاتورة", "err"); return; }
+  const items = cacheGet("items");
+  const m = modal({
+    title: "تعديل " + (d.doc_no || ""),
+    wide: true,
+    body: `<p class="muted">أي تغيير هنا بيعكس أثر الفاتورة القديم على المخزون والخزينة ويطبّق الجديد.</p>
+      <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+        <tbody>${lines.map(l => {
+          const it = items.find(i => i.id === l.item_id);
+          return `<tr><td class="wrap">${esc(it ? it.name : "—")}</td>
+            <td><input type="number" step="0.001" min="0" value="${l.qty}" data-q="${esc(l.id)}" style="width:90px"></td>
+            <td><input type="number" step="0.01" min="0" value="${l.unit_price}" data-p="${esc(l.id)}" style="width:100px"></td>
+            <td data-line-total="${esc(l.id)}">${money(l.total)}</td></tr>`;
+        }).join("")}</tbody></table></div>
+      <div class="grid3" style="margin-top:12px">
+        <label class="field"><span>خصم</span><input id="ed-disc" type="number" step="0.01" value="${sale.discount || 0}"></label>
+        <label class="field"><span>المدفوع</span><input id="ed-paid" type="number" step="0.01" value="${sale.paid || 0}"></label>
+        <div class="field"><span>الإجمالي</span><div class="big-num" id="ed-total">${money(sale.total)}</div></div>
+      </div>
+      <div class="row-between" style="margin-top:6px"><span>المتبقي / الفكة</span><b id="ed-diff">—</b></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ التعديل</button>`
+  });
+
+  const recalc = () => {
+    let sub = 0;
+    lines.forEach(l => {
+      const q = Number((m.body.querySelector(`[data-q="${l.id}"]`) || {}).value || 0);
+      const p = Number((m.body.querySelector(`[data-p="${l.id}"]`) || {}).value || 0);
+      const tot = Math.round((q * p - Number(l.discount || 0)) * 100) / 100;
+      const cell = m.body.querySelector(`[data-line-total="${l.id}"]`);
+      if (cell) cell.textContent = money(tot);
+      sub += tot;
+    });
+    const disc = Number(m.body.querySelector("#ed-disc").value || 0);
+    const total = Math.max(0, Math.round((sub - disc) * 100) / 100);
+    const paid = Number(m.body.querySelector("#ed-paid").value || 0);
+    const diff = Math.round((paid - total) * 100) / 100;
+    m.body.querySelector("#ed-total").textContent = money(total);
+    const el = m.body.querySelector("#ed-diff");
+    el.textContent = diff === 0 ? "مطابق" : (diff > 0 ? "فكة " + money(diff) : "ناقص " + money(Math.abs(diff)));
+    el.style.color = diff < 0 ? "#B91C1C" : (diff > 0 ? "#0F766E" : "");
+  };
+  m.body.querySelectorAll("input").forEach(inp => inp.oninput = recalc);
+  recalc();
+
+  m.foot.querySelector("[data-save]").onclick = async () => {
+    const payload = {
+      discount: Number(m.body.querySelector("#ed-disc").value || 0),
+      paid: Number(m.body.querySelector("#ed-paid").value || 0),
+      items: lines.map(l => ({
+        id: l.id,
+        qty: Number((m.body.querySelector(`[data-q="${l.id}"]`) || {}).value || 0),
+        unit_price: Number((m.body.querySelector(`[data-p="${l.id}"]`) || {}).value || 0)
+      }))
+    };
+    try {
+      const r = await rpc("api_doc_update", { p_type: "sales", p_id: d.id, p: payload });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التعديل");
+      m.close(); toast("تم تعديل الفاتورة وعكس الأثر القديم ✅");
+      await refreshAll(["items", "item_stock", "sales", "cash_movements"]);
       if (after) after();
     } catch (e) { toast(e.message, "err"); }
   };
