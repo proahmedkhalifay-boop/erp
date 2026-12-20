@@ -10,6 +10,7 @@ const NAV = [
   { group: "المخزون" },
   { id: "items", label: "الأصناف", icon: "box" },
   { id: "stocktake", label: "الجرد", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "documents", label: "المستندات", icon: "folder", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "lowstock", label: "النواقص وطلب الشراء", icon: "alert", roles: ["super_admin","store_manager","warehouse","cashier"] },
   { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
   { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
@@ -120,6 +121,7 @@ function route() {
     "return-sale": ["مرتجع بيع", "إرجاع صنف من عميل"],
     "return-purchase": ["مرتجع شراء", "إرجاع صنف لمورد"],
     stocktake: ["الجرد", "فعلي مقابل دفتري واعتماد المدير"],
+    documents: ["المستندات", "كل الفواتير والسندات في سجل واحد — بحث وفلترة وإلغاء"],
     lowstock: ["النواقص وطلب الشراء", "أصناف تحت حد الطلب وقائمة طلب شراء للطباعة"],
     cash: ["الخزينة والمصروفات", "حركة الخزينة وتقفيل اليوم"],
     reports: ["التقارير", "كل التقارير في مكان واحد — كل تقرير بصفحة تفاصيل وطباعة وتصدير"],
@@ -151,6 +153,7 @@ function route() {
   if (key === "settings") return renderSettings(page);
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
+  if (key === "documents") return renderDocuments(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);
   renderDashboard(page);

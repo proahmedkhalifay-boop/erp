@@ -223,3 +223,5 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
   body{background:#fff!important}
   @page{size:A4;margin:12mm}
 }
+.doc-void td{opacity:.62}
+.doc-void td:nth-child(2){text-decoration:line-through}
