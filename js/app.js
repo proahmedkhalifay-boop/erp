@@ -87,6 +87,18 @@ async function bootApp() {
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   // إعدادات الطباعة والمحل بنجيبها بدري عشان أول طباعة بعد الدخول تطلع صح
   refreshAll(["screen_settings", "store_settings"]).then(() => { try { printApply(); } catch (e) {} }).catch(() => {});
+  // لو التحميل جرى قبل ما جلسة الدخول تبقى جاهزة، بنعيد المحاولة لحد ما بيانات المحل وإعدادات الطباعة توصل
+  const ensureStoreData = (tries) => {
+    if ((cacheGet("screen_settings") || []).some(x => x.screen === "print") || tries > 8) return;
+    setTimeout(() => {
+      refreshAll(["screen_settings", "store_settings"]).then(() => {
+        try { printApply(); } catch (e) {}
+        if (!(cacheGet("screen_settings") || []).some(x => x.screen === "print")) ensureStoreData(tries + 1);
+        else route();
+      }).catch(() => ensureStoreData(tries + 1));
+    }, 600 + tries * 300);
+  };
+  ensureStoreData(0);
   if (location.hash) route(); else location.hash = "#/dashboard";
   refreshAll().then(() => {
     $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
