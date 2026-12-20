@@ -309,6 +309,8 @@ function drawCart() {
         <button class="icon-btn" data-inc="${idx}">+</button>
       </div>
       <div class="cl-total">${money(l.qty * l.unit_price - l.discount)}</div>
+      ${(cacheGet("items").find(i => i.id === l.item_id) || {}).track_serials
+        ? `<button class="btn btn-ghost btn-sm" data-ser="${idx}" title="اختيار السيريال">سيريال ${(l.serials || []).length}/${l.qty}</button>` : ""}
       <button class="icon-btn" data-del="${idx}">${ic("trash", 14)}</button>
     </div>`).join("") || `<div class="empty">السلة فاضية — امسح باركود أو اختار صنف</div>`;
   box.querySelectorAll("[data-inc]").forEach(b => b.onclick = () => { const i = +b.dataset.inc; CART.lines[i].qty = Math.round((CART.lines[i].qty + 1) * 1000) / 1000; drawCart(); });
@@ -319,6 +321,7 @@ function drawCart() {
     drawCart();
   });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { CART.lines.splice(+b.dataset.del, 1); drawCart(); });
+  box.querySelectorAll("[data-ser]").forEach(b => b.onclick = () => pickLineSerials(+b.dataset.ser));
   box.querySelectorAll("[data-qty]").forEach(inp => inp.onchange = () => {
     const i = +inp.dataset.qty; CART.lines[i].qty = Number(inp.value || 0);
     if (CART.lines[i].qty <= 0) CART.lines.splice(i, 1);
@@ -403,10 +406,14 @@ async function checkout(mount) {
     redeem_points: Number(POS.redeem || 0),
     payments,
     paid: covered,
-    items: CART.lines.map(l => ({
-      item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
-      unit_price: l.unit_price, discount: l.discount, total: Math.round((l.qty * l.unit_price - l.discount) * 100) / 100
-    }))
+    items: CART.lines.map(l => {
+      const line = {
+        item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
+        unit_price: l.unit_price, discount: l.discount, total: Math.round((l.qty * l.unit_price - l.discount) * 100) / 100
+      };
+      if (l.serials && l.serials.length) line.serials = l.serials;
+      return line;
+    })
   };
   const snapshot = { ...payload, lines: JSON.parse(JSON.stringify(CART.lines)), total: t.total, sub: t.sub, at: new Date().toISOString() };
 
