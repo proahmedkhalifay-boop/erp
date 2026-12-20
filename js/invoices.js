@@ -215,7 +215,13 @@ function drawInv() {
   tb.innerHTML = INV.lines.map((l, i) => {
     const lineTotal = l.qty * l.unit_price - Number(l.discount || 0) + Number(l.addition || 0);
     return `<tr>
-      <td class="wrap">${esc(l.name)}<div class="muted" style="font-size:11px">${esc(unitName(l.unit_id))}</div></td>
+      <td class="wrap">${esc(l.name)}<div style="margin-top:2px">${(() => {
+        const us = (cacheGet("item_units") || []).filter(u => u.item_id === l.item_id);
+        if (us.length < 2) return `<span class="muted" style="font-size:11px">${esc(unitName(l.unit_id))}</span>`;
+        return `<select data-u="${i}" style="font-size:11px;padding:3px 6px;border-radius:8px;max-width:110px">
+          ${us.map(u => `<option value="${esc(u.id)}" ${u.unit_id === l.unit_id ? "selected" : ""}>${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""}</option>`).join("")}
+        </select>`;
+      })()}</div></td>
       <td><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"></td>
       <td><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" style="width:86px"></td>
       <td><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
@@ -234,6 +240,20 @@ function drawInv() {
     });
     paintSummary();
   };
+  tb.querySelectorAll("[data-u]").forEach(sel => {
+    sel.onchange = () => {
+      const i = +sel.dataset.u, l = INV.lines[i];
+      const iu = (cacheGet("item_units") || []).find(u => u.id === sel.value);
+      if (!l || !iu) return;
+      const item = (cacheGet("items") || []).find(x => x.id === l.item_id) || {};
+      const isPurchase = INV.kind === "purchase" || INV.kind === "return_purchase";
+      const basePrice = Number(isPurchase ? (item.purchase_price || 0) : (item.sale_price || 0));
+      const unitPrice = isPurchase ? iu.purchase_price : iu.sale_price;
+      l.unit_id = iu.unit_id; l.factor = Number(iu.factor || 1);
+      l.unit_price = unitPrice != null ? Number(unitPrice) : Math.round(basePrice * Number(iu.factor || 1) * 100) / 100;
+      drawInv();
+    };
+  });
   tb.querySelectorAll("[data-q]").forEach(inp => {
     inp.oninput = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); paint(); };
     inp.onchange = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); drawInv(); };

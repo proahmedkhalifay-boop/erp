@@ -209,7 +209,14 @@ function renderItemUnits(mount, item, redraw) {
   const list = cacheGet("item_units").filter(u => u.item_id === item.id);
   const units = cacheGet("units");
   mount.innerHTML = `
-    <div class="alert alert-green">لكل وحدة معامل تحويل وسعر مستقل — مثال: كرتونة = ١٢ قطعة بسعر مختلف.</div>
+    <div class="alert alert-green">المعامل = كام من الوحدة الأساسية في الوحدة دي. مثال: كرتونة ١٢، بالته ٧٢. سيب السعر فاضي والنظام هيحسبه بالتقسيط من سعر الوحدة الأساسية.</div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">${(() => {
+      const base = list.find(u => u.is_base) || list[0];
+      if (!base) return "";
+      const baseName = refName("units", base.unit_id);
+      return "الوحدة الأساسية: <b>" + esc(baseName) + "</b>" + (list.length > 1 ? " — " + list.filter(u => !u.is_base).sort((a,b) => Number(a.factor) - Number(b.factor))
+        .map(u => "١ " + esc(refName("units", u.unit_id)) + " = " + num(u.factor, 3) + " " + esc(baseName)).join(" · ") : "");
+    })()}</div>
     <table><thead><tr><th>الوحدة</th><th>المعامل</th><th>سعر بيع</th><th>سعر شراء</th><th>أساسية</th><th>الافتراضية للبيع</th><th></th></tr></thead>
       <tbody>${list.map(u => `<tr data-id="${esc(u.id)}">
         <td>${esc(refName("units", u.unit_id))}</td><td>${num(u.factor, 4)}</td>
@@ -222,7 +229,8 @@ function renderItemUnits(mount, item, redraw) {
       <label class="field"><span>الوحدة</span><select id="nu-unit">
         ${units.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("")}</select></label>
       <label class="field"><span>المعامل</span><input id="nu-factor" type="number" step="0.001" value="1"></label>
-      <label class="field"><span>سعر البيع</span><input id="nu-sale" type="number" step="0.01"></label>
+      <label class="field"><span>سعر البيع</span><input id="nu-sale" type="number" step="0.01" placeholder="اختياري"></label>
+      <label class="field"><span>سعر الشراء</span><input id="nu-buy" type="number" step="0.01" placeholder="اختياري"></label>
     </div>
     <button class="btn btn-primary btn-sm" id="nu-add">${ic("plus")} إضافة وحدة</button>`;
 
@@ -235,6 +243,7 @@ function renderItemUnits(mount, item, redraw) {
       item_id: item.id, unit_id: mount.querySelector("#nu-unit").value,
       factor: Number(mount.querySelector("#nu-factor").value || 1),
       sale_price: Number(mount.querySelector("#nu-sale").value || 0) || null,
+      purchase_price: Number(mount.querySelector("#nu-buy").value || 0) || null,
       is_base: !cacheGet("item_units").some(u => u.item_id === item.id)
     };
     if (!row.unit_id) { toast("اختر الوحدة", "err"); return; }

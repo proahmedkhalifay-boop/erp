@@ -606,6 +606,7 @@ async function renderStorePage(mount, id) {
           <div class="card stat"><span class="label">الأيام المتبقية</span><span class="value" style="color:${daysLeft != null && daysLeft < 0 ? "#B91C1C" : daysLeft != null && daysLeft <= 30 ? "#B45309" : "#0F5132"}">${daysLeft == null ? "—" : (daysLeft < 0 ? "منتهي" : daysLeft + " يوم")}</span><span class="hint">على الفترة الحالية</span></div>
         </div>
         <div class="muted" style="margin-top:10px;font-size:13px">المالك: <b>${esc(st.owner_name || "—")}</b>${st.owner_phone ? ` · <span dir="ltr">${esc(st.owner_phone)}</span>` : ""}${st.owner_email ? ` · <span dir="ltr">${esc(st.owner_email)}</span>` : ""} · كود المحل: <b dir="ltr">${esc(st.code)}</b></div>
+        ${(d.review && d.review.count) ? `<div class="alert alert-amber">${ic("alert")} فيه <b>${d.review.count}</b> دفعة مسجلة من غير فترة (إجمالي ${money(d.review.total)}) — مش محسوبة على أي فترة. راجعها من سجل المدفوعات واربطها بالفترة الصح.</div>` : ""}
         ${daysLeft != null && daysLeft < 0 ? `<div class="alert alert-red">الاشتراك منتهي من ${Math.abs(daysLeft)} يوم — اعمل تجديد.</div>` : daysLeft != null && daysLeft <= 30 ? `<div class="alert alert-amber">${ic("alert")} الاشتراك هيخلص خلال ${daysLeft} يوم.</div>` : ""}
       </div></div>
 
@@ -623,10 +624,14 @@ async function renderStorePage(mount, id) {
 
     <div class="panel"><div class="panel-head"><h3>${ic("wallet")} سجل المدفوعات</h3><div class="spacer"></div><span class="muted">محصّل ${money(tot.paid)} · متبقي ${money(tot.remaining)} · إجمالي ${money(tot.price)}</span></div>
       <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
-        <thead><tr><th>التاريخ</th><th>المبلغ</th><th>على فترة</th><th>ملاحظة</th></tr></thead>
+        <thead><tr><th>التاريخ</th><th>المبلغ</th><th>على فترة</th><th>ملاحظة</th><th></th></tr></thead>
         <tbody>${(d.payments || []).length ? d.payments.map(x => `<tr><td>${esc(fd(x.paid_on))}</td><td><b>${money(x.amount)}</b></td>
-          <td class="muted">${esc(((d.periods || []).find(p => p.id === x.subscription_id) || {}).plan_name || "—")}</td>
-          <td class="wrap">${esc(x.note || "")}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">مفيش مدفوعات مسجلة</div></td></tr>`}</tbody></table></div></div></div>
+          <td class="muted">${x.needs_review ? `<span class="badge badge-amber">محتاجة مراجعة</span>` : esc(((d.periods || []).find(p => p.id === x.subscription_id) || {}).plan_name || "—")}</td>
+          <td class="wrap">${esc(x.note || "")}</td>
+          <td>${x.needs_review ? `<select data-link="${esc(x.id)}" style="font-size:12px;padding:4px 6px;border-radius:8px">
+            <option value="">اربطها بفترة…</option>
+            ${(d.periods || []).map(p => `<option value="${esc(p.id)}">${esc(p.plan_name)} (${esc(fd(p.start_date))})</option>`).join("")}
+          </select>` : ""}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">مفيش مدفوعات مسجلة</div></td></tr>`}</tbody></table></div></div></div>
 
     <div class="panel"><div class="panel-head"><h3>${ic("headset") || ic("alert")} سجل الدعم الفني</h3><div class="spacer"></div>
       <button class="btn btn-ghost btn-sm" id="sp-support2">+ دعم فني</button></div>
@@ -645,6 +650,14 @@ async function renderStorePage(mount, id) {
   mount.querySelector("#sp-support2").onclick = () => openSupportForm(storeId, cur, after);
   mount.querySelector("#sp-users").onclick = () => openUsers(storeId);
   mount.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => openPaymentForm(storeId, { id: b.dataset.pay }, after));
+  mount.querySelectorAll("[data-link]").forEach(sel => sel.onchange = async () => {
+    if (!sel.value) return;
+    try {
+      const r = await rpc("api_store_payment_link", { p_payment: sel.dataset.link, p_subscription: sel.value });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الربط");
+      toast("اتربطت بالفترة ✅"); after && after();
+    } catch (e) { toast(e.message, "err"); }
+  });
 }
 
 function openRenewSub(storeId, cur, after) {
