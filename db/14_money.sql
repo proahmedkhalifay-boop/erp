@@ -91,7 +91,8 @@ begin
   if v_acct is null or not exists (select 1 from public.accounts where id = v_acct and store_id = v_store) then
     return jsonb_build_object('ok', false, 'error', 'bad_account', 'message', 'اختر حساب صحيح');
   end if;
-  v_no := public.next_number(v_store, case when v_kind = 'receipt' then 'RCV' else 'PAY' end);
+  v_no := (case when v_kind = 'receipt' then 'RCV-' else 'PAY-' end)
+          || lpad(public.next_number(v_store, v_kind)::text, 5, '0');
   insert into public.vouchers(store_id, voucher_no, kind, account_id, party_type, party_id, party_name, amount, mode, note, period_id, user_id)
   values (v_store, v_no, v_kind, v_acct, coalesce(p->>'party_type','other'),
           nullif(p->>'party_id','')::uuid, p->>'party_name', v_amount,
