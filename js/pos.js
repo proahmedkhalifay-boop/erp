@@ -105,7 +105,10 @@ function renderPOS(mount) {
           <div class="tot-box">
             <div class="row-between"><span>الإجمالي الفرعي</span><b id="t-sub">0.00</b></div>
             ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:6px 0"><span>خصم</span>
-              <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
+              <div class="type-row" style="grid-template-columns:84px 1fr">
+                <select id="pos-discount-type"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select>
+                <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}">
+              </div></label>`}
             <div class="row-between"><span>الضريبة</span><b id="t-tax">0.00</b></div>
             <div class="row-between total"><span>الإجمالي النهائي</span><b id="t-total">0.00</b></div>
           </div>
@@ -258,7 +261,17 @@ function renderPOS(mount) {
   const calcBtn = mount.querySelector("#pos-calc");
   if (calcBtn) calcBtn.onclick = () => openCalculator();
   const discEl = mount.querySelector("#pos-discount");
-  if (discEl) discEl.oninput = (e) => { CART.discount = Number(e.target.value || 0); drawTotals(); };
+  const discTypeEl = mount.querySelector("#pos-discount-type");
+  const applyDisc = () => {
+    const sub = cartTotals().sub;
+    const v = Number(discEl.value || 0);
+    CART.discountValue = v;
+    CART.discountType = discTypeEl ? discTypeEl.value : "amount";
+    CART.discount = CART.discountType === "percent" ? Math.round(sub * v / 100 * 100) / 100 : v;
+    drawTotals();
+  };
+  if (discEl) discEl.oninput = applyDisc;
+  if (discTypeEl) discTypeEl.onchange = applyDisc;
   mount.querySelector("#pos-customer").onchange = (e) => {
     CART.customerId = e.target.value || null;
     const cust = cacheGet("customers").find(c => c.id === CART.customerId);
@@ -478,6 +491,8 @@ async function checkout(mount) {
     customer_id: CART.customerId,
     payment_method: dueAmt > 0 ? (covered > 0 ? "mixed" : "credit") : (cardAmt > 0 && cashAmt > 0 ? "mixed" : (cardAmt > 0 ? "card" : "cash")),
     discount: Number(CART.discount || 0),
+    discount_type: CART.discountType || "amount",
+    discount_value: Number(CART.discountValue || 0),
     account_id: accId,
     price_list_id: currentPriceList(),
     redeem_points: Number(POS.redeem || 0),
