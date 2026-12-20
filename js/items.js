@@ -50,7 +50,7 @@ function renderItems(mount) {
         <td>${esc(r.code || "—")}</td>
         <td>${esc(refName("categories", r.category_id))}</td>
         <td>${esc(refName("warehouses", r.default_warehouse_id))}</td>
-        <td>${money(r.purchase_price)}</td>
+        <td>${r.purchase_price == null ? "—" : money(r.purchase_price)}</td>
         <td><b>${money(r.sale_price)}</b></td>
         <td><span class="badge badge-gray">${nb}</span></td>
         <td><span class="badge badge-gray">${nu}</span></td>
