@@ -248,7 +248,7 @@ async function openStoreForm(after) {
     m.body.querySelectorAll("[data-addmon]").forEach(b => b.onclick = () => {
       const base = endInp.value ? new Date(endInp.value + "T00:00:00") : new Date();
       base.setMonth(base.getMonth() + Number(b.dataset.addmon));
-      endInp.value = base.toLocaleDateString("en-CA");
+      endInp.value = base.toLocaleDateString("en-CA"); endInp.dispatchEvent(new Event("input"));
     });
   }
   const planSel = m.body.querySelector('[data-k="plan_id"]');

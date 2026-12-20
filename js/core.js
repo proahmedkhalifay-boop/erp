@@ -285,3 +285,39 @@ function setNet(online) {
 
 window.addEventListener("online", () => { setNet(true); flushOutbox().then(() => refreshAll()); });
 window.addEventListener("offline", () => setNet(false));
+
+/* خانات التاريخ: عرض عربي يوم/شهر/سنة مع منتقي تقويم أصلي */
+function arDateSync(inp){
+  const disp = inp.parentNode && inp.parentNode.querySelector(".date-ar-disp");
+  if (!disp) return;
+  const v = inp.value || "";
+  disp.value = v ? (v.slice(8,10) + "/" + v.slice(5,7) + "/" + v.slice(0,4)) : "";
+}
+function enhanceDateInputs(root){
+  (root || document).querySelectorAll('input[type="date"]:not([data-ar])').forEach(inp => {
+    inp.dataset.ar = "1";
+    const wrap = document.createElement("span");
+    wrap.className = "date-ar-wrap";
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const disp = document.createElement("input");
+    disp.type = "text"; disp.readOnly = true; disp.className = "date-ar-disp";
+    disp.dir = "rtl"; disp.placeholder = "يوم / شهر / سنة";
+    disp.setAttribute("aria-label", "التاريخ");
+    wrap.appendChild(disp);
+    inp.classList.add("date-ar-native");
+    arDateSync(inp);
+    ["input","change"].forEach(ev => inp.addEventListener(ev, () => arDateSync(inp)));
+    disp.addEventListener("click", () => { try { inp.showPicker(); } catch (e) { inp.focus(); inp.click(); } });
+  });
+}
+function watchDateInputs(){
+  enhanceDateInputs(document);
+  const mo = new MutationObserver(muts => {
+    muts.forEach(m => m.addedNodes && m.addedNodes.forEach(n => {
+      if (n.nodeType === 1) enhanceDateInputs(n);
+    }));
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
+}
+document.addEventListener("DOMContentLoaded", watchDateInputs);
