@@ -535,21 +535,14 @@ async function renderAdminOverview(mount) {
     const from = mount.querySelector("#ov-from").value, to = mount.querySelector("#ov-to").value;
     const box = mount.querySelector("#ov-body");
     box.innerHTML = `<p class="muted">بيحسب…</p>`;
-    const rows = [];
-    for (const s of stores) {
-      try {
-        const sales = await rest("sales", { filters: "store_id=eq." + s.id + "&status=eq.posted&sale_date=gte." + from + "&sale_date=lte." + to, limit: 2000 });
-        const purch = await rest("purchases", { filters: "store_id=eq." + s.id + "&status=neq.void&purchase_date=gte." + from + "&purchase_date=lte." + to, limit: 2000 });
-        const due = (sales || []).reduce((a, x) => a + Number(x.due || 0), 0);
-        rows.push({
-          name: s.name, code: s.code,
-          invoices: (sales || []).length,
-          sales: (sales || []).reduce((a, x) => a + Number(x.total || 0), 0),
-          purchases: (purch || []).reduce((a, x) => a + Number(x.total || 0), 0),
-          due: Math.round(due * 100) / 100
-        });
-      } catch (e) { rows.push({ name: s.name, code: s.code, invoices: 0, sales: 0, purchases: 0, due: 0, err: true }); }
-    }
+    // الحساب في السيرفر: جلسة الأدمن الأعلى ملهاش محل، فقراءة الجداول من المتصفح كانت بترجع صفر
+    let rows = [];
+    try {
+      const r = await rpc("api_admin_overview", { p_from: from, p_to: to });
+      if (!r || !r.ok) { box.innerHTML = `<div class="alert alert-red">${esc((r && r.message) || "تعذر الحساب")}</div>`; return; }
+      rows = (r.rows || []).map(x => ({ name: x.name, code: x.code, invoices: Number(x.invoices || 0),
+        sales: Number(x.sales || 0), purchases: Number(x.purchases || 0), due: Number(x.due || 0) }));
+    } catch (e) { box.innerHTML = `<div class="alert alert-red">${esc(e.message || "تعذر الحساب")}</div>`; return; }
     const tot = rows.reduce((a, r) => ({ invoices: a.invoices + r.invoices, sales: a.sales + r.sales, purchases: a.purchases + r.purchases, due: a.due + r.due }),
       { invoices: 0, sales: 0, purchases: 0, due: 0 });
     box.innerHTML = `<div class="table-wrap"><table>
