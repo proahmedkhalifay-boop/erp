@@ -21,8 +21,16 @@ async function renderLowStock(mount) {
   let rows = [];
   const load = async () => {
     try {
-      const r = await rpc("api_report_stock", { p_warehouse: S.warehouseId });
-      const all = (r && r.rows) || [];
+      const r = await rpc("api_report_stock", { p_warehouse: null });
+      const raw = (r && r.rows) || [];
+      const byName = new Map();
+      raw.forEach(x => {
+        const key = x.name;
+        const cur = byName.get(key) || { ...x, qty: 0, warehouse: "كل المخازن" };
+        cur.qty = Number(cur.qty || 0) + Number(x.qty || 0);
+        byName.set(key, cur);
+      });
+      const all = Array.from(byName.values());
       rows = all.filter(x => Number(x.below_min) === true || Number(x.qty) <= Number(x.min_qty || 0))
         .map(x => ({ ...x, short: Math.max(0, Number(x.min_qty || 0) - Number(x.qty || 0)),
           suggest: Math.max(Number(x.min_qty || 0) - Number(x.qty || 0), Number(x.min_qty || 0) || 1) }));
