@@ -240,15 +240,11 @@ function printTransferReceipt(t, lines, kind, whs, accs, items) {
     ? `<tr><td>${esc(accName(t.from_account_id))} → ${esc(accName(t.to_account_id))}</td><td>${money(t.amount)}</td></tr>`
     : lines.map(l => `<tr><td>${esc((items.find(i => i.id === l.item_id) || {}).name || "—")}</td><td>${num(l.qty, 3)}</td></tr>`).join("");
   const html = `<div id="receipt" class="receipt">
-      <h4>${esc(store)}</h4>
       <p class="muted">${kind === "cash" ? "تحويل خزينة" : "تحويل مخزن"} — ${esc(t.transfer_no || "")} — ${esc(new Date(t.created_at || Date.now()).toLocaleString("en-GB"))}</p>
       ${kind === "cash" ? "" : `<p class="muted">من ${esc(whName(t.from_warehouse_id))} إلى ${esc(whName(t.to_warehouse_id))}</p>`}
       <table><thead><tr><th>${kind === "cash" ? "البيان" : "الصنف"}</th><th>${kind === "cash" ? "المبلغ" : "الكمية"}</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="muted">استلم: ${esc(t.received_by || "____________")}</p>
       <p class="muted">توقيع المستلم: ____________</p>
     </div>`;
-  let box = document.getElementById("print-area");
-  if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
-  box.innerHTML = html;
-  window.print();
+  printDoc("receipt", html, { title: kind === "cash" ? "سند تحويل خزينة" : "سند تحويل مخزن", invoice_no: t.transfer_no || "", total: t.amount || 0 });
 }

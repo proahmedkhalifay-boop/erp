@@ -67,6 +67,7 @@ async function bootApp() {
   $("#wh-pill").onclick = chooseWarehouse;
   renderLowBell();
   initGlobalSearch();
+  try { printApply(); } catch (e) {}
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   if (location.hash) route(); else location.hash = "#/dashboard";
@@ -347,6 +348,7 @@ function renderSettings(mount) {
     <div class="tabs" id="set-tabs">
       <button class="tab active" data-tab="general">عام وباركود</button>
       <button class="tab" data-tab="screens">إعدادات الشاشات</button>
+      <button class="tab" data-tab="print">إعدادات الطباعة</button>
       ${canReset ? `<button class="tab" data-tab="backup">النسخ الاحتياطي</button>` : ""}
       ${canReset ? `<button class="tab" data-tab="danger">منطقة الخطر</button>` : ""}
     </div>
@@ -548,6 +550,7 @@ function renderSettings(mount) {
 
   const draw = tab => {
     if (tab === "screens") drawScreens();
+    else if (tab === "print") renderPrintTab(body, storeKey);
     else if (tab === "backup") drawBackup();
     else if (tab === "danger") drawDanger();
     else drawGeneral();

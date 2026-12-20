@@ -60,7 +60,7 @@ async function renderLowStock(mount) {
   };
 
   mount.querySelector("#ls-reload").onclick = load;
-  mount.querySelector("#ls-print").onclick = () => window.print();
+  mount.querySelector("#ls-print").onclick = () => printPage("doc");
   mount.querySelector("#ls-excel").onclick = () => {
     if (!rows.length) { toast("مفيش نواقص", "warn"); return; }
     const head = ["الصنف", "المخزن", "الكمية الحالية", "حد الطلب", "الناقص", "الكمية المطلوبة"].map(h => `<th>${esc(h)}</th>`).join("");

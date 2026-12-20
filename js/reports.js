@@ -209,8 +209,8 @@ async function renderReportDetail(mount, key) {
   const fileBase = () => `report-${def.key}-${((mount.querySelector("#rep-from") || {}).value || repRange().from)}`;
   mount.querySelector("#rep-back").onclick = () => { location.hash = "#/reports"; };
   const runBtn = mount.querySelector("#rep-run"); if (runBtn) runBtn.onclick = run;
-  mount.querySelector("#rep-print").onclick = () => window.print();
-  mount.querySelector("#rep-pdf").onclick = () => window.print();
+  mount.querySelector("#rep-print").onclick = () => printPage("doc");
+  mount.querySelector("#rep-pdf").onclick = () => printPage("doc");
   mount.querySelector("#rep-excel").onclick = () => {
     if (!current.rows || !current.rows.length) { toast("مفيش بيانات للتصدير", "warn"); return; }
     const head = current.cols.map(c => `<th>${esc(c[0])}</th>`).join("");

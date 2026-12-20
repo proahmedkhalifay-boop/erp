@@ -126,6 +126,7 @@ td.wrap{white-space:normal;min-width:200px}
 .modal-foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:#fff}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 
 /* ===== toasts ===== */
 .toasts{position:fixed;inset-block-end:18px;inset-inline-start:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
@@ -142,7 +143,7 @@ td.wrap{white-space:normal;min-width:200px}
   .only-mobile{display:inline-flex}
   .page{padding:14px}
   .topbar{padding:12px 14px}
-  .grid2,.grid3{grid-template-columns:1fr}
+  .grid2,.grid3,.grid4{grid-template-columns:1fr}
   .search input{min-width:150px}
 }
 
@@ -173,16 +174,19 @@ td.wrap{white-space:normal;min-width:200px}
 .chip:hover{background:var(--green-100)}
 .big-num{font-size:22px;font-weight:800;color:var(--green-800)}
 .receipt{display:none}
+body.print-measure #print-area .receipt{display:block}
 @media(max-width:900px){.pos-wrap{grid-template-columns:1fr}.pos-cart{position:static}}
 
 @media print{
-  body *{visibility:hidden}
-  #print-area,#print-area *{visibility:visible}
-  #print-area{position:absolute;inset-block-start:0;inset-inline-start:0;width:80mm;padding:4mm}
-  .receipt{display:block;font-size:12px;font-family:var(--font)}
-  .receipt h4{margin:0 0 4px;font-size:15px;text-align:center}
-  .receipt table{width:100%;font-size:11px}
+  body.printing-area *{visibility:hidden}
+  body.printing-area #print-area,body.printing-area #print-area *{visibility:visible}
+  #print-area{position:absolute;top:0;inset-inline-start:0;width:80mm;padding:0}
+  .receipt{display:block;font-family:var(--font)}
+  .receipt h4{margin:0 0 4px;font-size:1.15em;text-align:center}
+  .receipt table{width:100%;font-size:.92em}
   .receipt th,.receipt td{padding:2px;border-bottom:1px dashed #ccc;white-space:normal}
+  .receipt .row-between{display:flex;justify-content:space-between;gap:8px}
+  .receipt p{margin:2px 0}
 }
 
 /* ===== سياق الشاشة: المبيعات/المشتريات بالأساسي، المرتجعات بلون مميز ===== */
@@ -214,15 +218,38 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
 .rep-meta{font-size:12px;color:var(--muted);margin-top:4px}
 #rep-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 @media print{
-  .sidebar,.topbar,.no-print,.toast,#outbox-badge{display:none!important}
+  .sidebar,.topbar,.no-print,.toast,#outbox-badge,.tabs{display:none!important}
   .main{padding:0!important;margin:0!important}
   .page{padding:0!important}
   .panel{box-shadow:none!important;border:0!important}
   .table-wrap{max-height:none!important;overflow:visible!important}
   th{background:#EDF3F0!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{background:#fff!important}
-  @page{size:A4;margin:12mm}
+  .print-only{display:block!important}
+  #print-head,#print-foot{display:block}
 }
+
+/* ===== إعدادات الطباعة: رأس/تذييل المستند ومعاينته ===== */
+.print-only{display:none}
+.pd-head{display:flex;align-items:center;gap:10px;border-bottom:2px solid #0B3D2E;padding-bottom:8px;margin-bottom:10px}
+.pd-logo{width:16mm;height:16mm;object-fit:contain;border-radius:4px}
+.pd-logo.pd-mono{display:flex;align-items:center;justify-content:center;background:#0B3D2E;color:#fff;font-weight:800;font-size:18px;width:14mm;height:14mm;border-radius:50%}
+.pd-hd{flex:1;min-width:0}
+.pd-store{font-size:1.3em;font-weight:800;color:#0B3D2E;line-height:1.2}
+.pd-title{font-size:1em;font-weight:700;color:#4B5B55;margin-top:2px}
+.pd-body{margin:0}
+.pd-qr{display:flex;justify-content:center;margin-top:8px}
+.pd-notes{margin-top:8px;font-size:.85em;color:#3F4E48;border-top:1px dashed #C9D6CF;padding-top:6px}
+.pd-foot{margin-top:8px;font-size:.85em;color:#4B5B55;text-align:center;border-top:1px dashed #C9D6CF;padding-top:6px}
+.print-preview{background:#F3F6F4;border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;max-height:340px}
+.print-preview .sheetpage{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12);margin:0 auto;transform-origin:top center}
+.print-preview .pv-scale{transform-origin:top center}
+.print-preview .lbl{border:0.2mm dashed #999;text-align:center;overflow:hidden;padding:1mm;box-sizing:border-box}
+.print-preview .lbl-name{font-weight:700;line-height:1.2}
+.print-preview .lbl-price{font-weight:800}
+.print-preview .lbl-code{font-family:monospace}
+.print-preview .sheet{display:grid;justify-content:start}
+.pv-grid{display:grid;gap:3mm}
 .doc-void td{opacity:.62}
 .doc-void td:nth-child(2){text-decoration:line-through}
 #low-bell{position:relative}

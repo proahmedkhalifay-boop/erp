@@ -436,11 +436,8 @@ async function checkout(mount) {
 
 function printReceipt(sale) {
   const cfg = (cacheGet("store_settings") || [])[0] || {};
-  const store = S.session.store ? S.session.store.name : "";
   const lines = (sale.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td>${num(l.qty, 3)}</td><td>${money(l.qty * l.unit_price - l.discount)}</td></tr>`).join("");
-  const width = Number(cfg.paper_width || 80);
-  const html = `<div id="receipt" class="receipt" style="width:${width}mm;max-width:100%">
-      <h4>${esc(cfg.receipt_header || store)}</h4>
+  const html = `<div id="receipt" class="receipt">
       ${cfg.receipt_phone ? `<p class="muted" dir="ltr">${esc(cfg.receipt_phone)}</p>` : ""}
       ${cfg.receipt_address ? `<p class="muted">${esc(cfg.receipt_address)}</p>` : ""}
       <p class="muted">فاتورة: ${esc(sale.invoice_no || "")} — ${esc(new Date().toLocaleString("en-GB"))}</p>
@@ -448,15 +445,8 @@ function printReceipt(sale) {
       <div class="row-between"><span>قبل الخصم</span><b>${money(sale.sub || 0)}</b></div>
       <div class="row-between"><span>خصم</span><b>${money(sale.discount || 0)}</b></div>
       <div class="row-between total"><span>الإجمالي</span><b>${money(sale.total || 0)}</b></div>
-      <p class="muted">${esc(cfg.receipt_footer || "شكرًا لزيارتكم")}</p>
     </div>`;
-  let style = document.getElementById("receipt-page-style");
-  if (!style) { style = document.createElement("style"); style.id = "receipt-page-style"; document.head.appendChild(style); }
-  style.textContent = `@page { size: ${width}mm auto; margin: 4mm; }`;
-  let box = document.getElementById("print-area");
-  if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
-  box.innerHTML = html;
-  window.print();
+  printDoc("receipt", html, { title: "فاتورة بيع", invoice_no: sale.invoice_no || "", total: sale.total || 0 });
 }
 
 
@@ -575,9 +565,7 @@ async function closeShiftDialog() {
 }
 
 function printShiftReceipt(sum, counted, difference) {
-  const store = S.session.store ? S.session.store.name : "";
   const html = `<div id="receipt" class="receipt">
-      <h4>${esc(store)}</h4>
       <p class="muted">تقفيل وردية — ${esc(new Date().toLocaleString("en-GB"))}</p>
       <div class="row-between"><span>عدد الفواتير</span><b>${num(sum.sales_count, 0)}</b></div>
       <div class="row-between"><span>إجمالي المبيعات</span><b>${money(sum.sales_total)}</b></div>
@@ -588,10 +576,7 @@ function printShiftReceipt(sum, counted, difference) {
       <div class="row-between total"><span>الفرق</span><b>${money(difference)}</b></div>
       <p class="muted">توقيع الكاشير: ____________</p>
     </div>`;
-  let box = document.getElementById("print-area");
-  if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
-  box.innerHTML = html;
-  window.print();
+  printDoc("receipt", html, { title: "تقفيل وردية", total: sum.sales_total });
 }
 
 /* ===== تعليق واستئناف ===== */

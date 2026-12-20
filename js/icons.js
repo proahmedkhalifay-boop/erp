@@ -26,6 +26,7 @@ const ICONS = {
   open: "M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h13l3-8H6",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
   barcode: "M3 5v14M6 5v14M9 5v10M12 5v14M15 5v10M18 5v14M21 5v14",
+  printer: "M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 13h10v8H7zM17 10h.01",
   check: "M4 12l6 6L20 6",
   alert: "M12 3l9 17H3zM12 9v5M12 17h.01",
   menu: "M4 7h16M4 12h16M4 17h16",

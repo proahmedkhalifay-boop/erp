@@ -35,7 +35,8 @@ const CODE128 = (() => {
       x += w;
     }
     const totalW = x + o.margin;
-    return `<svg width="${totalW.toFixed(0)}" height="${o.height + 14}" viewBox="0 0 ${totalW.toFixed(2)} ${o.height + 14}" xmlns="http://www.w3.org/2000/svg">
+    const hMm = o.heightMm ? `height="${o.heightMm}mm"` : `height="${o.height + 14}"`;
+    return `<svg width="100%" ${hMm} viewBox="0 0 ${totalW.toFixed(2)} ${o.height + 14}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
       <rect width="100%" height="100%" fill="#fff"/>${rects}
       <text x="${(totalW / 2).toFixed(1)}" y="${o.height + 11}" font-size="10" text-anchor="middle" font-family="monospace">${esc(text)}</text></svg>`;
   }
@@ -48,7 +49,8 @@ async function renderLabels(mount) {
   mount.innerHTML = `<div class="panel">
       <div class="panel-head"><h3>طباعة ملصقات باركود</h3><div class="spacer"></div>
         <label class="field" style="margin:0"><span>ملصق في الصف</span>
-          <select id="lb-cols"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+          <select id="lb-cols">${[1,2,3,4,5,6].map(n => `<option value="${n}" ${Number(printCfg().label.cols) === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <button class="btn btn-ghost btn-sm" id="lb-set">إعدادات الملصقات</button>
         <button class="btn btn-primary btn-sm" id="lb-print">طباعة</button></div>
       <div class="panel-body" style="padding:16px">
         <div class="grid3" style="align-items:end">
@@ -84,29 +86,16 @@ async function renderLabels(mount) {
     for (let i = 0; i < qty; i++) sheet.push({ item_id: id });
     drawSheet();
   };
-  mount.querySelector("#lb-cols").onchange = drawSheet;
+  mount.querySelector("#lb-cols").onchange = async () => {
+    drawSheet();
+    const cols = Number(mount.querySelector("#lb-cols").value || 3);
+    try { await printSave(null, { label: { cols } }); toast("عدد الملصقات في الصف اتحفظ في إعدادات الطباعة ✅"); }
+    catch (e) { toast("اتغير للعرض بس — الحفظ للمدير", "warn"); }
+  };
+  mount.querySelector("#lb-set").onclick = () => { location.hash = "#/settings"; setTimeout(() => { const t = document.querySelector('[data-tab="print"]'); if (t) t.click(); }, 120); };
   mount.querySelector("#lb-print").onclick = () => {
     if (!sheet.length) { toast("أضف ملصقات الأول", "err"); return; }
-    const cols = Number(mount.querySelector("#lb-cols").value || 3);
-    const cards = sheet.map(row => {
-      const item = items.find(i => i.id === row.item_id) || {};
-      const bc = (bcs.find(b => b.item_id === row.item_id && b.is_primary) || bcs.find(b => b.item_id === row.item_id) || {}).barcode || item.code || "";
-      return `<div class="lbl">
-        <div class="lbl-name">${esc(item.name || "")}</div>
-        <div class="lbl-price">${money(item.sale_price)}</div>
-        ${bc ? CODE128.svg(bc, { width: 1.4, height: 34 }) : ""}
-      </div>`;
-    }).join("");
-    let box = document.getElementById("print-area");
-    if (!box) { box = document.createElement("div"); box.id = "print-area"; document.body.appendChild(box); }
-    box.innerHTML = `<style>
-      #print-area .sheet { display:grid; grid-template-columns: repeat(${cols}, 1fr); gap:4mm; }
-      #print-area .lbl { border:0.2mm dashed #999; border-radius:2mm; padding:1.5mm; text-align:center; page-break-inside:avoid; }
-      #print-area .lbl-name { font-size:8pt; font-weight:700; }
-      #print-area .lbl-price { font-size:10pt; color:#000; font-weight:700; }
-      @media print { body > *:not(#print-area) { display:none !important; } #print-area { display:block !important; } }
-    </style><div class="sheet">${cards}</div>`;
-    window.print();
+    printLabels(sheet);
   };
   drawSheet();
 }
