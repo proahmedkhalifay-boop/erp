@@ -110,7 +110,7 @@ async function renderReportDetail(mount, key) {
         <label class="field" style="margin:0"><span>إلى</span><input id="rep-to" type="date" value="${r0.to}"></label>` : ""}
         ${def.needsItem ? `<select id="rep-item" style="min-width:200px">${cacheGet("items").map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>` : ""}
         <button class="btn btn-primary btn-sm" id="rep-run">تشغيل</button>
-        <button class="btn btn-ghost btn-sm" id="rep-print">${ic("print")} طباعة</button>
+        <button class="btn btn-ghost btn-sm" id="rep-print">طباعة</button>
         <button class="btn btn-ghost btn-sm" id="rep-excel">Excel</button>
         <button class="btn btn-ghost btn-sm" id="rep-pdf">PDF</button>
       </div></div></div>
