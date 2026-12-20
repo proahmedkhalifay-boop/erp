@@ -78,12 +78,13 @@ async function renderAdminStores(mount) {
             <button class="btn btn-primary btn-sm" id="add-store">${ic("plus")} محل جديد</button>
           </div></div>
         <div class="table-wrap"><table class="tbl-sticky-actions">
-          <thead><tr><th>المحل</th><th>صاحب المحل</th><th class="col-opt">الإيميل</th><th class="col-opt">التليفون</th><th>من</th><th>إلى</th><th>الباقي</th><th>التكلفة</th><th>الدعم</th><th>الحالة</th><th></th></tr></thead>
+          <thead><tr><th>المحل</th><th>الباقة</th><th>صاحب المحل</th><th class="col-opt">الإيميل</th><th class="col-opt">التليفون</th><th>من</th><th>إلى</th><th>الباقي</th><th>التكلفة</th><th>المتبقي</th><th>الدعم</th><th>الحالة</th><th></th></tr></thead>
           <tbody>${list.map(x => {
             const [label, cls] = statusOf(x);
             const sup = x.support_status === "pending" ? "معلّق" : x.support_status === "late" ? "متأخر" : "تمام";
             return `<tr data-id="${esc(x.id)}">
               <td class="wrap"><b>${esc(x.name)}</b><div class="muted" style="font-size:12px">${esc(x.code)} · ${x.users} مستخدم</div></td>
+              <td class="wrap">${esc(x.plan_name || "—")}</td>
               <td>${esc(x.owner_name || "—")}</td>
               <td class="col-opt" dir="ltr" style="font-size:12px">${esc(x.owner_email || "—")}</td>
               <td class="col-opt" dir="ltr">${esc(x.owner_phone || "—")}</td>
@@ -91,16 +92,18 @@ async function renderAdminStores(mount) {
               <td>${esc(x.sub_end || "—")}</td>
               <td>${x.days_left == null ? "—" : (x.days_left < 0 ? "منتهي" : x.days_left + " يوم")}</td>
               <td>${money(x.sub_price)}</td>
+              <td>${Number(x.remaining || 0) > 0 ? `<b style="color:#B45309">${money(x.remaining)}</b>` : `<span class="badge badge-green">مسدد</span>`}</td>
               <td>${sup}</td>
               <td><span class="badge ${cls}">${label}</span></td>
               <td><div class="row-actions">
+                <button class="btn btn-ghost btn-sm" data-open>فتح</button>
                 <button class="btn btn-ghost btn-sm" data-edit>تعديل</button>
                 <button class="icon-btn" data-users title="المستخدمين">${ic("user")}</button>
                 <button class="icon-btn" data-settings title="إعدادات المحل">${ic("settings")}</button>
                 <button class="btn btn-ghost btn-sm" data-toggle title="${x.status === "suspended" ? "يرجع المحل يشتغل تاني" : "يقفل الدخول والبيانات تفضل محفوظة"}">${x.status === "suspended" ? "تفعيل" : "تعطيل"}</button>
                 <button class="btn btn-danger btn-sm" data-del title="حذف المحل نهائيًا">حذف</button>
               </div></td></tr>`;
-          }).join("") || `<tr><td colspan="11"><div class="empty">مفيش محلات مطابقة</div></td></tr>`}</tbody>
+          }).join("") || `<tr><td colspan="13"><div class="empty">مفيش محلات مطابقة</div></td></tr>`}</tbody>
         </table></div>
       </div>`;
 
@@ -109,6 +112,10 @@ async function renderAdminStores(mount) {
     f1.onchange = () => { st.status = f1.value; LS.set("sm.storeFilter", st); draw(); };
     mount.querySelector("#refresh").onclick = () => renderAdminStores(mount);
     mount.querySelector("#add-store").onclick = () => openStoreForm(() => renderAdminStores(mount));
+    mount.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+      LS.set("sm.adminStore", b.closest("tr").dataset.id);
+      location.hash = "#/admin-store/" + b.closest("tr").dataset.id;
+    });
     mount.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openStoreEdit(rows.find(x => x.id === b.closest("tr").dataset.id), () => renderAdminStores(mount)));
     mount.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => {
       LS.set("sm.adminStore", b.closest("tr").dataset.id);
@@ -170,13 +177,17 @@ function openStoreDelete(x, after) {
 }
 
 /* تعديل بيانات الاشتراك والدعم */
-function openStoreEdit(x, after) {
+async function openStoreEdit(x, after) {
+  let det = null;
+  try { det = await rpc("api_store_detail", { p_store: x.id }); } catch (e) {}
   const m = modal({
     title: "تعديل بيانات " + x.name,
     wide: true,
     body: `<div class="grid3">
         <label class="field"><span>اسم المحل</span><input data-k="name" value="${esc(x.name || "")}"></label>
         <label class="field"><span>كود المحل <small class="muted">(إنجليزي/أرقام)</small></span><input data-k="code" dir="ltr" maxlength="20" value="${esc(x.code || "")}"></label>
+        <label class="field"><span>اسم الباقة</span><input data-k="plan_name" list="plan-suggest" value="${esc((det && det.current && det.current.plan_name) || x.plan_name || "")}">${planSuggestions(cacheGet("plans") || [])}</label>
+        <label class="field"><span>سعر الباقة</span><input data-k="plan_price" type="number" step="0.01" value="${det && det.current ? Number(det.current.price) : Number(x.sub_price || 0)}"></label>
         <label class="field"><span>اسم صاحب المحل</span><input data-k="owner_name" value="${esc(x.owner_name || "")}"></label>
         <label class="field"><span>إيميل صاحب المحل</span><input data-k="owner_email" dir="ltr" value="${esc(x.owner_email || "")}"></label>
         <label class="field"><span>رقم التليفون</span><input data-k="owner_phone" dir="ltr" value="${esc(x.owner_phone || "")}"></label>
@@ -201,6 +212,17 @@ function openStoreEdit(x, after) {
     try {
       const r = await rpc("api_admin_store_save", { p: payload });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      const cur = det && det.current;
+      const planName = (m.body.querySelector('[data-k="plan_name"]') || {}).value;
+      const planPrice = (m.body.querySelector('[data-k="plan_price"]') || {}).value;
+      if (planName && planName.trim()) {
+        await rpc("api_store_subscription_save", { p: {
+          id: cur ? cur.id : null, store_id: x.id, plan_name: planName.trim(),
+          start_date: cur ? cur.start_date : new Date().toLocaleDateString("en-CA"),
+          end_date: cur ? cur.end_date : (payload.sub_end || null),
+          price: Number(planPrice || 0), initial_payment: 0, note: cur ? cur.note : "من شاشة التعديل"
+        } }).catch(() => {});
+      }
       toast("اتحفظ ✅"); m.close(); after && after();
     } catch (e) { toast(e.message, "err"); }
   };
@@ -223,10 +245,12 @@ async function openStoreForm(after) {
         <label class="field"><span>اسم المالك</span><input data-k="owner_name"></label>
         <label class="field"><span>تليفون</span><input data-k="phone" dir="ltr"></label>
         <label class="field" style="grid-column:1/-1"><span>العنوان</span><input data-k="address"></label>
-        <label class="field"><span>الباقة *</span><select data-k="plan_id" dir="rtl">
-          ${plans.length ? plans.map(p => `<option value="${esc(p.id)}" ${defPlan && p.id === defPlan.id ? "selected" : ""}>${esc(p.name)} — ${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("") : `<option value="">مفيش باقات — كلّم الإدارة</option>`}
-        </select>
-        <small id="plan-hint" class="muted" style="font-size:11px;line-height:1.5">${esc(planDesc(defPlan))}</small></label>
+        <label class="field"><span>اسم الباقة * <small class="muted">(اكتبه بنفسك)</small></span>
+          ${planSuggestions(plans)}
+          <input data-k="plan_name" list="plan-suggest" value="${esc(defPlan ? defPlan.name : "")}" placeholder="مثال: الاحترافية">
+          <small id="plan-hint" class="muted" style="font-size:11px;line-height:1.5">${esc(planDesc(defPlan))}</small></label>
+        <label class="field"><span>سعر الباقة</span><input data-k="plan_price" type="number" step="0.01" value="0"></label>
+        <label class="field"><span>المدفوع الآن</span><input data-k="plan_paid" type="number" step="0.01" value="0"></label>
         <label class="field"><span>ينتهي في</span>
           <input data-k="subscription_end" type="date" lang="ar-EG">
           <div class="row-actions" style="margin-top:6px;gap:6px">
@@ -251,13 +275,14 @@ async function openStoreForm(after) {
       endInp.value = base.toLocaleDateString("en-CA"); endInp.dispatchEvent(new Event("input"));
     });
   }
-  const planSel = m.body.querySelector('[data-k="plan_id"]');
+  const planInp = m.body.querySelector('[data-k="plan_name"]');
   const planHint = m.body.querySelector("#plan-hint");
-  if (planSel && planHint) {
-    planSel.onchange = () => {
-      const p = plans.find(x => x.id === planSel.value);
-      planHint.textContent = planDesc(p);
+  if (planInp && planHint) {
+    const upd = () => {
+      const p = plans.find(x => x.name === planInp.value.trim());
+      planHint.textContent = p ? planDesc(p) : (planInp.value.trim() ? "باقة مخصصة — الحدود هتتظبط يدوي" : planDesc(defPlan));
     };
+    planInp.oninput = upd;
   }
   const codeInp = m.body.querySelector('[data-k="code"]');
   const hint = m.body.querySelector("#code-hint");
@@ -284,13 +309,19 @@ async function openStoreForm(after) {
     }
     if (g("mgr_pass").length < 6) { toast("باسورد المدير 6 أحرف على الأقل", "err"); return; }
     try {
+      const chosenPlan = plans.find(x => x.name === g("plan_name")) || defPlan || plans[0] || null;
       const r = await rpc("api_create_store", {
         p_code: g("code"), p_name: g("name"), p_owner_name: g("owner_name") || null,
         p_phone: g("phone") || null, p_address: g("address") || null,
-        p_plan_id: g("plan_id") || null, p_manager_username: g("mgr_user") || null,
+        p_plan_id: chosenPlan ? chosenPlan.id : null, p_manager_username: g("mgr_user") || null,
         p_manager_password: g("mgr_pass") || null
       });
       if (!r || !r.ok) { toast((r && r.message) || "تعذر إنشاء المحل", "err"); return; }
+      await rpc("api_store_subscription_save", { p: {
+        store_id: r.store_id, plan_name: g("plan_name") || (chosenPlan ? chosenPlan.name : "الباقة الأساسية"),
+        start_date: new Date().toLocaleDateString("en-CA"), end_date: g("subscription_end") || null,
+        price: Number(g("plan_price") || 0), initial_payment: Number(g("plan_paid") || 0), note: "فترة أولى"
+      } }).catch(() => {});
       if (g("subscription_end")) {
         await saveRow("stores", { id: r.store_id, subscription_end: g("subscription_end") }, false).catch(() => {});
       }
@@ -530,5 +561,185 @@ async function renderAdminOverview(mount) {
         <tfoot><tr><th>الإجمالي</th><th></th><th>${num(tot.invoices, 0)}</th><th>${money(tot.sales)}</th>
           <th>${money(tot.purchases)}</th><th>${money(tot.due)}</th><th>${money(Math.round((tot.sales - tot.purchases) * 100) / 100)}</th></tr></tfoot>
       </table></div>`;
+  };
+}
+
+/* ===== صفحة المحل: فترات الاشتراك + المدفوعات + سجل الدعم الفني ===== */
+const SUPPORT_KIND = { included: "داخل الباقة", paid: "مدفوع منفصل", visit: "زيارة" };
+
+function planSuggestions(plans) {
+  return `<datalist id="plan-suggest">${(plans || []).map(p => `<option value="${esc(p.name)}">${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("")}</datalist>`;
+}
+
+async function renderStorePage(mount, id) {
+  const storeId = id || LS.get("sm.adminStore", null);
+  if (!storeId) { mount.innerHTML = `<div class="alert alert-amber">اختار محل من السجل الأول</div>`; return; }
+  mount.innerHTML = `<div class="panel"><div class="panel-body" style="padding:16px"><div class="muted">جارٍ التحميل…</div></div></div>`;
+  let d = null;
+  try { d = await rpc("api_store_detail", { p_store: storeId }); } catch (e) { }
+  if (!d || !d.ok) { mount.innerHTML = `<div class="alert alert-amber">محتاج نت لجلب بيانات المحل</div>`; return; }
+  const st = d.store, cur = d.current, tot = d.totals || {};
+  const badge = st.status === "suspended" ? ["موقوف", "badge-red"] : st.status === "trial" ? ["تجريبي", "badge-amber"] : ["نشط", "badge-green"];
+  const daysLeft = cur && cur.end_date ? cur.days_left : null;
+
+  mount.innerHTML = `
+    <div class="panel">
+      <div class="panel-head"><h3>${ic("buildings")} ${esc(st.name)}</h3>
+        <span class="badge ${badge[1]}">${badge[0]}</span>
+        <div class="spacer"></div>
+        <div class="row-actions">
+          <button class="btn btn-ghost btn-sm" id="sp-back">→ رجوع للمحلات</button>
+          <button class="btn btn-primary btn-sm" id="sp-renew">تجديد الاشتراك</button>
+          <button class="btn btn-ghost btn-sm" id="sp-pay">تسجيل دفعة</button>
+          <button class="btn btn-ghost btn-sm" id="sp-support">إضافة دعم فني</button>
+          <button class="btn btn-ghost btn-sm" id="sp-users">المستخدمين</button>
+        </div></div>
+      <div class="panel-body" style="padding:14px">
+        <div class="cards">
+          <div class="card stat"><span class="label">الباقة الحالية</span><span class="value" style="font-size:18px">${esc((cur && cur.plan_name) || st.plan_name || "—")}</span>
+            <span class="hint">${cur && cur.start_date ? "من " + esc(cur.start_date) + " إلى " + esc(cur.end_date || "—") : "مفيش فترة مسجلة"}</span></div>
+          <div class="card stat"><span class="label">سعر الباقة</span><span class="value">${money(cur ? cur.price : 0)}</span><span class="hint">الفترة الحالية</span></div>
+          <div class="card stat"><span class="label">المدفوع</span><span class="value">${money(cur ? cur.paid : 0)}</span><span class="hint">على الفترة الحالية</span></div>
+          <div class="card stat"><span class="label">المتبقي</span><span class="value" style="color:${cur && Number(cur.remaining) > 0 ? "#B45309" : "#0F5132"}">${money(cur ? cur.remaining : 0)}</span><span class="hint">${Number(tot.remaining || 0) > 0 ? "إجمالي متأخر على كل الفترات " + money(tot.remaining) : "مسدد بالكامل"}</span></div>
+          <div class="card stat"><span class="label">الأيام المتبقية</span><span class="value" style="color:${daysLeft != null && daysLeft < 0 ? "#B91C1C" : daysLeft != null && daysLeft <= 30 ? "#B45309" : "#0F5132"}">${daysLeft == null ? "—" : (daysLeft < 0 ? "منتهي" : daysLeft + " يوم")}</span><span class="hint">${esc(st.owner_name || "")} ${st.owner_phone ? "· " + esc(st.owner_phone) : ""}</span></div>
+        </div>
+        ${daysLeft != null && daysLeft < 0 ? `<div class="alert alert-red">الاشتراك منتهي من ${Math.abs(daysLeft)} يوم — اعمل تجديد.</div>` : daysLeft != null && daysLeft <= 30 ? `<div class="alert alert-amber">${ic("alert")} الاشتراك هيخلص خلال ${daysLeft} يوم.</div>` : ""}
+      </div></div>
+
+    <div class="panel"><div class="panel-head"><h3>${ic("receipt")} فترات الاشتراك</h3></div>
+      <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
+        <thead><tr><th>الباقة</th><th>من</th><th>إلى</th><th>السعر</th><th>المدفوع</th><th>المتبقي</th><th>ملاحظة</th><th></th></tr></thead>
+        <tbody>${(d.periods || []).length ? d.periods.map(x => `<tr>
+          <td><b>${esc(x.plan_name || "—")}</b></td>
+          <td>${esc(x.start_date || "")}</td><td>${esc(x.end_date || "—")}</td>
+          <td>${money(x.price)}</td><td>${money(x.paid)}</td>
+          <td>${Number(x.remaining) > 0 ? `<b style="color:#B45309">${money(x.remaining)}</b>` : `<span class="badge badge-green">مسدد</span>`}</td>
+          <td class="wrap">${esc(x.note || "")}</td>
+          <td><button class="btn btn-ghost btn-sm" data-pay="${esc(x.id)}">دفعة</button></td></tr>`).join("")
+          : `<tr><td colspan="8"><div class="empty">مفيش فترات مسجلة — اضغط «تجديد الاشتراك»</div></td></tr>`}</tbody></table></div></div></div>
+
+    <div class="panel"><div class="panel-head"><h3>${ic("wallet")} سجل المدفوعات</h3><div class="spacer"></div><span class="muted">إجمالي محصّل ${money(tot.paid)} من ${money(tot.price)}</span></div>
+      <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>المبلغ</th><th>على فترة</th><th>ملاحظة</th></tr></thead>
+        <tbody>${(d.payments || []).length ? d.payments.map(x => `<tr><td>${esc(x.paid_on || "")}</td><td><b>${money(x.amount)}</b></td>
+          <td class="muted">${esc(((d.periods || []).find(p => p.id === x.subscription_id) || {}).plan_name || "—")}</td>
+          <td class="wrap">${esc(x.note || "")}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">مفيش مدفوعات مسجلة</div></td></tr>`}</tbody></table></div></div></div>
+
+    <div class="panel"><div class="panel-head"><h3>${ic("headset") || ic("alert")} سجل الدعم الفني</h3><div class="spacer"></div>
+      <button class="btn btn-ghost btn-sm" id="sp-support2">+ دعم فني</button></div>
+      <div class="panel-body" style="padding:0"><div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
+        <tbody>${(d.support || []).length ? d.support.map(x => `<tr><td>${esc(x.log_date || "")}</td>
+          <td><span class="badge ${x.kind === "paid" ? "badge-amber" : "badge-green"}">${esc(SUPPORT_KIND[x.kind] || x.kind)}</span></td>
+          <td>${Number(x.amount) > 0 ? money(x.amount) : "—"}</td>
+          <td class="wrap">${esc(x.note || "")}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">مفيش سجل دعم فني</div></td></tr>`}</tbody></table></div></div></div>`;
+
+  const after = () => renderStorePage(mount, storeId);
+  mount.querySelector("#sp-back").onclick = () => { location.hash = "#/admin-stores"; };
+  mount.querySelector("#sp-renew").onclick = () => openRenewSub(storeId, cur, after);
+  mount.querySelector("#sp-pay").onclick = () => openPaymentForm(storeId, cur, after);
+  mount.querySelector("#sp-support").onclick = () => openSupportForm(storeId, cur, after);
+  mount.querySelector("#sp-support2").onclick = () => openSupportForm(storeId, cur, after);
+  mount.querySelector("#sp-users").onclick = () => openUsers(storeId);
+  mount.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => openPaymentForm(storeId, { id: b.dataset.pay }, after));
+}
+
+function openRenewSub(storeId, cur, after) {
+  const plans = cacheGet("plans") || [];
+  const today = new Date().toLocaleDateString("en-CA");
+  const defStart = cur && cur.end_date ? new Date(new Date(cur.end_date + "T00:00:00").getTime() + 86400000).toLocaleDateString("en-CA") : today;
+  const m = modal({
+    title: "تجديد الاشتراك",
+    body: `${planSuggestions(plans)}
+      <div class="grid2">
+        <label class="field"><span>اسم الباقة *</span><input id="rn-plan" list="plan-suggest" value="${esc((cur && cur.plan_name) || "")}" placeholder="اكتب اسم الباقة"></label>
+        <label class="field"><span>سعر الباقة *</span><input id="rn-price" type="number" step="0.01" value="${cur ? Number(cur.price) : 0}"></label>
+        <label class="field"><span>من تاريخ</span><input id="rn-start" type="date" lang="ar-EG" value="${defStart}"></label>
+        <label class="field"><span>إلى تاريخ</span><input id="rn-end" type="date" lang="ar-EG" value="${new Date(new Date(defStart + "T00:00:00").setFullYear(new Date(defStart + "T00:00:00").getFullYear() + 1)).toLocaleDateString("en-CA")}"></label>
+      </div>
+      <div class="row-actions" style="gap:6px">
+        <button type="button" class="btn btn-ghost btn-sm" data-addm="1">+ شهر</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-addm="3">+ ٣ شهور</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-addm="6">+ ٦ شهور</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-addm="12">+ سنة</button>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>المدفوع الآن</span><input id="rn-paid" type="number" step="0.01" value="0"></label>
+        <label class="field"><span>المتبقي (بيتحسب)</span><input id="rn-rem" readonly value="0" dir="ltr"></label>
+      </div>
+      <label class="field"><span>ملاحظة</span><input id="rn-note" placeholder="مثال: تجديد سنوي"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="rn-save">حفظ الفترة</button>`
+  });
+  const q = (k) => m.body.querySelector("#rn-" + k);
+  const calc = () => { q("rem").value = (Number(q("price").value || 0) - Number(q("paid").value || 0)).toFixed(2); };
+  ["price", "paid"].forEach(k => q(k).oninput = calc);
+  calc();
+  m.body.querySelectorAll("[data-addm]").forEach(b => b.onclick = () => {
+    const base = q("end").value ? new Date(q("end").value + "T00:00:00") : new Date();
+    base.setMonth(base.getMonth() + Number(b.dataset.addm));
+    q("end").value = base.toLocaleDateString("en-CA");
+    q("end").dispatchEvent(new Event("input"));
+  });
+  m.foot.querySelector("#rn-save").onclick = async () => {
+    if (!q("plan").value.trim()) { toast("اكتب اسم الباقة", "err"); return; }
+    try {
+      const r = await rpc("api_store_subscription_save", { p: {
+        store_id: storeId, plan_name: q("plan").value.trim(), start_date: q("start").value, end_date: q("end").value,
+        price: Number(q("price").value || 0), initial_payment: Number(q("paid").value || 0), note: q("note").value || null
+      } });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      toast("اتسجلت فترة جديدة ✅"); m.close(); after && after();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+function openPaymentForm(storeId, cur, after) {
+  const m = modal({
+    title: "تسجيل دفعة اشتراك",
+    body: `<div class="grid2">
+        <label class="field"><span>المبلغ *</span><input id="pm-amount" type="number" step="0.01"></label>
+        <label class="field"><span>التاريخ</span><input id="pm-date" type="date" lang="ar-EG" value="${new Date().toLocaleDateString("en-CA")}"></label>
+      </div>
+      <label class="field"><span>ملاحظة</span><input id="pm-note" placeholder="مثال: دفعة مقدمة"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="pm-save">حفظ</button>`
+  });
+  m.foot.querySelector("#pm-save").onclick = async () => {
+    const amt = Number(m.body.querySelector("#pm-amount").value || 0);
+    if (amt <= 0) { toast("اكتب مبلغ", "err"); return; }
+    try {
+      const r = await rpc("api_store_payment_add", { p: { store_id: storeId, subscription_id: (cur && cur.id) || null,
+        amount: amt, paid_on: m.body.querySelector("#pm-date").value, note: m.body.querySelector("#pm-note").value || null } });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      toast("اتسجلت الدفعة ✅"); m.close(); after && after();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+function openSupportForm(storeId, cur, after) {
+  const m = modal({
+    title: "إضافة دعم فني",
+    body: `<div class="grid2">
+        <label class="field"><span>التاريخ</span><input id="su-date" type="date" lang="ar-EG" value="${new Date().toLocaleDateString("en-CA")}"></label>
+        <label class="field"><span>النوع</span><select id="su-kind">
+          <option value="included" selected>داخل سعر الباقة</option>
+          <option value="paid">مدفوع منفصل</option>
+          <option value="visit">زيارة ميدانية</option>
+        </select></label>
+        <label class="field" id="su-amt-wrap" style="display:none"><span>المبلغ</span><input id="su-amount" type="number" step="0.01" value="0"></label>
+      </div>
+      <label class="field"><span>اليوم / الملاحظة *</span><input id="su-note" placeholder="مثال: تركيب طابعة + ضبط الباركود"></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="su-save">حفظ</button>`
+  });
+  const kind = m.body.querySelector("#su-kind"), wrap = m.body.querySelector("#su-amt-wrap");
+  kind.onchange = () => { wrap.style.display = kind.value === "included" ? "none" : "block"; };
+  m.foot.querySelector("#su-save").onclick = async () => {
+    if (!m.body.querySelector("#su-note").value.trim()) { toast("اكتب ملاحظة الدعم", "err"); return; }
+    try {
+      const r = await rpc("api_support_add", { p: { store_id: storeId, log_date: m.body.querySelector("#su-date").value,
+        kind: kind.value, amount: Number(m.body.querySelector("#su-amount").value || 0),
+        note: m.body.querySelector("#su-note").value.trim(), subscription_id: (cur && cur.id) || null } });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      toast("اتسجل الدعم الفني ✅"); m.close(); after && after();
+    } catch (e) { toast(e.message, "err"); }
   };
 }

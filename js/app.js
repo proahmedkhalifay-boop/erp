@@ -255,6 +255,7 @@ function route() {
     assets: ["الأصول والإهلاك", "سجل الأصول والإهلاك الشهري والاستبعاد"],
     hr: ["الموظفين والمرتبات", "موظفين وحضور ومسير رواتب"],
     "admin-stores": ["المحلات", "إدارة كل المحلات على النظام"],
+    "admin-store": ["صفحة المحل", "الباقة والاشتراك والدعم الفني"],
     "admin-plans": ["الباقات", "حدود المستخدمين والمخازن"]
   };
   const t = titles[key] || ["—", "—"];
@@ -305,6 +306,7 @@ function route() {
   if (key === "reorder") return renderReorder(page);
   if (key === "documents") return renderDocuments(page);
   if (key === "admin-stores") return renderAdminStores(page);
+  if (key === "admin-store") return renderStorePage(page, param);
   if (key === "admin-plans") return renderAdminPlans(page);
   if (key === "admin-overview") return renderAdminOverview(page);
   renderDashboard(page);
