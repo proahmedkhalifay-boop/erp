@@ -10,6 +10,7 @@ const NAV = [
   { group: "المخزون" },
   { id: "items", label: "الأصناف", icon: "box" },
   { id: "stocktake", label: "الجرد", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "lowstock", label: "النواقص وطلب الشراء", icon: "alert", roles: ["super_admin","store_manager","warehouse","cashier"] },
   { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
   { id: "categories", label: "الأقسام", icon: "folder", roles: ["super_admin","store_manager","warehouse"] },
   { id: "units", label: "الوحدات", icon: "scale", roles: ["super_admin","store_manager"] },
@@ -119,6 +120,7 @@ function route() {
     "return-sale": ["مرتجع بيع", "إرجاع صنف من عميل"],
     "return-purchase": ["مرتجع شراء", "إرجاع صنف لمورد"],
     stocktake: ["الجرد", "فعلي مقابل دفتري واعتماد المدير"],
+    lowstock: ["النواقص وطلب الشراء", "أصناف تحت حد الطلب وقائمة طلب شراء للطباعة"],
     cash: ["الخزينة والمصروفات", "حركة الخزينة وتقفيل اليوم"],
     reports: ["التقارير", "كل التقارير في مكان واحد — كل تقرير بصفحة تفاصيل وطباعة وتصدير"],
     periods: ["الفترات المالية", "فتح وتقفيل الفترات"],
@@ -148,6 +150,7 @@ function route() {
   if (key === "users") return openUsers(null);
   if (key === "settings") return renderSettings(page);
   if (key === "accounts") return renderAccounts(page);
+  if (key === "lowstock") return renderLowStock(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);
   renderDashboard(page);
@@ -167,6 +170,14 @@ function renderDashboard(mount) {
       <div class="card stat"><span class="label">الموردين</span><span class="value">${sup.length}</span><span class="hint">حسابات الموردين</span></div>
     </div>
 
+    ${(() => {
+      const st = cacheGet("item_stock");
+      const low = items.filter(i => {
+        const q = st.filter(x => x.item_id === i.id).reduce((a, x) => a + Number(x.qty || 0), 0);
+        return Number(i.min_qty || 0) > 0 && q <= Number(i.min_qty || 0);
+      });
+      return low.length ? `<div class="alert alert-amber">${ic("alert")} ${low.length} صنف تحت حد الطلب — <a href="#/lowstock"><b>اعمل قائمة طلب شراء</b></a></div>` : "";
+    })()}
     ${noBarcode.length ? `<div class="alert alert-amber">${ic("alert")} ${noBarcode.length} صنف من غير باركود — الباركود بيخلي الكاشير أسرع.</div>` : ""}
     ${!S.online ? `<div class="alert alert-amber">أوفلاين — كل تعديل بيتسجل على الجهاز ويتزامن لوحده لما النت يرجع.</div>` : ""}
 
