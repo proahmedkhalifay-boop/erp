@@ -24,6 +24,14 @@ function renderInvoiceScreen(mount, kind) {
         <span class="badge ${S.online ? "badge-green" : "badge-amber"}">${S.online ? "متصل" : "أوفلاين"}</span>
       </div>
       <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div class="grid3">
+          <label class="field"><span>المخزن</span>
+            <select id="inv-wh">${cacheGet("warehouses").map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
+          ${isPurchase ? `<label class="field"><span>الخزينة / الحساب</span>
+            <select id="inv-acc">${cacheGet("accounts").filter(a => a.active !== false).map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>` : `<div></div>`}
+          <label class="field"><span>القسم</span>
+            <select id="inv-cat"><option value="">كل الأقسام</option>${cacheGet("categories").map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
+        </div>
         <div class="grid2">
           <label class="field"><span>${isPurchase ? "المورد" : "العميل"}</span>
             <select id="inv-party"><option value="">— بدون —</option>
@@ -42,6 +50,7 @@ function renderInvoiceScreen(mount, kind) {
           <label class="field"><span>خصم</span><input id="inv-discount" type="number" step="0.01" value="0"></label>
           ${isPurchase ? `<label class="field"><span>المدفوع</span><input id="inv-paid" type="number" step="0.01" value="0"></label>` : `<div></div>`}
           <div class="field"><span>الإجمالي</span><div id="inv-total" class="big-num">0.00</div></div>
+          ${isPurchase ? `<div class="field"><span>المتبقي / الفكة</span><div id="inv-change" class="big-num">0.00</div></div>` : `<div></div>`}
         </div>
         <button class="btn btn-primary" id="inv-save">${isPurchase ? "ترحيل فاتورة الشراء" : "ترحيل المرتجع"}</button>
       </div>
@@ -57,7 +66,11 @@ function renderInvoiceScreen(mount, kind) {
   search.oninput = () => {
     const q = search.value.trim().toLowerCase();
     if (!q) { suggest.innerHTML = ""; return; }
-    const found = items.filter(i => i.name.toLowerCase().includes(q) || (i.code || "").includes(q)).slice(0, 8);
+    const catId = (mount.querySelector("#inv-cat") || {}).value || "";
+    const bcs = cacheGet("item_barcodes");
+    const found = items.filter(i => !catId || i.category_id === catId)
+      .filter(i => i.name.toLowerCase().includes(q) || (i.code || "").includes(q)
+        || bcs.some(b => b.item_id === i.id && (b.barcode || "").includes(q))).slice(0, 8);
     suggest.innerHTML = found.map(i => `<button class="chip" data-add="${esc(i.id)}">${esc(i.name)} — ${money(isPurchase ? i.purchase_price : i.sale_price)}</button>`).join("");
     suggest.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { invAdd(b.dataset.add, isPurchase); search.value = ""; suggest.innerHTML = ""; });
   };
@@ -74,13 +87,14 @@ function renderInvoiceScreen(mount, kind) {
   mount.querySelector("#inv-party").onchange = (e) => { if (isPurchase) INV.supplierId = e.target.value || null; else INV.customerId = e.target.value || null; };
   mount.querySelector("#inv-discount").oninput = (e) => { INV.discount = Number(e.target.value || 0); drawInv(); };
   const paidEl = mount.querySelector("#inv-paid");
-  if (paidEl) paidEl.oninput = (e) => { INV.paid = Number(e.target.value || 0); };
+  if (paidEl) paidEl.oninput = (e) => { INV.paid = Number(e.target.value || 0); drawInv(); };
 
   mount.querySelector("#inv-save").onclick = async () => {
     if (!INV.lines.length) { toast("أضف أصناف أولاً", "err"); return; }
     const t = invTotals();
     const payload = {
-      id: uid(), warehouse_id: S.warehouseId,
+      id: uid(), warehouse_id: (mount.querySelector("#inv-wh") || {}).value || S.warehouseId,
+      account_id: (mount.querySelector("#inv-acc") || {}).value || null,
       discount: Number(INV.discount || 0),
       notes: mount.querySelector("#inv-reason").value || null,
       items: INV.lines.map(l => ({ item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor, unit_price: l.unit_price }))
@@ -153,6 +167,13 @@ function drawInv() {
   const t = invTotals();
   const el = document.getElementById("inv-total");
   if (el) el.textContent = money(t.total);
+  const chEl = document.getElementById("inv-change");
+  if (chEl) {
+    const paid = Number((document.getElementById("inv-paid") || {}).value || 0);
+    const diff = Math.round((paid - t.total) * 100) / 100;
+    chEl.textContent = diff === 0 ? "مطابق" : (diff > 0 ? "فكة " + money(diff) : "ناقص " + money(Math.abs(diff)));
+    chEl.style.color = diff < 0 ? "#B91C1C" : (diff > 0 ? "#0F766E" : "");
+  }
   if (screenCfg("invoices").default_paid_full === true && INV.lines.length) {
     const paidEl = document.getElementById("inv-paid");
     if (paidEl && Number(paidEl.value || 0) === 0) { INV.paid = t.total; paidEl.value = t.total; }
