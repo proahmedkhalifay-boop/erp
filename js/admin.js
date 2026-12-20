@@ -138,7 +138,8 @@ function openStoreForm(after) {
 }
 
 /* المستخدمين — للأدمن (كل المحلات) أو لمدير المحل (محله فقط) */
-function openUsers(storeId) {
+async function openUsers(storeId) {
+  try { await refreshAll(["app_users"]); } catch (e) { /* أوفلاين */ }
   const me = S.session.user;
   const sid = storeId || (me.role === "super_admin" ? null : S.session.store.id);
   const users = cacheGet("app_users").filter(u => sid ? u.store_id === sid : u.store_id === null);
