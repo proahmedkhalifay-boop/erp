@@ -464,3 +464,6 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 .nav a.ctx-purchase{border-inline-start:3px solid #2563EB}
 .nav a.ctx-transfer{border-inline-start:3px solid #4F46E5}
 .nav a.ctx-money{border-inline-start:3px solid #0F766E}
+.pd-amount{display:flex;justify-content:space-between;align-items:center;gap:10px;border:.5mm solid var(--doc-accent,#0B3D2E);border-radius:2mm;padding:6px 12px;margin:10px 0;font-size:1.05em}
+.pd-amount b{font-size:1.35em;color:var(--doc-accent,#0B3D2E)}
+.pd-head{border-bottom-color:var(--doc-accent,#0B3D2E)}

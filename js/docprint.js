@@ -65,13 +65,14 @@ function docItemsTable(headers, rows, footRows) {
     ${footRows && footRows.length ? `<tfoot>${footRows.map(f => `<tr>${f.map(c => `<th>${c}</th>`).join("")}</tr>`).join("")}</tfoot>` : ""}</table>`;
 }
 
-function docBody({ title, cls, meta, items, totals, tafqitValue, notes }) {
+function docBody({ title, cls, meta, items, totals, amount, tafqitValue, notes }) {
   return `<div class="pd-doc ${cls}">
     <div class="pd-doc-title">${esc(title)}</div>
     ${meta ? docMetaTable(meta) : ""}
     ${items || ""}
+    ${amount !== undefined && amount !== null ? `<div class="pd-amount"><span>المبلغ</span><b>${money(amount)}</b></div>` : ""}
     ${totals && totals.length ? `<table class="pd-totals">${totals.map(t => `<tr class="${t.strong ? "strong" : ""}"><th>${esc(t.label)}</th><td>${money(t.value)}</td></tr>`).join("")}</table>` : ""}
-    ${tafqitValue !== undefined && tafqitValue !== null ? `<div class="pd-tafqit">فقط: ${esc(tafqit(tafqitValue))}</div>` : ""}
+    ${tafqitValue !== undefined && tafqitValue !== null ? `<div class="pd-tafqit">${esc(tafqit(tafqitValue))}</div>` : ""}
     ${notes ? `<div class="pd-note">${esc(notes)}</div>` : ""}
     <div class="pd-sign"><span>توقيع المستلم: ____________</span><span>توقيع المسؤول: ____________</span></div>
   </div>`;
@@ -91,7 +92,16 @@ async function docItemsMap(ids) {
   return map;
 }
 
+const DOC_ACCENT = {
+  sale: "#0F4C3A", purchase: "#1D4ED8", return_sale: "#B4530A", return_purchase: "#B4530A",
+  transfer: "#4338CA", purchase_order: "#0369A1", receipt: "#15803D", payment: "#B91C1C", journal: "#334155"
+};
+
 function docPrint(kind, bodyHtml) {
+  try {
+    document.documentElement.style.setProperty("--doc-accent", DOC_ACCENT[kind] || "#0F4C3A");
+    setTimeout(() => document.documentElement.style.removeProperty("--doc-accent"), 2000);
+  } catch (e) {}
   const cfg = printCfg();
   const part = (cfg.doc && printIsRoll(cfg.doc.size)) ? "receipt" : "doc";
   printDoc(part, bodyHtml, {});
@@ -265,7 +275,7 @@ async function printVoucherDoc(voucherId) {
     meta: [["رقم السند", v.voucher_no], ["التاريخ", String(v.voucher_date || v.created_at).slice(0, 10)],
       ["الخزينة / الحساب", acc ? acc.name : "—"], ["الجهة", partyName || "—"],
       ["طريقة الدفع", v.mode === "bank" ? "بنك" : "نقدي"]],
-    totals: [{ label: "المبلغ", value: v.amount, strong: true }],
+    amount: v.amount,
     tafqitValue: v.amount,
     notes: v.note
   });
