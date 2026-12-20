@@ -110,6 +110,41 @@ function coaForm(acc, rows, body) {
   };
 }
 
+
+/* ترحيل القيود الناقصة للمستندات القديمة (معاينة قبل التنفيذ) */
+async function openLedgerBackfill(afterDone) {
+  let r;
+  try { r = await rpc("api_ledger_missing", {}); } catch (e) { toast(e.message, "err"); return; }
+  const m0 = (r && r.missing) || {};
+  const list = [].concat(
+    (m0.sales || []).map(x => ["فاتورة بيع", x.no, x.date, x.total]),
+    (m0.purchases || []).map(x => ["فاتورة شراء", x.no, x.date, x.total]),
+    (m0.returns || []).map(x => [x.kind === "sale" ? "مرتجع بيع" : "مرتجع شراء", "—", x.date, x.total]),
+    (m0.vouchers || []).map(x => [x.kind === "receipt" ? "سند قبض" : "سند صرف", x.no, x.date, x.total])
+  );
+  if (!list.length) { toast("مفيش مستندات ناقصة القيود — كل حاجة مترحّلة ✅"); return; }
+  const m = modal({
+    title: "قيود ناقصة: " + list.length + " مستند",
+    wide: true,
+    body: `<div class="alert alert-amber">المستندات دي مرحّلة لكن مالهاش قيد محاسبي (اتعملت قبل ربط المحاسبة). الترحيل بيبني القيود من المستندات نفسها بنفس قواعد النظام.</div>
+      <div class="table-wrap" style="max-height:340px"><table><thead><tr><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>الإجمالي</th></tr></thead>
+      <tbody>${list.map(x => `<tr><td>${esc(x[0])}</td><td dir="ltr">${esc(x[1] || "—")}</td><td dir="ltr">${esc(String(x[2] || ""))}</td><td>${money(x[3])}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted" style="margin-top:8px">ده مش بيمسح ولا بيعدّل أي مستند — بيضيف قيود ناقصة بس.</p>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="bf-go">ترحيل القيود دلوقتي</button>`
+  });
+  m.foot.querySelector("#bf-go").onclick = async () => {
+    const ok = await typedConfirm("ترحيل", "هيتم إنشاء قيود محاسبية لـ " + list.length + " مستند على المحل الحالي.", "ترحيل");
+    if (!ok) return;
+    try {
+      const res = await rpc("api_ledger_backfill", { p_apply: true });
+      if (!res || !res.ok) throw new Error((res && res.message) || "تعذر الترحيل");
+      m.close();
+      toast("اترحّل " + (res.processed || 0) + " مستند" + (res.errors ? " — أخطاء: " + res.errors : "") + " ✅");
+      if (afterDone) afterDone();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
 /* ============ القيود اليومية ============ */
 async function renderJournal(body) {
   const today = new Date().toLocaleDateString("en-CA");
@@ -119,7 +154,10 @@ async function renderJournal(body) {
       <label class="field" style="margin:0"><span>إلى</span><input id="jv-to" type="date" value="${today}"></label>
       <button class="btn btn-primary btn-sm" id="jv-run">تشغيل</button>
       ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-add">+ قيد يدوي</button>` : ""}
+      ${can("settings.manage") ? `<button class="btn btn-ghost btn-sm" id="jv-backfill">ترحيل قيود المستندات الناقصة</button>` : ""}
     </div><div id="jv-list"><div class="empty">جارٍ التحميل…</div></div>`;
+  const bf = body.querySelector("#jv-backfill");
+  if (bf) bf.onclick = () => openLedgerBackfill(draw);
   const draw = async () => {
     const f = body.querySelector("#jv-from").value, t = body.querySelector("#jv-to").value;
     const box = body.querySelector("#jv-list");
