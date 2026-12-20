@@ -68,6 +68,7 @@ function renderPOS(mount) {
             <button class="btn btn-ghost" id="pos-calc" type="button">حاسبة</button>
             <button class="btn btn-ghost" id="pos-hold" type="button">تعليق</button>
             <button class="btn btn-ghost" id="pos-resume" type="button">استئناف</button>
+            <button class="btn btn-ghost" id="pos-last" type="button">آخر فاتورة</button>
           </div>
           <div id="pos-shift-bar" class="shift-bar"></div>
           <button class="btn btn-primary btn-block" id="pos-pay">دفع وطباعة</button>
@@ -151,6 +152,8 @@ function renderPOS(mount) {
   };
   const dispBtn = mount.querySelector("#pos-display");
   if (dispBtn) dispBtn.onclick = openCustomerDisplay;
+  const lastBtn = mount.querySelector("#pos-last");
+  if (lastBtn) lastBtn.onclick = () => reprintLastSale();
   const holdBtn = mount.querySelector("#pos-hold");
   if (holdBtn) holdBtn.onclick = () => holdSale(mount);
   const resumeBtn = mount.querySelector("#pos-resume");
@@ -584,4 +587,20 @@ function renderPriceCheck(mount) {
   mount.querySelector("#pc-go").onclick = run;
   input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } };
   setTimeout(() => input.focus(), 50);
+}
+
+/* إعادة طباعة آخر فاتورة من غير ما تسيب الكاشير */
+async function reprintLastSale() {
+  try {
+    const rows = await rest("sales", { filters: "store_id=eq." + (S.session.store ? S.session.store.id : "") + "&status=eq.posted", order: "created_at.desc", limit: 1 });
+    const last = (rows || [])[0];
+    if (!last) { toast("مفيش فواتير بعد", "warn"); return; }
+    const r = await rpc("api_sale_receipt", { p_sale_id: last.id });
+    if (!r || !r.ok) throw new Error((r && r.message) || "تعذر جلب الفاتورة");
+    printReceipt({
+      invoice_no: r.sale.invoice_no,
+      lines: (r.items || []).map(i => ({ name: i.name, qty: i.qty, unit_price: i.unit_price, discount: i.discount || 0 })),
+      sub: r.sale.subtotal, discount: r.sale.discount, total: r.sale.total
+    });
+  } catch (e) { toast(e.message, "err"); }
 }
