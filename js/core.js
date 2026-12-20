@@ -193,7 +193,7 @@ async function refreshTable(table) {
   const filters = table === "stores" || table === "app_users" || table === "plans"
     ? "" : "store_id=eq." + storeId();
   // من غير order: بعض الجداول مش فيها created_at وكان بيرجع 400 ويزوّد ضوضاء في الكونسول
-  const rows = await rest(table, { filters, limit: 2000 });
+  let rows = await rest(table, { filters, limit: 2000 });
   rows = scopeFilter(table, rows);
   cacheSet(table, rows);
   return rows;
@@ -203,8 +203,11 @@ async function refreshAll(tables) {
   let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches", "audit_log", "recurring_expenses", "doc_attachments", "promotions", "sales", "cash_movements", "sales_docs", "sales_doc_items", "cost_centers"];
   if (!tables && S.session && S.session.user.role === "super_admin") list = list.concat(["stores", "app_users", "plans"]);
   let ok = 0;
-  for (const t of list) {
-    try { await refreshTable(t); ok++; } catch (e) { /* أوفلاين — نكمل بالكاش */ }
+  // ٦ طلبات مع بعض بدل واحد ورا التاني — الإقلاع كان بياخد ٤-٥ ثواني على النت البطيء
+  for (let i = 0; i < list.length; i += 6) {
+    const part = list.slice(i, i + 6);
+    const res = await Promise.all(part.map(t => refreshTable(t).then(() => 1).catch(() => 0)));
+    ok += res.reduce((a, b) => a + b, 0);
   }
   // نجاح أي جدول = متصل. فشل الكل مش دليل انقطاع (ممكن 429 أو طلب اتقطع) → نسأل فحص الاتصال
   if (ok > 0) setNet(true);

@@ -493,7 +493,12 @@ function drawTotals() {
     chEl.textContent = change ? "فكة " + money(change) : (due ? "ناقص " + money(due) : "مطابق");
     chEl.style.color = due ? "#B91C1C" : (change ? "#0F766E" : "");
   }
-  if (dueEl) { dueEl.style.display = due ? "" : "none"; if (due) dueEl.querySelector("b").textContent = money(due); }
+  if (dueEl) {
+    // #t-due هو نفسه عنصر الرقم — مش جواه <b> (كان بيدي TypeError عند أي دفعة جزئية)
+    dueEl.textContent = money(due);
+    const row = document.getElementById("pos-due-row");
+    if (row) row.style.display = due ? "" : "none";
+  }
 }
 
 

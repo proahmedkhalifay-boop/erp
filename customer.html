@@ -79,11 +79,13 @@ async function pollCloud() {
       if (!url || !key) return;
       CFG = { url, key };
     }
-    const res = await fetch(`${CFG.url}/rest/v1/display_state?store_id=eq.${storeParam}&select=payload,updated_at`,
-      { headers: { apikey: CFG.key, Authorization: "Bearer " + CFG.key } });
+    // بنقرا عبر دالة بدل الجدول مباشرة: الجدول بقى مقفول على جلسة المحل (كان بيسرّب معرّفات كل المحلات)
+    const res = await fetch(`${CFG.url}/rest/v1/rpc/api_display_get`,
+      { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + CFG.key, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_store: storeParam }) });
     if (!res.ok) return;
-    const rows = await res.json();
-    if (rows && rows[0] && rows[0].payload) apply(rows[0].payload);
+    const out = await res.json();
+    if (out && out.ok && out.payload) apply(out.payload);
   } catch (e) { /* أوفلاين — نكمل بالبث المحلي */ }
 }
 if (storeParam) { pollCloud(); setInterval(pollCloud, 2500); }
