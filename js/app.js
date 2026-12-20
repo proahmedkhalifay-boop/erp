@@ -226,8 +226,19 @@ function renderDashboard(mount) {
   const bcs = cacheGet("item_barcodes");
   const noBarcode = items.filter(i => !bcs.some(b => b.item_id === i.id));
   const lowMin = items.filter(i => Number(i.min_qty || 0) > 0);
+  const today = new Date().toLocaleDateString("en-CA");
+  const todaysSales = cacheGet("sales").filter(x => x.status === "posted" && String(x.sale_date || "").slice(0, 10) === today);
+  const todayTotal = todaysSales.reduce((a, x) => a + Number(x.total || 0), 0);
+  const totalDue = cacheGet("sales").filter(x => x.status === "posted").reduce((a, x) => a + Number(x.due || 0), 0);
+  const cashBalance = (cacheGet("cash_movements") || []).reduce((a, m) => a + (m.kind === "in" ? Number(m.amount) : -Number(m.amount)), 0);
   mount.innerHTML = `
     <div class="cards">
+      <div class="card"><div class="card-ico" style="background:#E7F5EE;color:#0F5132">${ic("cart")}</div>
+        <div><div class="muted">مبيعات النهاردة</div><h3>${money(todayTotal)}</h3><span class="muted">${num(todaysSales.length, 0)} فاتورة</span></div></div>
+      <div class="card"><div class="card-ico" style="background:#FEF3C7;color:#B45309">${ic("wallet")}</div>
+        <div><div class="muted">رصيد الخزينة</div><h3>${money(cashBalance)}</h3><span class="muted">كل الحركات</span></div></div>
+      <div class="card"><div class="card-ico" style="background:#FEE2E2;color:#B91C1C">${ic("receipt")}</div>
+        <div><div class="muted">آجل مستحق على العملاء</div><h3>${money(totalDue)}</h3><span class="muted">من الفواتير المرحّلة</span></div></div>
       <div class="card stat"><span class="label">الأصناف</span><span class="value">${items.length}</span><span class="hint">${bcs.length} باركود مسجل</span></div>
       <div class="card stat"><span class="label">المخازن</span><span class="value">${whs.length}</span><span class="hint">${esc(warehouseName() || "اختر مخزن")}</span></div>
       <div class="card stat"><span class="label">العملاء</span><span class="value">${cust.length}</span><span class="hint">أرصدة افتتاحية</span></div>
