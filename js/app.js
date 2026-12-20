@@ -66,11 +66,12 @@ function warehouseName() {
 
 function renderNav() {
   const role = S.session.user.role;
+  const CTXNAV = { pos: "ctx-sale", purchases: "ctx-sale", "return-sale": "ctx-return", "return-purchase": "ctx-return" };
   $("#nav").innerHTML = NAV.filter(n => !n.roles || n.roles.includes(role)).map(n => {
     if (n.group) return `<div class="nav-group">${esc(n.group)}</div>`;
     if (n.soon) return `<a class="soon" data-soon="${esc(n.label)}" href="javascript:void(0)">${ic(n.icon)} <span>${esc(n.label)}</span>
       <span class="badge badge-amber" style="margin-inline-start:auto">قريب</span></a>`;
-    return `<a href="#/${n.id}" data-id="${n.id}">${ic(n.icon)} <span>${esc(n.label)}</span></a>`;
+    return `<a href="#/${n.id}" data-id="${n.id}" class="${CTXNAV[n.id] || ""}">${ic(n.icon)} <span>${esc(n.label)}</span></a>`;
   }).join("");
   $("#nav").querySelectorAll("[data-soon]").forEach(a => a.onclick = () =>
     toast(a.dataset.soon + " — المرحلة الجاية", "warn"));
@@ -128,6 +129,8 @@ function route() {
     "admin-plans": ["الباقات", "حدود المستخدمين والمخازن"]
   };
   const t = titles[key] || ["—", "—"];
+  const CTX = { pos: "sale", purchases: "sale", "return-sale": "return", "return-purchase": "return" };
+  document.body.dataset.ctx = CTX[key] || "";
   $("#page-title").textContent = t[0];
   $("#page-sub").textContent = t[1];
 

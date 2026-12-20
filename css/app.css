@@ -184,3 +184,25 @@ td.wrap{white-space:normal;min-width:200px}
   .receipt table{width:100%;font-size:11px}
   .receipt th,.receipt td{padding:2px;border-bottom:1px dashed #ccc;white-space:normal}
 }
+
+/* ===== سياق الشاشة: المبيعات/المشتريات بالأساسي، المرتجعات بلون مميز ===== */
+body[data-ctx="return"] .topbar{border-bottom:3px solid #B4530A;background:#FFFBF6}
+body[data-ctx="return"] .topbar h2{color:#8A3E06}
+body[data-ctx="return"] .topbar h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#B4530A;margin-inline-end:9px;vertical-align:middle}
+body[data-ctx="return"] .panel{border-color:#F3D3B0}
+body[data-ctx="return"] .panel-head{border-bottom:2px solid #F3D3B0;background:#FFFDF9}
+body[data-ctx="return"] .panel-head h3{color:#8A3E06}
+body[data-ctx="return"] th{background:#FDF1E4;color:#8A3E06}
+body[data-ctx="return"] tbody tr:hover{background:#FFF8F1}
+body[data-ctx="return"] .btn-primary{background:linear-gradient(145deg,#B4530A,#C26512);box-shadow:var(--shadow-sm)}
+body[data-ctx="return"] .btn-ghost{background:#FDF1E4;border-color:#F3D3B0;color:#8A3E06}
+body[data-ctx="return"] .btn-ghost:hover{background:#FBE7D3}
+body[data-ctx="return"] .stat .value,body[data-ctx="return"] .big-num{color:#B4530A}
+body[data-ctx="return"] .tab.active{color:#B4530A}
+body[data-ctx="return"] .pill{border-color:#F3D3B0;background:#FDF1E4;color:#8A3E06}
+body[data-ctx="return"] .field input:focus,body[data-ctx="return"] .field select:focus{border-color:#B4530A;box-shadow:0 0 0 3px rgba(180,83,10,.12)}
+body[data-ctx="return"] .prod-price{color:#B4530A}
+
+/* شارات تمييز في القائمة الجانبية */
+.nav a.ctx-sale{border-inline-start:3px solid var(--green-600)}
+.nav a.ctx-return{border-inline-start:3px solid #C26512}
