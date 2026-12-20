@@ -212,10 +212,27 @@ function renderItemUnits(mount, item, redraw) {
   const baseName = base ? refName("units", base.unit_id) : "—";
   const other = list.filter(u => u.id !== (base && base.id)).sort((a, b) => Number(a.factor) - Number(b.factor));
 
+  // اقتراحات: وحدات المحل المستخدمة قبل كده + المعامل الشائع لكل واحدة
+  const allIU = (cacheGet("item_units") || []);
+  const usage = {};
+  allIU.forEach(u => {
+    const nm = refName("units", u.unit_id);
+    if (!nm) return;
+    usage[nm] = usage[nm] || { factors: {}, count: 0 };
+    usage[nm].count++;
+    const f = Number(u.factor || 1);
+    usage[nm].factors[f] = (usage[nm].factors[f] || 0) + 1;
+  });
+  const suggest = Object.entries(usage).map(([nm, v]) => {
+    const common = Object.entries(v.factors).sort((a, b) => b[1] - a[1])[0][0];
+    return { name: nm, factor: Number(common), count: v.count };
+  }).sort((a, b) => b.count - a.count);
+
   mount.innerHTML = `
     <div class="alert alert-green">
-      <b>الوحدات خاصة بالصنف ده.</b> المعامل = كام من الوحدة الأساسية في الوحدة دي. تقدر تكتب أي اسم وحدة بنفسك
-      (كرتونة، بالته، دستة، شوال…) وتحدد المعامل والسعر. الاقتراحات من وحدات المحل، ومش إلزامية.
+      <b>الوحدات خاصة بالصنف ده، وتقدر تعيد استخدام نفس الوحدة في أي عدد من الأصناف.</b>
+      المعامل = كام من الوحدة الأساسية في الوحدة دي. اختار وحدة استخدمتها قبل كده من الاقتراحات وهيتعبّى المعامل الشائع تلقائيًا (وتقدر تعدّله).
+      ممنوع بس تكرار نفس الاسم مرتين داخل نفس الصنف.
     </div>
     <div class="muted" style="font-size:12.5px;margin-bottom:8px">
       الوحدة الأساسية: <b>${esc(baseName)}</b>
@@ -236,9 +253,10 @@ function renderItemUnits(mount, item, redraw) {
     </tbody></table></div>
 
     <div class="grid3" style="margin-top:12px">
-      <label class="field"><span>اسم الوحدة (اكتبه بنفسك)</span>
+      <label class="field"><span>اسم الوحدة (اكتبه أو اختار من المستخدم قبل كده)</span>
         <input id="nu-name" list="unit-suggest" placeholder="كرتونة / بالته / دستة…" autocomplete="off">
-        <datalist id="unit-suggest">${units.map(u => `<option value="${esc(u.name)}">`).join("")}</datalist>
+        <datalist id="unit-suggest">${suggest.map(sg => `<option value="${esc(sg.name)}">المعامل الشائع ${num(sg.factor, 3)} — مستخدمة في ${sg.count} صنف</option>`).join("")}</datalist>
+        <small id="nu-note" class="muted" style="font-size:11px;line-height:1.6"></small>
       </label>
       <label class="field"><span>المعامل (كام ${esc(baseName)} في الوحدة دي)</span><input id="nu-factor" type="number" step="0.001" value="1"></label>
       <label class="field"><span>سعر البيع</span><input id="nu-sale" type="number" step="0.01" placeholder="اختياري"></label>
@@ -267,6 +285,31 @@ function renderItemUnits(mount, item, redraw) {
       redraw();
     } catch (e) { toast(e.message, "err"); }
   });
+
+  const nameInp = mount.querySelector("#nu-name");
+  const factorInp = mount.querySelector("#nu-factor");
+  const noteEl = mount.querySelector("#nu-note");
+  const applySuggestion = () => {
+    const nm = (nameInp.value || "").trim().toLowerCase();
+    const hit = suggest.find(sg => sg.name.trim().toLowerCase() === nm);
+    if (!noteEl) return;
+    if (!nm) { noteEl.textContent = ""; return; }
+    if (hit) {
+      if (!factorInp.dataset.touched) factorInp.value = hit.factor;
+      const others = allIU.filter(u => u.item_id !== item.id && (refName("units", u.unit_id) || "").trim().toLowerCase() === nm)
+        .map(u => Number(u.factor));
+      const diff = [...new Set(others)].filter(f => Math.abs(f - Number(factorInp.value)) > 1e-9);
+      noteEl.style.color = diff.length ? "#B45309" : "";
+      noteEl.textContent = diff.length
+        ? `تنبيه: نفس الوحدة معمولة بمعامل ${num(diff[0], 3)} في صنف تاني — هنا هتتسجل بمعامل ${num(factorInp.value, 3)} (مسموح).`
+        : `الوحدة دي مستخدمة قبل كده في ${hit.count} صنف بمعامل ${num(hit.factor, 3)}.`;
+    } else {
+      noteEl.style.color = "";
+      noteEl.textContent = nm ? "وحدة جديدة — هتتضاف لوحدات المحل كمان." : "";
+    }
+  };
+  if (nameInp) { nameInp.oninput = applySuggestion; nameInp.onchange = applySuggestion; }
+  if (factorInp) factorInp.oninput = () => { factorInp.dataset.touched = "1"; applySuggestion(); };
 
   mount.querySelector("#nu-add").onclick = async () => {
     const name = mount.querySelector("#nu-name").value.trim();
