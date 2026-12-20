@@ -263,7 +263,8 @@ function drawInv() {
     // سعر بيع أقل من السعر المعلن → أحمر (عرض فقط، مش للشراء أو المرتجع)
     const lowPrice = INV.kind === "sale" && belowListPrice(cacheGet("items").find(x => x.id === l.item_id) || {}, l.unit_id, l.factor, l.unit_price);
     return `<tr class="inv-line">
-      <td class="wrap" data-label="الصنف">${esc(l.name)}<div style="margin-top:2px">${(() => {
+      <td class="wrap" data-label="الصنف">${esc(l.name)}
+        ${lowPrice ? `<div class="price-low price-hint">سعر أقل من المعلن — ${money(declaredPrice(cacheGet("items").find(x => x.id === l.item_id) || {}, l.unit_id, l.factor))}</div>` : ""}<div style="margin-top:2px">${(() => {
         const us = (cacheGet("item_units") || []).filter(u => u.item_id === l.item_id);
         if (us.length < 2) return `<span class="muted" style="font-size:11px">${esc(unitName(l.unit_id))}</span>`;
         return `<select data-u="${i}" style="font-size:11px;padding:3px 6px;border-radius:8px;max-width:110px">
@@ -271,8 +272,7 @@ function drawInv() {
         </select>`;
       })()}</div></td>
       <td data-label="الكمية"><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"></td>
-      <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" class="${lowPrice ? "price-low" : ""}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}>
-        ${lowPrice ? `<div class="price-low" style="font-size:10px">أقل من ${money(declaredPrice(cacheGet("items").find(x => x.id === l.item_id) || {}, l.unit_id, l.factor))}</div>` : ""}</td>
+      <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" class="${lowPrice ? "price-low" : ""}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}></td>
       <td data-label="خصم"><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
       ${INV.kind === "sale" ? "" : `<td data-label="زيادة"><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
       <td data-label="الإجمالي"><b>${money(lineTotal)}</b><div class="muted" style="font-size:10.5px">${esc(unitBreakdown(l.item_id, l.qty * l.factor))}</div>

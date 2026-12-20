@@ -200,6 +200,7 @@ td.wrap{white-space:normal;min-width:200px}
 .prod-price{color:var(--green-700);font-weight:800;font-size:14px}
 .prod-stock{font-size:11px;color:var(--muted)}
 .pos-cart{position:sticky;top:80px}
+
 .cart-lines{max-height:38vh;overflow:auto;padding:4px 10px}
 .cart-line{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #F1F4F3}
 .cl-main{display:flex;flex-direction:column;min-width:0}
@@ -545,3 +546,8 @@ input[type="date"]::-webkit-datetime-edit{text-align:right}
 .uc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px}
 .uc-grid div{display:flex;flex-direction:column;gap:2px;font-size:13px}
 .uc-grid .muted{font-size:11px}
+
+/* سعر بيع أقل من السعر المعلن — تنبيه أحمر */
+.price-low, input.price-low { color: #B91C1C !important; font-weight: 800; }
+.cart-line.line-low { box-shadow: inset 3px 0 0 #B91C1C; }
+.price-hint { font-size: 11px; line-height: 1.4; margin-top: 3px; white-space: nowrap; font-weight: 700; }

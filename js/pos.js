@@ -414,7 +414,8 @@ function drawCart() {
     return `<div class="cart-line${low ? " line-low" : ""}">
       <div class="cl-main">
         <b>${esc(l.name)}</b>
-        <span class="muted">${esc(unitName(l.unit_id))} — <span class="${low ? "price-low" : ""}">${money(l.unit_price)}</span>${low ? ` <small class="price-low">(أقل من ${money(declaredPrice(it, l.unit_id, l.factor))})</small>` : ""}</span>
+        <span class="muted">${esc(unitName(l.unit_id))} — <span class="${low ? "price-low" : ""}">${money(l.unit_price)}</span></span>
+        ${low ? `<div class="price-low price-hint">سعر أقل من المعلن — ${money(declaredPrice(it, l.unit_id, l.factor))}</div>` : ""}
       </div>
       <div class="cl-qty">
         <button class="icon-btn" data-dec="${idx}">−</button>

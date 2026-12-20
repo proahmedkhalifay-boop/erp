@@ -111,8 +111,8 @@ async function itemImport(after) {
           store_id: storeId(), name: p.name, code: p.code || null, category_id: catId,
           purchase_price: p.purchase_price, sale_price: p.sale_price, min_qty: p.min_qty, active: true
         };
-        const created = await rest("items", { method: "POST", body: payload, prefer: "return=representation" });
-        const item = created && created[0];
+        const saved = await rpc("api_item_save", { p: payload });
+        const item = saved && saved.ok ? saved.item : null;
         if (!item) { failed++; continue; }
         if (p.barcode) {
           try { await rest("item_barcodes", { method: "POST", body: { store_id: storeId(), item_id: item.id, barcode: p.barcode, unit_id: null } }); } catch (e) { /* باركود مكرر */ }

@@ -252,7 +252,12 @@ async function flushOutbox() {
   const remain = [];
   for (const item of q) {
     try {
-      if (item.kind === "insert") await rest(item.table, { method: "POST", body: item.payload, prefer: "return=representation" });
+      if (item.table === "items") {
+        // الأصناف ملهاش كتابة مباشرة من الـAPI — بتمر على الدالة
+        if (item.kind === "delete") await rpc("api_item_delete", { p_id: item.id });
+        else await rpc("api_item_save", { p: Object.assign({}, item.payload, item.kind === "update" ? { id: item.id } : {}) });
+      }
+      else if (item.kind === "insert") await rest(item.table, { method: "POST", body: item.payload, prefer: "return=representation" });
       else if (item.kind === "update") await rest(item.table, { method: "PATCH", filters: "id=eq." + item.id, body: item.payload, prefer: "return=representation" });
       else if (item.kind === "delete") await rest(item.table, { method: "DELETE", filters: "id=eq." + item.id });
       else if (item.kind === "rpc") await rpc(item.fn, item.args);
@@ -291,27 +296,46 @@ async function saveRow(table, row, isNew) {
     cacheMerge(table, [payload]);
     if (!S.online) { queueOp({ kind: "insert", table, payload }); return payload; }
     try {
+      if (table === "items") {
+        const r = await rpc("api_item_save", { p: payload });
+        if (!r || !r.ok) { const er = new Error((r && r.message) || "تعذر حفظ الصنف"); er.status = 400; throw er; }
+        cacheMerge(table, [r.item]);
+        return r.item;
+      }
       const out = await rest(table, { method: "POST", body: payload, prefer: "return=representation" });
       if (out && out[0]) cacheMerge(table, out);
       return (out && out[0]) || payload;
-    } catch (e) { if (isNetError(e)) setNet(false); queueOp({ kind: "insert", table, payload }); throw e; }
+    } catch (e) { if (isNetError(e)) setNet(false); if (isNetError(e)) queueOp({ kind: "insert", table, payload }); throw e; }
   }
   payload.updated_at = now;
   delete payload.created_at;
   cacheMerge(table, [Object.assign({ id: row.id }, payload)]);
   if (!S.online) { queueOp({ kind: "update", table, id: row.id, payload }); return row; }
   try {
+    if (table === "items") {
+      const r = await rpc("api_item_save", { p: Object.assign({}, payload, { id: row.id }) });
+      if (!r || !r.ok) { const er = new Error((r && r.message) || "تعذر حفظ الصنف"); er.status = 400; throw er; }
+      cacheMerge(table, [r.item]);
+      return r.item;
+    }
     const out = await rest(table, { method: "PATCH", filters: "id=eq." + row.id, body: payload, prefer: "return=representation" });
     if (out && out[0]) cacheMerge(table, out);
     return (out && out[0]) || row;
-  } catch (e) { if (isNetError(e)) setNet(false); queueOp({ kind: "update", table, id: row.id, payload }); throw e; }
+  } catch (e) { if (isNetError(e)) setNet(false); if (isNetError(e)) queueOp({ kind: "update", table, id: row.id, payload }); throw e; }
 }
 
 async function deleteRow(table, id) {
   cacheRemove(table, id);
   if (!S.online) { queueOp({ kind: "delete", table, id }); return; }
-  try { await rest(table, { method: "DELETE", filters: "id=eq." + id }); }
-  catch (e) { if (isNetError(e)) setNet(false); queueOp({ kind: "delete", table, id }); throw e; }
+  try {
+    if (table === "items") {
+      const r = await rpc("api_item_delete", { p_id: id });
+      if (!r || !r.ok) { const er = new Error((r && r.message) || "تعذر حذف الصنف"); er.status = 400; throw er; }
+      return;
+    }
+    await rest(table, { method: "DELETE", filters: "id=eq." + id });
+  }
+  catch (e) { if (isNetError(e)) setNet(false); if (isNetError(e)) queueOp({ kind: "delete", table, id }); throw e; }
 }
 
 /* ---------- حالة الشبكة ---------- */

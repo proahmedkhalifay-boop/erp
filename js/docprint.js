@@ -87,7 +87,7 @@ async function docItemsMap(ids) {
   const missing = [...new Set((ids || []).filter(id => id && !map.has(id)))];
   if (missing.length) {
     try {
-      const rows = await rest("items", { filters: "id=in.(" + missing.join(",") + ")" });
+      const rows = await rest("items_view", { filters: "id=in.(" + missing.join(",") + ")" });
       (rows || []).forEach(i => map.set(i.id, i));
     } catch (e) { /* أوفلاين */ }
   }
