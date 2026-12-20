@@ -43,7 +43,7 @@ async function renderPurchaseOrders(mount) {
     try {
       const r = await rpc("api_po_cancel", { p_id: b.closest("tr").dataset.id });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الإلغاء");
-      toast("اتلغى ✅"); renderPurchaseOrders(mount);
+      toast("اتلغى ✅"); route();
     } catch (e) { toast(e.message, "err"); }
   });
 }
@@ -129,7 +129,7 @@ function openPOCreate(mount, existing) {
       } });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
       m.close(); toast("أمر الشراء " + r.po_no + " ✅");
-      renderPurchaseOrders(mount);
+      route();
     } catch (e) { toast(e.message, "err"); }
   };
   m.foot.querySelector("[data-save]").onclick = () => save("confirmed");
@@ -174,7 +174,7 @@ async function openPOReceive(poId, mount) {
       m.close();
       toast("اتعملت فاتورة مورد " + r.invoice_no + " ✅");
       await refreshAll(["purchase_orders", "purchase_order_items", "purchases", "items", "item_stock"]);
-      renderPurchaseOrders(mount);
+      route();
     } catch (e) { toast(e.message, "err"); }
   };
 }
