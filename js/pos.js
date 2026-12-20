@@ -354,7 +354,7 @@ function openCalculator() {
 let SHIFT = null;
 
 async function ensureShift(mount) {
-  const bar = mount.querySelector("#pos-shift-bar");
+  const bar = document.querySelector("#pos-shift-bar") || (mount && mount.querySelector("#pos-shift-bar"));
   if (!bar) return;
   let r = null;
   try { r = await rpc("api_shift_current", {}); } catch (e) { return; }
@@ -373,7 +373,7 @@ async function ensureShift(mount) {
   }
 }
 
-async function openShiftDialog(mount) {
+async function openShiftDialog() {
   return new Promise((resolve) => {
     const m = modal({
       title: "فتح وردية",
@@ -388,14 +388,14 @@ async function openShiftDialog(mount) {
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر فتح الوردية");
         toast("الوردية اتفتحت ✅");
         m.close();
-        ensureShift(mount);
+        ensureShift();
         resolve(true);
       } catch (e) { toast(e.message, "err"); resolve(false); }
     };
   });
 }
 
-async function closeShiftDialog(mount) {
+async function closeShiftDialog() {
   if (!SHIFT) return;
   let sum = null;
   try { sum = await rpc("api_shift_summary", { p_shift_id: SHIFT.id }); } catch (e) { toast("محتاج نت لعرض ملخص الوردية", "err"); return; }
@@ -432,7 +432,7 @@ async function closeShiftDialog(mount) {
       toast("الوردية اتقفلت ✅");
       printShiftReceipt(sum, Number(counted.value || 0), r.difference);
       SHIFT = null;
-      ensureShift(mount);
+      ensureShift();
     } catch (e) { toast(e.message, "err"); }
   };
 }
