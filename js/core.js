@@ -172,9 +172,8 @@ async function refreshTable(table) {
   if (!apiReady() || !token()) return cacheGet(table);
   const filters = table === "stores" || table === "app_users" || table === "plans"
     ? "" : "store_id=eq." + storeId();
-  let rows;
-  try { rows = await rest(table, { filters, order: "created_at.asc", limit: 2000 }); }
-  catch (e) { rows = await rest(table, { filters, limit: 2000 }); }
+  // من غير order: بعض الجداول مش فيها created_at وكان بيرجع 400 ويزوّد ضوضاء في الكونسول
+  const rows = await rest(table, { filters, limit: 2000 });
   rows = scopeFilter(table, rows);
   cacheSet(table, rows);
   return rows;
