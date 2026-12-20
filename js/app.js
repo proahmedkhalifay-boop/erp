@@ -31,6 +31,7 @@ const NAV = [
   { id: "recurring", label: "مصروفات متكررة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cost-centers", label: "مراكز التكلفة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
+  { id: "ledger", label: "المحاسبة (قيود مزدوجة)", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "reports", label: "التقارير", icon: "chart", roles: ["super_admin","store_manager","accountant"] },
   { id: "alerts", label: "إشعارات الاستحقاقات", icon: "alert", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "periods", label: "الفترات المالية", icon: "card", roles: ["super_admin","store_manager","accountant"] },
@@ -97,12 +98,12 @@ const NAV_PERM = {
   pos: "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
   cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
-  periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
+  ledger: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
 const NAV_FEATURE = {
   salesdocs: "salesdocs", availability: "availability", alerts: "alerts", "cost-centers": "cost_centers",
-  promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
+  ledger: "ledger", promotions: "promotions", labels: "labels", prices: "prices", pricecheck: "pricecheck",
   expiry: "expiry", transfers: "transfers", reorder: "reorder", recurring: "recurring", bank: "bank"
 };
 
@@ -249,6 +250,7 @@ function route() {
   if (key === "users") return renderUsersScreen(page);
   if (key === "settings") return renderSettings(page);
   if (key === "audit") return renderAudit(page);
+  if (key === "ledger") return renderLedger(page, param);
   if (key === "accounts") return renderAccounts(page);
   if (key === "lowstock") return renderLowStock(page);
   if (key === "prices") return renderPriceLists(page);
@@ -366,6 +368,7 @@ const SCREEN_DEFS = [
     { k: "reorder", label: "اقتراح إعادة الطلب", def: true },
     { k: "recurring", label: "المصروفات المتكررة", def: true },
     { k: "bank", label: "التسوية البنكية", def: true },
+    { k: "ledger", label: "المحاسبة (قيود مزدوجة)", def: true },
     { k: "customer_display", label: "شاشة العميل على جهاز تاني", def: true },
     { k: "offline", label: "العمل أوفلاين ومزامنة لاحقة", def: true }
   ]},
