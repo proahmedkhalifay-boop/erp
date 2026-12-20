@@ -51,7 +51,7 @@ function renderPOS(mount) {
             <select id="pos-customer"><option value="">عميل نقدي</option>
               ${custs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
           <div class="row-between"><span>الإجمالي قبل الخصم</span><b id="t-sub">0.00</b></div>
-          ${pcfg.allow_discount === false ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
+          ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
             <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
           <div class="row-between total"><span>الإجمالي</span><b id="t-total">0.00</b></div>
           <label class="field" style="margin:8px 0"><span>المدفوع</span>

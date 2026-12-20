@@ -130,8 +130,15 @@ function openItem(id, after) {
   const showTab = (t) => {
     m.body.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
     if (t === "data") {
+      const priceKeys = ent.fields.filter(f => /price/i.test(f.key)).map(f => f.key);
+      const canPrice = can("items.price");
       tabBody.innerHTML = `<div class="grid2">${ent.fields.map(f => fieldInput(f, item[f.key])).join("")}</div>
+        ${canPrice ? "" : `<div class="alert alert-amber">مالكش صلاحية تعديل الأسعار — الأسعار معروضة للقراءة فقط.</div>`}
         ${!S.online ? `<div class="alert alert-amber">أوفلاين — التعديل هيتزامن لما النت يرجع.</div>` : ""}`;
+      if (!canPrice) priceKeys.forEach(k => {
+        const el = tabBody.querySelector(`[data-k="${k}"]`);
+        if (el) { el.disabled = true; el.title = "مالكش صلاحية تعديل الأسعار"; }
+      });
     } else if (t === "bc") renderBarcodes(tabBody, item, () => showTab("bc"));
     else renderItemUnits(tabBody, item, () => showTab("un"));
   };
@@ -142,6 +149,7 @@ function openItem(id, after) {
     const active = m.body.querySelector(".tab.active").dataset.tab;
     if (active !== "data") { showTab("data"); return; }
     const vals = formValues(tabBody, ent.fields);
+    if (!can("items.price")) ent.fields.filter(f => /price/i.test(f.key)).forEach(f => delete vals[f.key]);
     const missing = ent.fields.filter(f => f.required && !vals[f.key]);
     if (missing.length) { toast("مطلوب: " + missing.map(f => f.label).join(", "), "err"); return; }
     try {
