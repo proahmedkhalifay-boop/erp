@@ -745,6 +745,22 @@ function renderSettings(mount) {
         const r = await rpc("api_restore_store", { p_backup: parsed, p_code: code, p_name: name });
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الاستعادة");
         toast("تمت الاستعادة ✅ محل " + r.code);
+        // النسخة مش بتضم مستخدمين — بنعرض بيانات دخول المدير اللي اتعمل تلقائيًا
+        if (r.temp_password) {
+          const mm = modal({
+            title: "بيانات دخول المحل المستعاد",
+            body: `<div class="alert alert-amber" style="margin-bottom:10px">اكتب البيانات دي دلوقتي — كلمة السر مش هتظهر تاني.</div>
+              <div class="grid2">
+                <label class="field"><span>كود المحل</span><input readonly value="${esc(r.code)}" dir="ltr"></label>
+                <label class="field"><span>اسم المستخدم</span><input readonly value="${esc(r.manager_username || "manager")}" dir="ltr"></label>
+              </div>
+              <label class="field"><span>كلمة السر المؤقتة</span><input readonly value="${esc(r.temp_password)}" dir="ltr"></label>
+              <p class="muted" style="font-size:12px">بعد الدخول، غيّر كلمة السر من الإعدادات ← حسابي، واعمل باقي المستخدمين من شاشة المستخدمين.</p>`,
+            footer: `<button class="btn btn-primary" data-close>تمام</button>`
+          });
+          const copy = mm.body.querySelectorAll("input");
+          mm.body.addEventListener("click", () => { try { navigator.clipboard.writeText(r.temp_password); } catch (e) {} });
+        }
         await refreshAll(["stores"]);
         route();
       } catch (e) { toast(e.message, "err"); }
