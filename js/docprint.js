@@ -77,10 +77,24 @@ function docBody({ title, cls, meta, items, totals, tafqitValue, notes }) {
   </div>`;
 }
 
+/* أسماء الأصناف: من الكاش، وأي صنف ناقص بنجيبه من السيرفر */
+async function docItemsMap(ids) {
+  const map = new Map();
+  (cacheGet("items") || []).forEach(i => map.set(i.id, i));
+  const missing = [...new Set((ids || []).filter(id => id && !map.has(id)))];
+  if (missing.length) {
+    try {
+      const rows = await rest("items", { filters: "id=in.(" + missing.join(",") + ")" });
+      (rows || []).forEach(i => map.set(i.id, i));
+    } catch (e) { /* أوفلاين */ }
+  }
+  return map;
+}
+
 function docPrint(kind, bodyHtml) {
   const cfg = printCfg();
   const part = (cfg.doc && printIsRoll(cfg.doc.size)) ? "receipt" : "doc";
-  printDoc(part, bodyHtml, { title: (DOC_STYLE[kind] || {}).label || "" });
+  printDoc(part, bodyHtml, {});
 }
 
 /* ---------- فاتورة بيع ---------- */
@@ -88,7 +102,7 @@ async function printSaleDoc(saleId) {
   const [sale] = await rest("sales", { filters: "id=eq." + saleId });
   if (!sale) { toast("الفاتورة مش موجودة", "err"); return; }
   const lines = await rest("sale_items", { filters: "sale_id=eq." + saleId });
-  const items = cacheGet("items");
+  const im = await docItemsMap(lines.map(l => l.item_id));
   const cust = (cacheGet("customers") || []).find(c => c.id === sale.customer_id);
   const wh = (cacheGet("warehouses") || []).find(w => w.id === sale.warehouse_id);
   const body = docBody({
@@ -98,7 +112,7 @@ async function printSaleDoc(saleId) {
       ["طريقة الدفع", sale.payment_method === "credit" ? "آجل" : sale.payment_method === "card" ? "فيزا" : "كاش"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "زيادة", "الإجمالي"],
       lines.map(l => {
-        const it = items.find(x => x.id === l.item_id) || {};
+        const it = im.get(l.item_id) || {};
         return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
           money(l.addition || 0), money(l.total)];
       })),
@@ -121,7 +135,7 @@ async function printPurchaseDoc(purchaseId) {
   const [p] = await rest("purchases", { filters: "id=eq." + purchaseId });
   if (!p) { toast("الفاتورة مش موجودة", "err"); return; }
   const lines = await rest("purchase_items", { filters: "purchase_id=eq." + purchaseId });
-  const items = cacheGet("items");
+  const im = await docItemsMap(lines.map(l => l.item_id));
   const sup = (cacheGet("suppliers") || []).find(s => s.id === p.supplier_id);
   const wh = (cacheGet("warehouses") || []).find(w => w.id === p.warehouse_id);
   const body = docBody({
@@ -131,7 +145,7 @@ async function printPurchaseDoc(purchaseId) {
       ["فاتورة المورد", p.supplier_invoice_no || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "زيادة", "الإجمالي"],
       lines.map(l => {
-        const it = items.find(x => x.id === l.item_id) || {};
+        const it = im.get(l.item_id) || {};
         return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
           money(l.addition || 0), money(l.total)];
       })),
@@ -154,7 +168,7 @@ async function printReturnDoc(returnId) {
   const [r] = await rest("returns", { filters: "id=eq." + returnId });
   if (!r) { toast("المرتجع مش موجود", "err"); return; }
   const lines = await rest("return_items", { filters: "return_id=eq." + returnId });
-  const items = cacheGet("items");
+  const im = await docItemsMap(lines.map(l => l.item_id));
   const kind = r.kind === "sale" ? "return_sale" : "return_purchase";
   const party = r.kind === "sale"
     ? (cacheGet("customers") || []).find(c => c.id === r.party_id)
@@ -166,7 +180,7 @@ async function printReturnDoc(returnId) {
       ["السبب", r.reason || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],
       lines.map(l => {
-        const it = items.find(x => x.id === l.item_id) || {};
+        const it = im.get(l.item_id) || {};
         return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.total)];
       })),
     totals: [
@@ -184,7 +198,7 @@ async function printTransferDoc(transferId) {
   const [t] = await rest("transfers", { filters: "id=eq." + transferId });
   if (!t) { toast("التحويل مش موجود", "err"); return; }
   const lines = await rest("transfer_items", { filters: "transfer_id=eq." + transferId });
-  const items = cacheGet("items");
+  const im = await docItemsMap(lines.map(l => l.item_id));
   const whs = cacheGet("warehouses") || [];
   const from = whs.find(w => w.id === t.from_warehouse_id), to = whs.find(w => w.id === t.to_warehouse_id);
   const cash = t.kind === "cash";
@@ -198,7 +212,7 @@ async function printTransferDoc(transferId) {
       ["استلم", t.received_by || "—"],
       ["الحالة", t.status === "received" || t.status === "posted" ? "مرحّل ومستلم" : t.status === "cancelled" ? "ملغي" : "مسودة"]],
     items: cash ? "" : docItemsTable(["الصنف", "الكمية"], lines.map(l => {
-      const it = items.find(x => x.id === l.item_id) || {};
+      const it = im.get(l.item_id) || {};
       return [esc(it.name || "—"), num(l.qty, 2)];
     })),
     totals: cash ? [{ label: "المبلغ", value: t.amount, strong: true }] : null,
@@ -213,7 +227,7 @@ async function printPODoc(poId) {
   const [po] = await rest("purchase_orders", { filters: "id=eq." + poId });
   if (!po) { toast("أمر الشراء مش موجود", "err"); return; }
   const lines = await rest("purchase_order_items", { filters: "po_id=eq." + poId });
-  const items = cacheGet("items");
+  const im = await docItemsMap(lines.map(l => l.item_id));
   const sup = (cacheGet("suppliers") || []).find(s => s.id === po.supplier_id);
   const body = docBody({
     title: "أمر شراء", cls: DOC_STYLE.purchase_order.cls,
@@ -221,7 +235,7 @@ async function printPODoc(poId) {
       ["المورد", sup ? sup.name : "—"], ["الحالة", po.status || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],
       lines.map(l => {
-        const it = items.find(x => x.id === l.item_id) || {};
+        const it = im.get(l.item_id) || {};
         return [esc(it.name || "—"), num(l.qty, 2), money(l.unit_price), money(l.qty * l.unit_price)];
       })),
     totals: [{ label: "الإجمالي", value: po.total || 0, strong: true }],
@@ -235,7 +249,9 @@ async function printPODoc(poId) {
 async function printVoucherDoc(voucherId) {
   const [v] = await rest("vouchers", { filters: "id=eq." + voucherId });
   if (!v) { toast("السند مش موجود", "err"); return; }
-  const acc = (cacheGet("accounts") || []).find(a => a.id === v.account_id);
+  let acc = (cacheGet("accounts") || []).find(a => a.id === v.account_id);
+  if (!acc) acc = (cacheGet("coa_accounts") || []).find(a => a.id === v.account_id);
+  if (!acc) { try { const r = await rest("coa_accounts", { filters: "id=eq." + v.account_id }); acc = (r || [])[0]; } catch (e) {} }
   let partyName = v.party_name || "";
   if (!partyName && v.party_id) {
     const list = v.party_type === "customer" ? cacheGet("customers") : v.party_type === "supplier" ? cacheGet("suppliers")
@@ -269,7 +285,8 @@ async function printJournalDoc(entryId) {
     items: docItemsTable(["الحساب", "مدين", "دائن", "بيان"],
       lines.map(l => {
         const a = accounts.find(x => x.id === l.account_id) || {};
-        return [esc((a.code || "") + " " + (a.name || "")), money(l.debit), money(l.credit), esc(l.memo || "")];
+        return [esc((a.code || "") + " " + (a.name || "")), Number(l.debit) ? money(l.debit) : "—",
+          Number(l.credit) ? money(l.credit) : "—", esc(l.memo || "")];
       })),
     totals: [{ label: "الإجمالي", value: e.total, strong: true }]
   });
