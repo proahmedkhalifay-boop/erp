@@ -89,11 +89,13 @@ async function bootApp() {
   refreshAll(["screen_settings", "store_settings"]).then(() => { try { printApply(); } catch (e) {} }).catch(() => {});
   // لو التحميل جرى قبل ما جلسة الدخول تبقى جاهزة، بنعيد المحاولة لحد ما بيانات المحل وإعدادات الطباعة توصل
   const ensureStoreData = (tries) => {
-    if ((cacheGet("screen_settings") || []).some(x => x.screen === "print") || tries > 8) return;
+    const ready = (cacheGet("screen_settings") || []).some(x => x.screen === "print") && (cacheGet("store_settings") || []).length > 0;
+    if (ready || tries > 10) return;
     setTimeout(() => {
       refreshAll(["screen_settings", "store_settings"]).then(() => {
         try { printApply(); } catch (e) {}
-        if (!(cacheGet("screen_settings") || []).some(x => x.screen === "print")) ensureStoreData(tries + 1);
+        const ok = (cacheGet("screen_settings") || []).some(x => x.screen === "print") && (cacheGet("store_settings") || []).length > 0;
+        if (!ok) ensureStoreData(tries + 1);
         else route();
       }).catch(() => ensureStoreData(tries + 1));
     }, 600 + tries * 300);
