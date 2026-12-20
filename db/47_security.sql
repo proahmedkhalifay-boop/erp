@@ -37,7 +37,7 @@ begin
 end $$;
 
 create or replace function public.totp_at(p_secret text, p_step bigint) returns text
-language plpgsql as $$
+language plpgsql set search_path = public, extensions as $$
 declare
   v_key bytea := public.base32_decode(p_secret);
   v_msg bytea := set_byte(set_byte(set_byte(set_byte(set_byte(set_byte(set_byte(set_byte('\x0000000000000000'::bytea,
@@ -54,7 +54,7 @@ begin
 end $$;
 
 create or replace function public.totp_verify(p_secret text, p_code text) returns boolean
-language plpgsql as $$
+language plpgsql set search_path = public, extensions as $$
 declare v_step bigint := floor(extract(epoch from now()) / 30)::bigint;
 begin
   if p_secret is null or coalesce(trim(p_code),'') = '' then return false; end if;
@@ -187,7 +187,7 @@ end $$;
 grant execute on function public.api_2fa_setup() to authenticated;
 
 create or replace function public.api_2fa_enable(p_code text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare v_uid uuid := public.current_user_id(); v_secret text;
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'error', 'no_session'); end if;
