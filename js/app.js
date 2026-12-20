@@ -67,10 +67,25 @@ function warehouseName() {
   return w ? w.name : "";
 }
 
+const NAV_PERM = {
+  pos: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
+  purchases: "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
+  cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
+  periods: "reports.view", documents: "docs.edit"
+};
+
+function can(perm) {
+  if (!perm) return true;
+  const u = (S.session && S.session.user) || {};
+  if (u.role === "super_admin" || u.role === "store_manager") return true;
+  return !!(u.permissions && u.permissions[perm]);
+}
+
 function renderNav() {
   const role = S.session.user.role;
   const CTXNAV = { pos: "ctx-sale", purchases: "ctx-sale", "return-sale": "ctx-return", "return-purchase": "ctx-return" };
-  $("#nav").innerHTML = NAV.filter(n => !n.roles || n.roles.includes(role)).map(n => {
+  $("#nav").innerHTML = NAV.filter(n => !n.roles || n.roles.includes(role))
+    .filter(n => !NAV_PERM[n.id] || can(NAV_PERM[n.id])).map(n => {
     if (n.group) return `<div class="nav-group">${esc(n.group)}</div>`;
     if (n.soon) return `<a class="soon" data-soon="${esc(n.label)}" href="javascript:void(0)">${ic(n.icon)} <span>${esc(n.label)}</span>
       <span class="badge badge-amber" style="margin-inline-start:auto">قريب</span></a>`;
@@ -108,6 +123,12 @@ function route() {
   $("#nav").querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("active", a.dataset.id === key));
   const page = $("#page");
   page.innerHTML = "";
+  if (NAV_PERM[key] && !can(NAV_PERM[key])) {
+    page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
+      <h3 style="margin-bottom:8px">غير مسموح</h3>
+      <p class="muted">مالكش صلاحية الوصول للشاشة دي. كلّم مدير المحل لو محتاجها.</p></div></div>`;
+    return;
+  }
 
   const titles = {
     dashboard: ["لوحة التحكم", "نظرة سريعة على المحل"],

@@ -1,4 +1,27 @@
 /* admin.js — لوحة الأدمن الأعلى: المحلات، المستخدمين، الباقات */
+const PERMS = [
+  ["pos.sell", "بيع في الكاشير"],
+  ["returns.sale", "مرتجع بيع"],
+  ["purchases.create", "فاتورة مشتريات"],
+  ["returns.purchase", "مرتجع شراء"],
+  ["reports.view", "عرض التقارير"],
+  ["items.price", "تعديل الأسعار"],
+  ["stocktake.do", "الجرد"],
+  ["cash.vouchers", "الخزينة والسندات"],
+  ["docs.edit", "تعديل/إلغاء المستندات"],
+  ["settings.manage", "الإعدادات"]
+];
+const PRESETS = {
+  cashier: { label: "كاشير", perms: ["pos.sell", "returns.sale"] },
+  warehouse: { label: "أمين مخزن", perms: ["purchases.create", "returns.purchase", "stocktake.do"] },
+  accountant: { label: "محاسب", perms: ["reports.view", "cash.vouchers", "docs.edit"] }
+};
+const ROLE_PRESET = { cashier: "cashier", warehouse: "warehouse", accountant: "accountant", store_manager: null };
+
+function permBoxes(selected, prefix) {
+  return PERMS.map(([k, label]) => `<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0">
+    <input type="checkbox" data-perm="${k}" ${selected[k] ? "checked" : ""}> ${esc(label)}</label>`).join("");
+}
 function renderAdminStores(mount) {
   const stores = cacheGet("stores");
   const users = cacheGet("app_users");
@@ -131,6 +154,7 @@ function openUsers(storeId) {
         <td>${u.last_login_at ? esc(String(u.last_login_at).slice(0, 16).replace("T", " ")) : "—"}</td>
         <td>${u.active ? '<span class="badge badge-green">مفعّل</span>' : '<span class="badge badge-gray">موقوف</span>'}</td>
         <td><div class="row-actions">
+          <button class="icon-btn" data-edit-user title="الصلاحيات والنطاق">${ic("edit")}</button>
           <button class="icon-btn" data-pass title="تغيير كلمة السر">${ic("key")}</button>
           <button class="icon-btn" data-act title="إيقاف/تنشيط">${u.active ? ic("pause") : ic("play")}</button>
         </div></td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">مفيش مستخدمين</div></td></tr>`}</tbody></table>
@@ -143,7 +167,21 @@ function openUsers(storeId) {
         </select></label>
         <label class="field"><span>تليفون</span><input id="nu-phone" dir="ltr"></label>
         <label class="field" style="align-self:end"><button class="btn btn-primary btn-block btn-sm" id="nu-add">${ic("plus")} إضافة مستخدم</button></label>
-      </div>`,
+      </div>
+      <div class="panel" style="margin-top:14px"><div class="panel-head"><h3>صلاحيات المستخدم الجديد</h3><div class="spacer"></div>
+        ${Object.entries(PRESETS).map(([k, v]) => `<button class="btn btn-ghost btn-sm" data-preset="${k}">${esc(v.label)}</button>`).join("")}</div>
+        <div class="panel-body" style="padding:14px">
+          <div class="grid2">
+            <div><b style="font-size:13px">الصلاحيات</b><div id="nu-perms">${permBoxes({}, "nu")}</div></div>
+            <div>
+              <b style="font-size:13px">المخازن المسموحة</b>
+              <div id="nu-whs">${cacheGet("warehouses").map(w => `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-wh="${esc(w.id)}"> ${esc(w.name)}</label>`).join("")}</div>
+              <b style="font-size:13px;display:block;margin-top:8px">الخزائن المسموحة</b>
+              <div id="nu-accs">${cacheGet("accounts").map(a => `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-acc="${esc(a.id)}"> ${esc(a.name)}</label>`).join("")}</div>
+              <p class="muted" style="font-size:11px">من غير تحديد = كل المخازن/الخزائن مسموحة.</p>
+            </div>
+          </div>
+        </div></div>`,
     footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
   });
 
@@ -166,17 +204,27 @@ function openUsers(storeId) {
     } catch (e) { toast(e.message, "err"); }
   });
 
+  m.body.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
+    const preset = PRESETS[b.dataset.preset];
+    m.body.querySelectorAll("[data-perm]").forEach(cb => { cb.checked = preset.perms.includes(cb.dataset.perm); });
+  });
+
+  m.body.querySelectorAll("[data-edit-user]").forEach((b, i) => b.onclick = () => openUserPerms(users[i], () => { m.close(); openUsers(sid); }));
+
   m.body.querySelector("#nu-add").onclick = async () => {
     const name = m.body.querySelector("#nu-name").value.trim();
     const user = m.body.querySelector("#nu-user").value.trim();
     const pass = m.body.querySelector("#nu-pass").value;
     if (!name || !user || pass.length < 4) { toast("الاسم واليوزر وكلمة السر (4+) مطلوبين", "err"); return; }
     try {
-      const r = await rpc("api_create_user", {
-        p_username: user, p_password: pass, p_full_name: name,
-        p_role: m.body.querySelector("#nu-role").value,
-        p_permissions: {}, p_phone: m.body.querySelector("#nu-phone").value.trim() || null,
-        p_store_id: sid
+      const perms = {};
+      m.body.querySelectorAll("[data-perm]").forEach(cb => { if (cb.checked) perms[cb.dataset.perm] = true; });
+      const whs = Array.from(m.body.querySelectorAll("[data-wh]")).filter(cb => cb.checked).map(cb => cb.dataset.wh);
+      const accs = Array.from(m.body.querySelectorAll("[data-acc]")).filter(cb => cb.checked).map(cb => cb.dataset.acc);
+      const r = await rpc("api_save_user", {
+        p: { username: user, password: pass, full_name: name, role: m.body.querySelector("#nu-role").value,
+             permissions: perms, phone: m.body.querySelector("#nu-phone").value.trim() || null,
+             store_id: sid, warehouse_ids: whs, account_ids: accs, active: true }
       });
       if (!r || !r.ok) { toast((r && r.message) || "تعذر الإضافة", "err"); return; }
       m.close(); toast("تمت إضافة المستخدم ✅");
@@ -200,4 +248,49 @@ function renderAdminPlans(mount) {
           <td class="wrap"><code style="font-size:12px">${esc(JSON.stringify(p.features))}</code></td></tr>`).join("")}</tbody>
       </table></div>
     </div>`;
+}
+
+
+function openUserPerms(u, after) {
+  const perms = u.permissions || {};
+  const whIds = u.warehouse_ids || [];
+  const accIds = u.account_ids || [];
+  const m = modal({
+    title: "صلاحيات " + u.full_name,
+    wide: true,
+    body: `<div class="grid2">
+        <div><b style="font-size:13px">الصلاحيات</b>
+          <div style="margin-bottom:8px">${Object.entries(PRESETS).map(([k, v]) => `<button class="btn btn-ghost btn-sm" data-preset2="${k}">${esc(v.label)}</button>`).join("")}</div>
+          <div id="up-perms">${permBoxes(perms, "up")}</div></div>
+        <div>
+          <b style="font-size:13px">المخازن المسموحة</b>
+          <div>${cacheGet("warehouses").map(w => `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-uwh="${esc(w.id)}" ${whIds.includes(w.id) ? "checked" : ""}> ${esc(w.name)}</label>`).join("")}</div>
+          <b style="font-size:13px;display:block;margin-top:8px">الخزائن المسموحة</b>
+          <div>${cacheGet("accounts").map(a => `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-uacc="${esc(a.id)}" ${accIds.includes(a.id) ? "checked" : ""}> ${esc(a.name)}</label>`).join("")}</div>
+          <p class="muted" style="font-size:11px">من غير تحديد = كل المخازن/الخزائن مسموحة.</p>
+        </div>
+      </div>
+      <label class="field" style="margin-top:10px"><span>الدور</span><select id="up-role">
+        ${["store_manager", "cashier", "warehouse", "accountant"].map(r => `<option value="${r}" ${u.role === r ? "selected" : ""}>${ROLE_LABELS[r]}</option>`).join("")}
+      </select></label>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>حفظ</button>`
+  });
+  m.body.querySelectorAll("[data-preset2]").forEach(b => b.onclick = () => {
+    const preset = PRESETS[b.dataset.preset2];
+    m.body.querySelectorAll("[data-perm]").forEach(cb => { cb.checked = preset.perms.includes(cb.dataset.perm); });
+  });
+  m.foot.querySelector("[data-save]").onclick = async () => {
+    const permsOut = {};
+    m.body.querySelectorAll("[data-perm]").forEach(cb => { if (cb.checked) permsOut[cb.dataset.perm] = true; });
+    const whs = Array.from(m.body.querySelectorAll("[data-uwh]")).filter(cb => cb.checked).map(cb => cb.dataset.uwh);
+    const accs = Array.from(m.body.querySelectorAll("[data-uacc]")).filter(cb => cb.checked).map(cb => cb.dataset.uacc);
+    try {
+      const r = await rpc("api_save_user", { p: { id: u.id, role: m.body.querySelector("#up-role").value,
+        permissions: permsOut, warehouse_ids: whs, account_ids: accs } });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      m.close(); toast("تم حفظ الصلاحيات ✅");
+      await refreshAll(["app_users"]);
+      if (after) after();
+    } catch (e) { toast(e.message, "err"); }
+  };
 }
