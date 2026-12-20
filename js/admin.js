@@ -97,7 +97,8 @@ async function renderAdminStores(mount) {
                 <button class="btn btn-ghost btn-sm" data-edit>تعديل</button>
                 <button class="icon-btn" data-users title="المستخدمين">${ic("user")}</button>
                 <button class="icon-btn" data-settings title="إعدادات المحل">${ic("settings")}</button>
-                <button class="icon-btn" data-toggle title="إيقاف/تنشيط">${x.status === "suspended" ? ic("play") : ic("pause")}</button>
+                <button class="btn btn-ghost btn-sm" data-toggle title="${x.status === "suspended" ? "يرجع المحل يشتغل تاني" : "يقفل الدخول والبيانات تفضل محفوظة"}">${x.status === "suspended" ? "تفعيل" : "تعطيل"}</button>
+                <button class="btn btn-danger btn-sm" data-del title="حذف المحل نهائيًا">حذف</button>
               </div></td></tr>`;
           }).join("") || `<tr><td colspan="11"><div class="empty">مفيش محلات مطابقة</div></td></tr>`}</tbody>
         </table></div>
@@ -118,12 +119,54 @@ async function renderAdminStores(mount) {
       const sid = b.closest("tr").dataset.id;
       const x = rows.find(r => r.id === sid);
       const next = x.status === "suspended" ? "active" : "suspended";
-      if (!(await confirmBox(`تغيير حالة «${x.name}» إلى ${next === "active" ? "نشط" : "موقوف"}؟`))) return;
-      try { await saveRow("stores", { id: sid, status: next }, false); toast("تم التحديث"); renderAdminStores(mount); }
-      catch (e) { toast(e.message, "err"); }
+      const msg = next === "suspended"
+        ? `تعطيل «${x.name}»؟ الدخول هيتقفل لكل مستخدميه، وكل البيانات تفضل محفوظة وترجع بأي وقت.`
+        : `تفعيل «${x.name}»؟ هيقدر يستخدم النظام تاني بكل بياناته.`;
+      if (!(await confirmBox(msg, next === "suspended" ? "تعطيل" : "تفعيل"))) return;
+      try {
+        const r = await rpc("api_admin_store_set_status", { p_store: sid, p_status: next });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التحديث");
+        toast(next === "suspended" ? "المحل اتعطّل — البيانات محفوظة" : "المحل اتفعّل ✅");
+        renderAdminStores(mount);
+      } catch (e) { toast(e.message, "err"); }
+    });
+    mount.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      const x = rows.find(r => r.id === b.closest("tr").dataset.id);
+      openStoreDelete(x, () => renderAdminStores(mount));
     });
   };
   draw();
+}
+
+/* حذف محل نهائيًا — تأكيد قوي بكتابة كود المحل */
+function openStoreDelete(x, after) {
+  const m = modal({
+    title: "حذف محل نهائيًا — " + x.name,
+    body: `<div class="alert alert-red" style="margin-bottom:10px">
+        <b>تحذير:</b> الحذف بيمسح <b>كل</b> بيانات المحل نهائيًا ومش بيرجع:
+        الأصناف والمخزون، الفواتير والمبيعات والمشتريات والمرتجعات، القيود والحسابات،
+        الشيكات والرواتب والأصول، المستخدمين والصلاحيات، والإعدادات.
+      </div>
+      <p class="muted" style="margin:0 0 10px">لو عايز تقفله مؤقتًا من غير ما تمسح حاجة، استخدم «تعطيل» بدل الحذف.</p>
+      <label class="field"><span>اكتب كود المحل <b dir="ltr">${esc(x.code)}</b> للتأكيد *</span>
+        <input id="del-code" dir="ltr" placeholder="${esc(x.code)}" autocomplete="off"></label>
+      <div id="del-err" class="muted" style="font-size:12px;margin-top:6px"></div>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button>
+             <button class="btn btn-danger" id="del-go" disabled>حذف نهائي</button>`
+  });
+  const input = m.body.querySelector("#del-code");
+  const go = m.foot.querySelector("#del-go");
+  input.oninput = () => { go.disabled = input.value.trim().toLowerCase() !== String(x.code || "").trim().toLowerCase(); };
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = "جارٍ الحذف…";
+    try {
+      const r = await rpc("api_admin_store_delete", { p_store: x.id, p_code: input.value.trim() });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحذف");
+      const left = r.leftovers && Object.keys(r.leftovers).length;
+      toast(left ? "اتمسح المحل — فيه صفوف محتاجة مراجعة" : "اتمسح المحل وكل بياناته ✅");
+      m.close(); after && after();
+    } catch (e) { toast(e.message, "err"); go.disabled = false; go.textContent = "حذف نهائي"; }
+  };
 }
 
 /* تعديل بيانات الاشتراك والدعم */
