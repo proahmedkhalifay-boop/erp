@@ -1,6 +1,15 @@
 /* prices.js — قوائم الأسعار (قطاعي/جملة/أي قائمة) */
 async function renderPriceLists(mount) {
-  try { await refreshAll(["price_lists", "item_prices"]); } catch (e) { /* أوفلاين */ }
+  drawPriceLists(mount);
+  if (!window.__plRefreshing) {
+    window.__plRefreshing = true;
+    refreshAll(["price_lists", "item_prices"])
+      .then(() => { window.__plRefreshing = false; if (document.querySelector("#pl-add")) drawPriceLists(mount); })
+      .catch(() => { window.__plRefreshing = false; });
+  }
+}
+
+function drawPriceLists(mount) {
   const lists = cacheGet("price_lists");
   const items = cacheGet("items").filter(i => i.active !== false);
 

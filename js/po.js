@@ -2,7 +2,16 @@
 const PO_STATUS = { draft: "مسودة", confirmed: "مؤكد", partial: "استلام جزئي", received: "مستلم", cancelled: "ملغي" };
 
 async function renderPurchaseOrders(mount) {
-  try { await refreshAll(["purchase_orders", "purchase_order_items", "supplier_item_prices"]); } catch (e) {}
+  drawPurchaseOrders(mount);
+  if (!window.__poRefreshing) {
+    window.__poRefreshing = true;
+    refreshAll(["purchase_orders", "purchase_order_items", "supplier_item_prices"])
+      .then(() => { window.__poRefreshing = false; if (document.querySelector("#po-new")) drawPurchaseOrders(mount); })
+      .catch(() => { window.__poRefreshing = false; });
+  }
+}
+
+function drawPurchaseOrders(mount) {
   const pos = (cacheGet("purchase_orders") || []).slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   const supName = id => (cacheGet("suppliers").find(s => s.id === id) || {}).name || "—";
   const items = cacheGet("purchase_order_items") || [];

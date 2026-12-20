@@ -1,6 +1,15 @@
 /* transfers.js — تحويل مخزن→مخزن، خزينة→خزينة، تسويات مخزون */
 async function renderTransfers(mount) {
-  try { await refreshAll(["transfers", "transfer_items"]); } catch (e) {}
+  drawTransfers(mount);
+  if (!window.__trRefreshing) {
+    window.__trRefreshing = true;
+    refreshAll(["transfers", "transfer_items"])
+      .then(() => { window.__trRefreshing = false; if (document.querySelector("#tr-tabs")) drawTransfers(mount); })
+      .catch(() => { window.__trRefreshing = false; });
+  }
+}
+
+function drawTransfers(mount) {
   mount.innerHTML = `<div class="tabs" id="tr-tabs">
       <button class="tab active" data-tab="wh">تحويل مخازن</button>
       <button class="tab" data-tab="cash">تحويل خزائن</button>
