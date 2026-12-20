@@ -492,3 +492,7 @@ body[data-ctx="journal"] .tab.active{color:#334155}
 .tbl-sticky-actions .row-actions{flex-wrap:nowrap}
 
 .btn-danger:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* قائمة الباقة في نموذج المحل */
+.field select{direction:rtl;text-align:right;min-height:44px}
+.field small.muted{display:block;margin-top:4px}

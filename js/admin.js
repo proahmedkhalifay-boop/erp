@@ -206,8 +206,13 @@ function openStoreEdit(x, after) {
   };
 }
 
-function openStoreForm(after) {
-  const plans = cacheGet("plans");
+async function openStoreForm(after) {
+  let plans = (cacheGet("plans") || []).slice();
+  if (!plans.length) {
+    try { plans = await rest("plans", { order: "price_monthly.asc" }); } catch (e) { plans = []; }
+  }
+  const defPlan = plans.find(p => String(p.name || "").includes("احتراف")) || plans[0] || null;
+  const planDesc = (p) => p ? `${p.name}: لحد ${p.max_users} مستخدم و${p.max_warehouses} مخزن — ${p.max_warehouses > 1 ? "مناسبة لأكتر من فرع" : "مناسبة لفرع واحد"}` : "مفيش باقات متاحة";
   const m = modal({
     title: "محل جديد",
     body: `<div class="grid2">
@@ -218,8 +223,10 @@ function openStoreForm(after) {
         <label class="field"><span>اسم المالك</span><input data-k="owner_name"></label>
         <label class="field"><span>تليفون</span><input data-k="phone" dir="ltr"></label>
         <label class="field" style="grid-column:1/-1"><span>العنوان</span><input data-k="address"></label>
-        <label class="field"><span>الباقة</span><select data-k="plan_id">
-          ${plans.map(p => `<option value="${esc(p.id)}">${esc(p.name)} — ${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("")}</select></label>
+        <label class="field"><span>الباقة *</span><select data-k="plan_id" dir="rtl">
+          ${plans.length ? plans.map(p => `<option value="${esc(p.id)}" ${defPlan && p.id === defPlan.id ? "selected" : ""}>${esc(p.name)} — ${p.max_users} مستخدم / ${p.max_warehouses} مخزن</option>`).join("") : `<option value="">مفيش باقات — كلّم الإدارة</option>`}
+        </select>
+        <small id="plan-hint" class="muted" style="font-size:11px;line-height:1.5">${esc(planDesc(defPlan))}</small></label>
         <label class="field"><span>ينتهي في</span><input data-k="subscription_end" type="date"></label>
       </div>
       <div class="alert alert-green">هيتعمل للمحل تلقائيًا: إعداداته + شجرة حسابات جاهزة (٣٠ حساب) + خزينة رئيسية + حسابات الشيكات + مخزن رئيسي + وحدات أساسية + مدير محل.</div>
@@ -229,6 +236,14 @@ function openStoreForm(after) {
       </div>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save>إنشاء المحل</button>`
   });
+  const planSel = m.body.querySelector('[data-k="plan_id"]');
+  const planHint = m.body.querySelector("#plan-hint");
+  if (planSel && planHint) {
+    planSel.onchange = () => {
+      const p = plans.find(x => x.id === planSel.value);
+      planHint.textContent = planDesc(p);
+    };
+  }
   const codeInp = m.body.querySelector('[data-k="code"]');
   const hint = m.body.querySelector("#code-hint");
   const CODE_RE = /^[A-Z0-9_]{2,20}$/;
