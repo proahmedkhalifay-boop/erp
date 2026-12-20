@@ -71,6 +71,34 @@ const REPORT_DEFS = [
         { label: "الربح (السعر الحالي)", value: r.profit_current }
       ] };
     } },
+  { key: "income", section: "الأرباح", title: "قائمة الدخل (أرباح وخسائر)", desc: "الإيراد والتكلفة والمصروفات وصافي الربح في الفترة", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_income", { p_from: f, p_to: t });
+      if (!r || !r.ok) return { cols: [], rows: [], note: (r && r.message) || "محتاج نت" };
+      const rows = [
+        { label: "إجمالي المبيعات", value: r.sales },
+        { label: "− مرتجعات البيع", value: -Number(r.returns || 0) },
+        { label: "= صافي الإيراد", value: r.net_revenue },
+        { label: "− تكلفة المبيعات (متوسط مرجح)", value: -Number(r.cogs || 0) },
+        { label: "= مجمل الربح", value: r.gross_profit }
+      ];
+      (r.expenses_by || []).forEach(x => rows.push({ label: "− مصروف: " + x.label, value: -Number(x.amount || 0) }));
+      rows.push({ label: "إجمالي المصروفات التشغيلية", value: -Number(r.expenses || 0) });
+      rows.push({ label: "= صافي الربح", value: r.net_profit });
+      rows.push({ label: "هامش الربح الإجمالي", value: num(r.gross_margin_pct, 2) + "%" });
+      rows.push({ label: "هامش الربح الصافي", value: num(r.net_margin_pct, 2) + "%" });
+      return { cols: [["البند", "label"], ["القيمة", "value"]], rows, money: ["value"] };
+    } },
+  { key: "dead", section: "المخزون", title: "أصناف راكدة / بطيئة الحركة", desc: "أصناف مخزونها موجود ومباعتش من تاريخ «من» — مرتبة بقيمة المخزون", range: true,
+    run: async (f, t) => {
+      const days = Math.max(1, Math.round((new Date(today() + "T00:00:00") - new Date(f + "T00:00:00")) / 86400000));
+      const r = await rpc("api_report_dead_stock", { p_days: days });
+      if (!r || !r.ok) return { cols: [], rows: [], note: (r && r.message) || "محتاج نت" };
+      const rows = (r.rows || []).map(x => ({ ...x, last_txt: x.last_sale || "مباعش خالص" }));
+      return { cols: [["الصنف", "name"], ["آخر بيع", "last_txt"], ["الكمية الحالية", "qty"], ["قيمة المخزون", "stock_value"], ["مبيع في الفترة", "sold_in_period"], ["حد الطلب", "min_qty"]],
+        rows, money: ["stock_value"],
+        note: "مفيش أصناف راكدة في الفترة دي — كل المخزون اتحرك." };
+    } },
   { key: "aging", section: "الخزينة والحسابات", title: "أعمار الديون — عملاء", desc: "مديونية العملاء موزعة على فترات التأخر", range: false,
     run: async () => {
       const r = await rpc("api_report_aging", { p_kind: "customers" });
@@ -184,7 +212,8 @@ async function renderReportDetail(mount, key) {
     tableEl.innerHTML = `<thead><tr>${current.cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead>
       <tbody>${current.rows.map(r => `<tr>${current.cols.map(c => {
         const v = r[c[1]];
-        const val = c[2] === "dt" ? fmtDT(v) : (current.money.includes(c[1]) ? money(v) : esc(String(v == null ? "—" : v)));
+        const val = c[2] === "dt" ? fmtDT(v)
+          : (current.money.includes(c[1]) && typeof v !== "string" ? money(v) : esc(String(v == null ? "—" : v)));
         return `<td>${val}</td>`;
       }).join("")}</tr>`).join("")}</tbody>`;
     mount.querySelector("#rep-summary").innerHTML = (current.summary || []).map(([l, v]) =>
