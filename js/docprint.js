@@ -259,9 +259,12 @@ async function printPODoc(poId) {
 async function printVoucherDoc(voucherId) {
   const [v] = await rest("vouchers", { filters: "id=eq." + voucherId });
   if (!v) { toast("السند مش موجود", "err"); return; }
-  let acc = (cacheGet("accounts") || []).find(a => a.id === v.account_id);
-  if (!acc) acc = (cacheGet("coa_accounts") || []).find(a => a.id === v.account_id);
-  if (!acc) { try { const r = await rest("coa_accounts", { filters: "id=eq." + v.account_id }); acc = (r || [])[0]; } catch (e) {} }
+  let acc = (cacheGet("accounts") || []).find(a => a.id === v.account_id)
+    || (cacheGet("coa_accounts") || []).find(a => a.id === v.account_id);
+  if (!acc && v.account_id) {
+    try { acc = (await rest("accounts", { filters: "id=eq." + v.account_id }) || [])[0]; } catch (e) {}
+    if (!acc) { try { acc = (await rest("coa_accounts", { filters: "id=eq." + v.account_id }) || [])[0]; } catch (e) {} }
+  }
   let partyName = v.party_name || "";
   if (!partyName && v.party_id) {
     const list = v.party_type === "customer" ? cacheGet("customers") : v.party_type === "supplier" ? cacheGet("suppliers")
