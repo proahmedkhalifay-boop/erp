@@ -53,6 +53,8 @@ const ENTITIES = {
       { key: "sale_price", label: "سعر البيع", type: "money" },
       { key: "min_qty", label: "حد أدنى", type: "number" },
       { key: "tax_rate", label: "ضريبة %", type: "number", hideInTable: true },
+      { key: "image_url", label: "رابط صورة الصنف", type: "text", hideInTable: true },
+      { key: "track_serials", label: "متتبَّع بالسيريال/IMEI", type: "bool", hideInTable: true },
       { key: "track_expiry", label: "متتبَّع بالصلاحية (باتشات)", type: "bool", hideInTable: true },
       { key: "notes", label: "ملاحظات", type: "textarea", hideInTable: true },
       { key: "active", label: "مفعّل", type: "bool" }

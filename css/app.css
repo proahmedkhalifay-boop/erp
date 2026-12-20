@@ -301,3 +301,52 @@ body[data-ctx="return"] .prod-price{color:#B4530A}
 .shift-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px;
   border-radius: 10px; background: #F1F5F4; font-size: 12px; }
 .shift-bar .btn { margin-inline-start: auto; }
+
+/* ===== كاشير: شريط علوي وسفلي وأزرار دفع ===== */
+.pos-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #E6EEEA;
+  border-radius:14px;padding:10px 14px;margin-bottom:12px;box-shadow:var(--shadow-sm);font-size:13px;color:#24463B}
+.pos-top .pos-top-item{display:flex;align-items:center;gap:6px}
+.pos-top b{color:var(--green-800)}
+.pos-top .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.pos-top .dot.on{background:#16A34A;box-shadow:0 0 0 3px #DCFCE7}
+.pos-top .dot.off{background:#9CA3AF;box-shadow:0 0 0 3px #F3F4F6}
+.pos-bottom{display:flex;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #E6EEEA;border-radius:14px;
+  padding:8px 10px;margin-top:12px;box-shadow:var(--shadow-sm)}
+.pos-bottom a{display:flex;align-items:center;gap:6px;text-decoration:none;color:#24463B;font-weight:700;
+  font-size:12.5px;padding:7px 12px;border-radius:10px;background:#F7FAF9}
+.pos-bottom a:hover{background:var(--green-50);color:var(--green-800)}
+.chip-n{background:rgba(0,0,0,.06);border-radius:999px;padding:0 6px;font-size:11px;margin-inline-start:4px}
+.cat-chip.active .chip-n{background:rgba(255,255,255,.25)}
+.tot-box{background:#F8FBFA;border:1px solid #E8F0ED;border-radius:12px;padding:8px 10px;margin:8px 0}
+.tot-box .row-between{font-size:13.5px;padding:2px 0}
+.tot-box .total{font-size:17px;font-weight:800;border-top:1px dashed #DDE7E2;margin-top:4px;padding-top:6px}
+.pay-methods{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.pm{border:0;border-radius:12px;padding:11px 4px;font-weight:800;font-size:13px;color:#fff;cursor:pointer;
+  font-family:inherit;transition:.15s}
+.pm:hover{transform:translateY(-1px)}
+.pm.active{outline:3px solid rgba(15,76,58,.25)}
+.pm-cash{background:#0F766E}
+.pm-card{background:#1D4ED8}
+.pm-wallet{background:#7C3AED}
+.pm-credit{background:#B45309}
+.prod-card .prod-img{width:100%;height:70px;object-fit:cover;border-radius:10px;background:#F2F6F4}
+.prod-qty{display:flex;gap:6px;margin-top:2px}
+.pq-btn{width:26px;height:26px;border-radius:8px;border:1px solid #DDE7E2;background:#fff;color:#0F4C3A;
+  font-weight:800;cursor:pointer;line-height:1;font-size:14px}
+.pq-btn:hover{background:var(--green-50)}
+
+/* ===== ثيم غامق (إعداد لكل محل) ===== */
+html[data-theme="dark"]{--bg:#0C1512;--ink:#E6F1EC;--muted:#9FB3AB;--line:#1E2C27;--green-50:#12241D;--green-100:#163026}
+html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .card,html[data-theme="dark"] .pos-top,
+html[data-theme="dark"] .pos-bottom,html[data-theme="dark"] .topbar,html[data-theme="dark"] .modal{background:#13211C;border-color:#1E2C27;color:var(--ink)}
+html[data-theme="dark"] th{background:#16241F;color:#B9CCC4}
+html[data-theme="dark"] td,html[data-theme="dark"] th{border-color:#1E2C27}
+html[data-theme="dark"] .cat-chip{background:#16241F;border-color:#22322C;color:#CFE3DA}
+html[data-theme="dark"] .prod-card{background:#16241F;border-color:#22322C}
+html[data-theme="dark"] .prod-card .prod-name{color:#EAF4EF}
+html[data-theme="dark"] .tot-box{background:#12201B;border-color:#22322C}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#0F1B17;border-color:#24352E;color:#E6F1EC}
+html[data-theme="dark"] .pos-bottom a{background:#16241F;color:#CFE3DA}
+html[data-theme="dark"] .pq-btn{background:#1A2A24;border-color:#24352E;color:#CFE3DA}
+html[data-theme="dark"] .sidebar{background:#0B1713}

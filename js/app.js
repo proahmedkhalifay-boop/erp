@@ -87,6 +87,7 @@ async function bootApp() {
   if (location.hash) route(); else location.hash = "#/dashboard";
   refreshAll().then(() => {
     $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
+    applyTheme();
     route();
   }).catch(() => {});
   setTimeout(renderOutboxBadge, 100);
@@ -161,6 +162,13 @@ async function chooseWarehouse() {
     try { await rpc("api_set_warehouse", { p_warehouse_id: S.warehouseId }); } catch (e) {}
     toast("تم تغيير المخزن");
   });
+}
+
+function applyTheme() {
+  try {
+    const t = (screenCfg("pos") || {}).theme || "light";
+    document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+  } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 }
 
 function route() {
@@ -358,7 +366,8 @@ const SCREEN_DEFS = [
     { k: "allow_discount", label: "السماح بخصم على الفاتورة", def: true },
     { k: "allow_credit", label: "السماح بالبيع الآجل", def: true },
     { k: "auto_print", label: "طباعة الإيصال بعد كل بيع", def: true },
-    { k: "show_zero_stock", label: "إظهار الأصناف اللي مخزونها صفر", def: true }
+    { k: "show_zero_stock", label: "إظهار الأصناف اللي مخزونها صفر", def: true },
+    { k: "theme", label: "ثيم غامق للكاشير", def: false, onApply: () => applyTheme() }
   ]},
   { key: "invoices", label: "المشتريات والمرتجعات", opts: [
     { k: "default_paid_full", label: "المدفوع = الإجمالي افتراضيًا", def: false }
@@ -567,6 +576,7 @@ function renderSettings(mount) {
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
         await refreshAll(["screen_settings"]);
         try { renderNav(); } catch (e) {}
+        try { applyTheme(); } catch (e) {}
         toast("تم حفظ إعدادات " + def.label + " ✅");
       } catch (e) { toast(e.message, "err"); }
     });

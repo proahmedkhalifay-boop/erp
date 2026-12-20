@@ -41,7 +41,19 @@ function renderPOS(mount) {
   const whs = cacheGet("warehouses");
   const accs = cacheGet("accounts").filter(a => a.active !== false);
   POS.cat = POS.cat || "";
+  const shiftNow = (S.shift && S.shift.id) ? S.shift : null;
+  const lastInv = (cacheGet("sales") || []).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   mount.innerHTML = `
+    <div class="pos-top">
+      <div class="pos-top-item"><span class="dot ${shiftNow ? "on" : "off"}"></span> الوردية: <b id="pt-shift">${shiftNow ? "مفتوحة" : "مقفولة"}</b></div>
+      <div class="pos-top-item">الكاشير: <b>${esc((S.session && S.session.user && S.session.user.full_name) || "—")}</b></div>
+      <div class="pos-top-item">آخر فاتورة: <b dir="ltr" id="pt-inv">${esc((lastInv && lastInv.invoice_no) || "—")}</b></div>
+      <div class="pos-top-item">الطابعة: <b id="pt-printer">${printCfg("pos") && printCfg("pos").enabled !== false ? "جاهزة" : "مقفولة"}</b></div>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost btn-sm" id="pt-hold">تعليق (F6)</button>
+      <button class="btn btn-ghost btn-sm" id="pt-return">مرتجع</button>
+      <button class="btn btn-ghost btn-sm" id="pt-shift-btn">قفل الوردية</button>
+    </div>
     <div class="pos-wrap">
       <div class="panel pos-left">
         <div class="panel-head" style="gap:8px">
@@ -80,10 +92,19 @@ function renderPOS(mount) {
             <label class="field" style="margin:0;max-width:130px"><span>استبدال نقاط</span>
               <input id="loy-redeem" type="number" step="1" value="0"></label>
           </div>
-          <div class="row-between"><span>الإجمالي قبل الخصم</span><b id="t-sub">0.00</b></div>
-          ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:8px 0"><span>خصم</span>
-            <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
-          <div class="row-between total"><span>الإجمالي</span><b id="t-total">0.00</b></div>
+          <div class="tot-box">
+            <div class="row-between"><span>الإجمالي الفرعي</span><b id="t-sub">0.00</b></div>
+            ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:6px 0"><span>خصم</span>
+              <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}"></label>`}
+            <div class="row-between"><span>الضريبة</span><b id="t-tax">0.00</b></div>
+            <div class="row-between total"><span>الإجمالي النهائي</span><b id="t-total">0.00</b></div>
+          </div>
+          <div class="pay-methods">
+            <button class="pm pm-cash" data-pm="cash">كاش</button>
+            <button class="pm pm-card" data-pm="card">فيزا</button>
+            <button class="pm pm-wallet" data-pm="wallet">محفظة</button>
+            <button class="pm pm-credit" data-pm="credit">آجل</button>
+          </div>
           <div class="pay-split">
             <label class="field"><span>كاش</span><input id="pay-cash" type="number" step="0.01" value="0"></label>
             <label class="field"><span>فيزا</span><input id="pay-card" type="number" step="0.01" value="0"></label>
@@ -103,6 +124,14 @@ function renderPOS(mount) {
           <p class="muted" id="pos-net">${S.online ? "متصل" : "أوفلاين — الفاتورة هتتحفظ وتترحّل لما النت يرجع"}</p>
         </div>
       </div>
+    </div>
+    <div class="pos-bottom">
+      <a href="#/dashboard">${ic("home", 16)} الرئيسية</a>
+      <a href="#/items">${ic("box", 16)} الأصناف</a>
+      <a href="#/purchases">${ic("truck", 16)} المشتريات</a>
+      <a href="#/reports">${ic("chart", 16)} التقارير</a>
+      <a href="#/cash">${ic("wallet", 16)} الخزينة</a>
+      <a href="#/settings">${ic("settings", 16)} الإعدادات</a>
     </div>`;
 
   const grid = mount.querySelector("#pos-grid");
@@ -111,8 +140,9 @@ function renderPOS(mount) {
 
   const drawCats = () => {
     const box = mount.querySelector("#pos-cats");
-    box.innerHTML = `<button class="cat-chip ${POS.cat === "" ? "active" : ""}" data-cat="">كل الأصناف</button>` +
-      cats.map(c => `<button class="cat-chip ${POS.cat === c.id ? "active" : ""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join("");
+    const countIn = (id) => items.filter(i => !id || i.category_id === id).length;
+    box.innerHTML = `<button class="cat-chip ${POS.cat === "" ? "active" : ""}" data-cat="">${ic("box", 14)} كل الأصناف <span class="chip-n">${countIn("")}</span></button>` +
+      cats.map(c => `<button class="cat-chip ${POS.cat === c.id ? "active" : ""}" data-cat="${esc(c.id)}">${ic("folder", 14)} ${esc(c.name)} <span class="chip-n">${countIn(c.id)}</span></button>`).join("");
     box.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { POS.cat = b.dataset.cat; drawCats(); drawGrid(mount.querySelector("#pos-search").value); });
   };
 
@@ -127,17 +157,35 @@ function renderPOS(mount) {
       }).slice(0, 60);
     grid.innerHTML = list.map(i => {
       const hue = hueOf(catName(i.category_id) || i.name);
-      return `<button class="prod prod-card" data-id="${esc(i.id)}" style="--h:${hue}">
-        <span class="prod-avatar">${esc((i.name || "؟").trim().charAt(0))}</span>
+      const img = i.image_url ? `<img class="prod-img" src="${esc(i.image_url)}" alt="" loading="lazy">` : "";
+      return `<div class="prod prod-card" data-id="${esc(i.id)}" style="--h:${hue}">
+        ${img || `<span class="prod-avatar">${esc((i.name || "؟").trim().charAt(0))}</span>`}
         <span class="prod-name">${esc(i.name)}</span>
         <span class="prod-price">${money(i.sale_price)}</span>
         <span class="prod-stock">${num(stockOf(i.id), 2)}</span>
-      </button>`;
+        <span class="prod-qty">
+          <button class="pq-btn" data-plus title="إضافة">+</button>
+          <button class="pq-btn" data-minus title="تقليل">−</button>
+        </span>
+      </div>`;
     }).join("") || `<div class="empty">مفيش أصناف مطابقة</div>`;
-    grid.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
+    grid.querySelectorAll("[data-id]").forEach(b => {
       const it = items.find(i => i.id === b.dataset.id);
-      if (it && stockOf(it.id) <= 0) { openSubstitutes(it); return; }
-      addToCart(b.dataset.id);
+      b.onclick = (e) => {
+        if (e.target.closest("[data-plus]") || e.target.closest("[data-minus]")) return;
+        if (it && stockOf(it.id) <= 0) { openSubstitutes(it); return; }
+        addToCart(b.dataset.id);
+      };
+      const plus = b.querySelector("[data-plus]"), minus = b.querySelector("[data-minus]");
+      if (plus) plus.onclick = (e) => { e.stopPropagation(); addToCart(b.dataset.id, null, 1); };
+      if (minus) minus.onclick = (e) => {
+        e.stopPropagation();
+        const line = CART.lines.find(l => l.item_id === b.dataset.id);
+        if (!line) return;
+        line.qty = Math.round((line.qty - 1) * 1000) / 1000;
+        if (line.qty <= 0) CART.lines = CART.lines.filter(l => l !== line);
+        drawCart();
+      };
     });
   };
 
@@ -212,6 +260,20 @@ function renderPOS(mount) {
   if (plSel) plSel.onchange = () => applyPriceList();
   ensureShift(mount);
   mount.querySelector("#pos-pay").onclick = () => checkout(mount);
+  const ptHold = mount.querySelector("#pt-hold"); if (ptHold) ptHold.onclick = () => holdSale(mount);
+  const ptRet = mount.querySelector("#pt-return"); if (ptRet) ptRet.onclick = () => { location.hash = "#/return-sale"; };
+  const ptShift = mount.querySelector("#pt-shift-btn"); if (ptShift) ptShift.onclick = () => closeShiftDialog();
+  mount.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => {
+    const m = b.dataset.pm;
+    const cashEl = mount.querySelector("#pay-cash"), cardEl = mount.querySelector("#pay-card");
+    const t = cartTotals();
+    if (m === "cash") { cashEl.value = t.total; cardEl.value = 0; POS.paidOverride = t.total; }
+    if (m === "card" || m === "wallet") { cashEl.value = 0; cardEl.value = t.total; POS.paidOverride = 0; }
+    if (m === "credit") { cashEl.value = 0; cardEl.value = 0; POS.paidOverride = 0; }
+    CART.method = m;
+    mount.querySelectorAll("[data-pm]").forEach(x => x.classList.toggle("active", x === b));
+    drawTotals();
+  });
 
   if (!window.__posKeys) {
     window.__posKeys = (e) => {
@@ -363,6 +425,11 @@ function drawTotals() {
   const cashEl = document.getElementById("pay-cash"), cardEl = document.getElementById("pay-card");
   const credEl = document.getElementById("pay-credit"), chEl = document.getElementById("t-change"), dueEl = document.getElementById("t-due");
   if (s) s.textContent = money(t.sub);
+  const taxEl = document.getElementById("t-tax");
+  if (taxEl) {
+    const rate = Number(((cacheGet("store_settings") || [])[0] || {}).tax_rate || 0);
+    taxEl.textContent = money(rate ? (t.total * rate / 100) : 0);
+  }
   const redeemVal = Number(POS.redeem || 0) * Number(((cacheGet("store_settings") || [])[0] || {}).point_value || 0);
   const r = roundCash(Math.max(0, t.total - redeemVal));
   if (tt) tt.textContent = money(r.total) + (r.rounding ? ` (تقريب ${r.rounding > 0 ? "+" : ""}${money(r.rounding)})` : "");
