@@ -316,7 +316,8 @@ function printPreview(part, storeKey) {
     const items = (cacheGet("items") || []).filter(i => i.active !== false).slice(0, 4);
     const bcs = cacheGet("item_barcodes") || [];
     const cells = [];
-    for (let i = 1; i < Number(p.start_index) || 1; i++) cells.push(`<div class="lbl lbl-blank" style="width:${p.label_w}mm;height:${p.label_h}mm"></div>`);
+    const startIdx = Math.max(1, Number(p.start_index) || 1);
+    for (let i = 1; i < startIdx; i++) cells.push(`<div class="lbl lbl-blank" style="width:${p.label_w}mm;height:${p.label_h}mm"></div>`);
     (items.length ? items : [{ name: "صنف تجريبي", sale_price: 12.5 }]).forEach(item => {
       const bc = (bcs.find(b => b.item_id === item.id && b.is_primary) || {}).barcode || item.code || "6221031000015";
       cells.push(`<div class="lbl" style="width:${p.label_w}mm;height:${p.label_h}mm">
