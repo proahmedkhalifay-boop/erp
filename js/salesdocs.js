@@ -34,6 +34,7 @@ async function renderSalesDocs(mount) {
     box.innerHTML = `<div class="muted" style="padding:10px">جارٍ التحميل…</div>`;
     try {
       const { rows, items, all } = await loadSalesDocs(SD.kind);
+      if (!box.isConnected) return;
       SD.rows = rows; SD.items = items; SD.all = all;
       const convertedIds = new Set((all || []).filter(x => x.kind === "order" && x.source_id).map(x => x.source_id));
       box.innerHTML = `<div class="table-wrap"><table>
@@ -226,8 +227,10 @@ async function renderAvailability(mount) {
     <div class="panel-body" style="padding:14px"><div id="av-box"><div class="muted">جارٍ التحميل…</div></div></div></div>`;
   const load = async () => {
     const box = mount.querySelector("#av-box");
+    if (!box) return;
     try {
       const r = await rpc("api_item_availability", { p_warehouse: S.warehouseId || null });
+      if (!box.isConnected) return;
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الجلب");
       const items = cacheGet("items") || [];
       const whs = cacheGet("warehouses") || [];

@@ -1,4 +1,4 @@
-const CACHE = "sm-erp-20261223pl";
+const CACHE = "sm-erp-20261223pm";
 const ASSETS = [
   "./", "./index.html", "./customer.html", "./css/app.css", "./manifest.json", "./icon.svg",
   "./js/config.js", "./js/core.js", "./js/login.js", "./js/entities.js", "./js/crud.js",
