@@ -156,27 +156,34 @@ async function openPOReceive(poId, mount) {
     wide: true,
     body: `<p class="muted">اكتب الكميات المستلمة فعليًا، وأي كمية وصلت تالفة سجّلها في عمود التالف (مش هتدخل المخزون).</p>
       <div class="table-wrap"><table>
-        <thead><tr><th>الصنف</th><th>المطلوب</th><th>اتستلم قبل</th><th>مستلم الآن</th><th>تالف</th><th>سعر</th></tr></thead>
+        <thead><tr><th>الصنف</th><th>المطلوب</th><th>اتستلم قبل</th><th>مستلم الآن</th><th>تالف</th><th>سعر</th><th>باتش / صلاحية</th></tr></thead>
         <tbody>${lines.map(l => {
           const it = items.find(i => i.id === l.item_id) || {};
           const remaining = Math.max(0, Number(l.qty) - Number(l.received_qty || 0));
-          return `<tr data-line="${esc(l.id)}">
+          return `<tr data-line="${esc(l.id)}" data-track="${it.track_expiry ? 1 : 0}">
             <td class="wrap">${esc(it.name || "—")}</td>
             <td>${num(l.qty, 3)}</td>
             <td>${num(l.received_qty || 0, 3)}</td>
             <td><input type="number" step="0.001" data-recv value="${remaining}" style="width:100px"></td>
             <td><input type="number" step="0.001" data-dmg value="0" style="width:90px"></td>
-            <td>${money(l.unit_price)}</td></tr>`;
+            <td>${money(l.unit_price)}</td>
+            <td>${it.track_expiry ? `<input data-batch placeholder="باتش" style="width:80px" dir="ltr">
+                <input data-expiry type="date" style="width:130px">` : `<span class="muted">—</span>`}</td></tr>`;
         }).join("")}</tbody></table></div>
       <label class="field" style="margin-top:10px"><span>المدفوع للمورد الآن (اختياري)</span><input id="po-paid" type="number" step="0.01" value="0"></label>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-go>استلام وترحيل الفاتورة</button>`
   });
   m.foot.querySelector("[data-go]").onclick = async () => {
-    const payload = [...m.body.querySelectorAll("tr[data-line]")].map(tr => ({
-      po_item_id: tr.dataset.line,
-      received_qty: Number(tr.querySelector("[data-recv]").value || 0),
-      damaged_qty: Number(tr.querySelector("[data-dmg]").value || 0)
-    }));
+    const payload = [...m.body.querySelectorAll("tr[data-line]")].map(tr => {
+      const b = tr.querySelector("[data-batch]"), e = tr.querySelector("[data-expiry]");
+      return {
+        po_item_id: tr.dataset.line,
+        received_qty: Number(tr.querySelector("[data-recv]").value || 0),
+        damaged_qty: Number(tr.querySelector("[data-dmg]").value || 0),
+        batch_no: b ? (b.value || null) : null,
+        expiry_date: e ? (e.value || null) : null
+      };
+    });
     try {
       const r = await rpc("api_po_receive", { p: { po_id: poId, items: payload, paid: Number(m.body.querySelector("#po-paid").value || 0) } });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الاستلام");

@@ -14,6 +14,8 @@ const NAV = [
   { id: "stocktake", label: "الجرد", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
   { id: "documents", label: "المستندات", icon: "folder", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "lowstock", label: "النواقص وطلب الشراء", icon: "alert", roles: ["super_admin","store_manager","warehouse","cashier"] },
+  { id: "expiry", label: "الصلاحيات والباتشات", icon: "alert", roles: ["super_admin","store_manager","warehouse"] },
+  { id: "reorder", label: "اقتراح إعادة طلب", icon: "truck", roles: ["super_admin","store_manager","warehouse"] },
   { id: "transfers", label: "التحويلات والتسويات", icon: "chart", roles: ["super_admin","store_manager","warehouse"] },
   { id: "prices", label: "قوائم الأسعار", icon: "card", roles: ["super_admin","store_manager"] },
   { id: "warehouses", label: "المخازن", icon: "store", roles: ["super_admin","store_manager"] },
@@ -197,6 +199,8 @@ function route() {
   if (key === "lowstock") return renderLowStock(page);
   if (key === "prices") return renderPriceLists(page);
   if (key === "transfers") return renderTransfers(page);
+  if (key === "expiry") return renderExpiry(page);
+  if (key === "reorder") return renderReorder(page);
   if (key === "documents") return renderDocuments(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);

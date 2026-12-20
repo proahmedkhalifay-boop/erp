@@ -14,7 +14,7 @@ const S = {
 };
 
 const TABLES = ["warehouses", "categories", "units", "items", "item_units", "item_barcodes",
-  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items"];
+  "customers", "suppliers", "store_settings", "stores", "app_users", "plans", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches"];
 
 /* ---------- أدوات عامة ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -181,7 +181,7 @@ async function refreshTable(table) {
 }
 
 async function refreshAll(tables) {
-  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items"];
+  let list = tables || ["warehouses", "categories", "units", "items", "item_units", "item_barcodes", "customers", "suppliers", "store_settings", "item_stock", "screen_settings", "accounts", "price_lists", "item_prices", "purchase_orders", "purchase_order_items", "supplier_item_prices", "transfers", "transfer_items", "item_batches"];
   if (!tables && S.session && S.session.user.role === "super_admin") list = list.concat(["stores", "app_users", "plans"]);
   let ok = 0;
   for (const t of list) {

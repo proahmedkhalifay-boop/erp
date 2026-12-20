@@ -139,7 +139,8 @@ begin
     if v_good > 0 then
       v_payload_items := v_payload_items || jsonb_build_object(
         'item_id', v_poi.item_id, 'unit_id', v_poi.unit_id, 'qty', v_good,
-        'factor', coalesce(v_poi.factor, 1), 'unit_price', coalesce(v_poi.unit_price, 0));
+        'factor', coalesce(v_poi.factor, 1), 'unit_price', coalesce(v_poi.unit_price, 0),
+        'batch_no', v_line->>'batch_no', 'expiry_date', v_line->>'expiry_date');
       v_total := v_total + round(v_good * coalesce(v_poi.unit_price,0), 2);
       update public.purchase_order_items
          set received_qty = received_qty + v_good, damaged_qty = damaged_qty + v_damaged
