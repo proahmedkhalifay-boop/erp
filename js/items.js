@@ -9,6 +9,8 @@ function renderItems(mount) {
         <div class="spacer"></div>
         <div class="toolbar">
           <div class="search"><input id="q" placeholder="بحث بالاسم أو الكود أو الباركود…"></div>
+          <button class="btn btn-ghost btn-sm" id="items-export">تصدير Excel</button>
+          <button class="btn btn-ghost btn-sm" id="items-import">استيراد</button>
           <button class="btn btn-ghost btn-sm" id="scale-test">${ic("barcode")} اختبار باركود الميزان</button>
           <button class="btn btn-primary btn-sm" id="add">${ic("plus")} صنف جديد</button>
         </div>
@@ -68,6 +70,8 @@ function renderItems(mount) {
 
   mount.querySelector("#q").oninput = e => draw(e.target.value);
   mount.querySelector("#add").onclick = () => openItem(null, () => route());
+  mount.querySelector("#items-export").onclick = () => itemExportExcel();
+  mount.querySelector("#items-import").onclick = () => itemImport(() => renderItems(mount));
   mount.querySelector("#scale-test").onclick = scaleTest;
   draw("");
 }
