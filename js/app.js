@@ -36,6 +36,7 @@ const NAV = [
   { id: "audit", label: "سجل التعديلات", icon: "folder", roles: ["super_admin","store_manager"] },
   { id: "settings", label: "الإعدادات", icon: "settings", roles: ["super_admin", "store_manager"] },
   { id: "admin-stores", label: "المحلات", icon: "buildings", roles: ["super_admin"] },
+  { id: "admin-overview", label: "تقرير مجمّع", icon: "chart", roles: ["super_admin"] },
   { id: "admin-plans", label: "الباقات", icon: "card", roles: ["super_admin"] }
 ];
 
@@ -211,6 +212,7 @@ function route() {
   if (key === "documents") return renderDocuments(page);
   if (key === "admin-stores") return renderAdminStores(page);
   if (key === "admin-plans") return renderAdminPlans(page);
+  if (key === "admin-overview") return renderAdminOverview(page);
   renderDashboard(page);
 }
 

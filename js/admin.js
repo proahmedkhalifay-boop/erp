@@ -295,3 +295,48 @@ function openUserPerms(u, after) {
     } catch (e) { toast(e.message, "err"); }
   };
 }
+
+/* تقرير مجمّع لكل المحلات — للأدمن الأعلى */
+async function renderAdminOverview(mount) {
+  const stores = cacheGet("stores") || [];
+  const today = new Date().toISOString().slice(0, 10);
+  mount.innerHTML = `<div class="panel">
+      <div class="panel-head"><h3>تقرير مجمّع — كل المحلات</h3><div class="spacer"></div>
+        <label class="field" style="margin:0"><span>من</span><input id="ov-from" type="date" value="${today.slice(0, 8)}01"></label>
+        <label class="field" style="margin:0"><span>إلى</span><input id="ov-to" type="date" value="${today}"></label>
+        <button class="btn btn-primary btn-sm" id="ov-run">تشغيل</button></div>
+      <div class="panel-body" style="padding:16px">
+        <div id="ov-body"><p class="muted">اختار الفترة وشغّل</p></div>
+      </div></div>`;
+  mount.querySelector("#ov-run").onclick = async () => {
+    const from = mount.querySelector("#ov-from").value, to = mount.querySelector("#ov-to").value;
+    const box = mount.querySelector("#ov-body");
+    box.innerHTML = `<p class="muted">بيحسب…</p>`;
+    const rows = [];
+    for (const s of stores) {
+      try {
+        const sales = await rest("sales", { filters: "store_id=eq." + s.id + "&status=eq.posted&sale_date=gte." + from + "&sale_date=lte." + to, limit: 2000 });
+        const purch = await rest("purchases", { filters: "store_id=eq." + s.id + "&status=neq.void&purchase_date=gte." + from + "&purchase_date=lte." + to, limit: 2000 });
+        const due = (sales || []).reduce((a, x) => a + Number(x.due || 0), 0);
+        rows.push({
+          name: s.name, code: s.code,
+          invoices: (sales || []).length,
+          sales: (sales || []).reduce((a, x) => a + Number(x.total || 0), 0),
+          purchases: (purch || []).reduce((a, x) => a + Number(x.total || 0), 0),
+          due: Math.round(due * 100) / 100
+        });
+      } catch (e) { rows.push({ name: s.name, code: s.code, invoices: 0, sales: 0, purchases: 0, due: 0, err: true }); }
+    }
+    const tot = rows.reduce((a, r) => ({ invoices: a.invoices + r.invoices, sales: a.sales + r.sales, purchases: a.purchases + r.purchases, due: a.due + r.due }),
+      { invoices: 0, sales: 0, purchases: 0, due: 0 });
+    box.innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>المحل</th><th>الكود</th><th>فواتير</th><th>مبيعات</th><th>مشتريات</th><th>آجل مستحق</th><th>الفرق</th></tr></thead>
+        <tbody>${rows.map(r => `<tr>
+          <td>${esc(r.name)}</td><td dir="ltr">${esc(r.code)}</td><td>${num(r.invoices, 0)}</td>
+          <td>${money(r.sales)}</td><td>${money(r.purchases)}</td><td>${money(r.due)}</td>
+          <td>${money(Math.round((r.sales - r.purchases) * 100) / 100)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><th>الإجمالي</th><th></th><th>${num(tot.invoices, 0)}</th><th>${money(tot.sales)}</th>
+          <th>${money(tot.purchases)}</th><th>${money(tot.due)}</th><th>${money(Math.round((tot.sales - tot.purchases) * 100) / 100)}</th></tr></tfoot>
+      </table></div>`;
+  };
+}
