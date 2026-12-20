@@ -166,6 +166,7 @@ td.wrap{white-space:normal;min-width:200px}
   .cards{grid-template-columns:1fr 1fr}
   .toolbar{flex-wrap:wrap;gap:6px}
   .panel-head{flex-wrap:wrap;gap:8px}
+  .panel-head select,.toolbar select{min-width:130px}
 }
 
 /* ===== الكاشير ===== */
