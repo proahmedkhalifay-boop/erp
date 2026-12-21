@@ -1329,6 +1329,10 @@ function initGlobalSearch() {
 /* PWA — تسجيل service worker للأوفلاين */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => { /* تجاهل */ });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+      reg.update().catch(() => {});
+      // فحص دوري لملف الـSW نفسه (كل ساعة) — عشان أي تعديل يوصل من غير ما المستخدم يعمل حاجة
+      setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    }).catch(() => { /* تجاهل */ });
   });
 }
