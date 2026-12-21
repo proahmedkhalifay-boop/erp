@@ -53,6 +53,27 @@ function detectDelim(text) {
   }
   return Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || ",";
 }
+// CSV نضيف: UTF-8 بعلامة BOM، سطر نهاية CRLF، وتنصيص الحقول اللي فيها فاصلة أو سطر جديد
+function csvCell(v) {
+  const t = String(v == null ? "" : v);
+  return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function itemCsvText() {
+  const rows = itemExportRows();
+  const all = [ITEM_IO_COLS].concat(rows);
+  return "\ufeff" + all.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+function itemExportCsv() {
+  const rows = itemExportRows();
+  if (!rows.length) { toast("مفيش أصناف للتصدير", "warn"); return; }
+  const blob = new Blob([itemCsvText()], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "items-" + today() + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("تم تنزيل ملف CSV");
+}
+
 function parseCsv(text, delim) {
   const D = delim || ",";
   const rows = [];

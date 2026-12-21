@@ -72,7 +72,18 @@ function renderItems(mount) {
 
   mount.querySelector("#q").oninput = e => draw(e.target.value);
   mount.querySelector("#add").onclick = () => openItem(null, () => route());
-  mount.querySelector("#items-export").onclick = () => itemExportExcel();
+  mount.querySelector("#items-export").onclick = () => {
+    // اختيار الصيغة: إكسل أو CSV
+    const m = modal({
+      title: "تصدير الأصناف",
+      body: `<p class="muted">اختار الصيغة اللي تحب تنزّل بيها الأصناف.</p>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button>
+               <button class="btn btn-ghost" id="exp-csv">CSV (.csv)</button>
+               <button class="btn btn-primary" id="exp-xls">Excel (.xls)</button>`
+    });
+    m.foot.querySelector("#exp-xls").onclick = () => { m.close(); itemExportExcel(); };
+    m.foot.querySelector("#exp-csv").onclick = () => { m.close(); itemExportCsv(); };
+  };
   mount.querySelector("#items-import").onclick = () => itemImport(() => renderItems(mount));
   mount.querySelector("#scale-test").onclick = scaleTest;
   draw("");
