@@ -19,11 +19,11 @@ async function renderAccounts(mount) {
 
   let accounts = [];
   const drawCards = (rows) => {
-    mount.querySelector("#acc-cards").innerHTML = rows.map(a => `<div class="card stat">
+    qset(mount, "#acc-cards", rows.map(a => `<div class="card stat">
         <span class="label">${esc(a.name)}</span>
         <span class="value">${money(a.balance)}</span>
         <span class="hint">${ACC_KIND[a.kind] || a.kind} · ${ACC_MODE[a.mode] || a.mode}</span></div>`).join("")
-      || `<div class="card stat"><span class="label">مفيش حسابات</span><span class="value">—</span></div>`;
+      || `<div class="card stat"><span class="label">مفيش حسابات</span><span class="value">—</span></div>`);
   };
 
   const load = async () => {
@@ -34,7 +34,7 @@ async function renderAccounts(mount) {
       const vs = await rest("vouchers", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 30 });
       const custs = cacheGet("customers"), sups = cacheGet("suppliers"), emps = cacheGet("employees") || [];
       const accName = id => { const a = accounts.find(x => x.id === id); return a ? a.name : "—"; };
-      mount.querySelector("#v-list").innerHTML = vs.map(v => {
+      qset(mount, "#v-list", vs.map(v => {
         const party = v.party_type === "customer" ? (custs.find(c => c.id === v.party_id) || {}).name
           : v.party_type === "supplier" ? (sups.find(s => s.id === v.party_id) || {}).name : null;
         return `<tr>
@@ -46,10 +46,10 @@ async function renderAccounts(mount) {
           <td>${ACC_MODE[v.mode] || v.mode}</td>
           <td>${esc(fmtDT(v.voucher_date))}</td>
           <td class="wrap">${esc(v.note || "—")}</td></tr>`;
-      }).join("") || `<tr><td colspan="8"><div class="empty">مفيش سندات لسه</div></td></tr>`;
+      }).join("") || `<tr><td colspan="8"><div class="empty">مفيش سندات لسه</div></td></tr>`);
       mount.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => printVoucherDoc(b.dataset.pv));
     } catch (e) {
-      mount.querySelector("#v-list").innerHTML = `<tr><td colspan="8"><div class="empty">${esc(errMsg(e, "محتاج نت"))}</div></td></tr>`;
+      qset(mount, "#v-list", `<tr><td colspan="8"><div class="empty">${esc(errMsg(e, "محتاج نت"))}</div></td></tr>`);
     }
   };
 

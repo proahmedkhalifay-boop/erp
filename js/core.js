@@ -66,6 +66,13 @@ function toast(msg, kind) {
   setTimeout(() => t.remove(), 3100);
 }
 
+// كتابة HTML بأمان: لو الشاشة اتقفلت قبل ما البيانات توصل، منرميش خطأ
+function qset(root, sel, html) {
+  const el = root && root.querySelector ? root.querySelector(sel) : null;
+  if (el) el.innerHTML = html;
+  return el;
+}
+
 function modal({ title, body, footer, wide }) {
   const back = document.createElement("div");
   back.className = "modal-back";

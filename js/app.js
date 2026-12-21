@@ -53,13 +53,110 @@ const NAV = [
   { id: "admin-plans", label: "الباقات", icon: "card", roles: ["super_admin"] }
 ];
 
+
+/* ---------- سياق المحل للأدمن الأعلى ---------- */
+function isSuperAdmin() {
+  return !!(S.session && S.session.user && S.session.user.role === "super_admin");
+}
+
+function renderAdminStoreBar() {
+  const bar = document.getElementById("admin-store-bar");
+  const sel = document.getElementById("admin-store-picker");
+  const addBtn = document.getElementById("admin-store-new");
+  if (!bar || !sel) return;
+  if (!isSuperAdmin()) { bar.style.display = "none"; bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  bar.style.display = "inline-flex";
+  const stores = cacheGet("stores") || [];
+  const cur = storeId();
+  if (!stores.length) {
+    sel.innerHTML = `<option value="">مفيش محلات</option>`;
+    sel.disabled = true;
+    if (addBtn) { addBtn.classList.remove("hidden"); addBtn.style.display = ""; }
+  } else {
+    sel.disabled = false;
+    sel.innerHTML = `<option value="">— بدون محل —</option>` +
+      stores.map(st => `<option value="${esc(st.id)}" ${st.id === cur ? "selected" : ""}>${esc(st.name)} (${esc(st.code)})</option>`).join("");
+    if (addBtn) { addBtn.classList.add("hidden"); addBtn.style.display = "none"; }
+  }
+  if (addBtn && !addBtn._wired) {
+    addBtn._wired = true;
+    addBtn.onclick = () => { location.hash = "#/admin-stores"; };
+  }
+  if (!sel._wired) {
+    sel._wired = true;
+    sel.onchange = async () => {
+      const id = sel.value || null;
+      const r = await adminSwitchStore(id);
+      if (!r) { renderAdminStoreBar(); return; }
+      toast(id ? "المحل الحالي: " + (r.store ? r.store.name : "—") : "بدون محل");
+      await refreshAll().catch(() => {});
+      renderAdminStoreBar();
+      route();
+    };
+  }
+}
+
+async function adminSwitchStore(storeId) {
+  try {
+    const r = await rpc("api_admin_switch_store", { p_store: storeId || null });
+    if (!r || !r.ok) { toast((r && r.message) || "تعذر تحديد المحل", "err"); return null; }
+    S.session.store = r.store || null;
+    S.session.warehouses = r.warehouses || [];
+    LS.set("sm.admin_store", storeId || null);
+    S.warehouseId = (r.warehouses && r.warehouses[0]) ? r.warehouses[0].id : null;
+    try { cacheSet("warehouses", r.warehouses || []); } catch (e) {}
+    LS.set("sm.session", S.session);
+    applyStoreHeader();
+    const wp = document.getElementById("wh-pill");
+    if (wp) wp.textContent = "المخزن: " + (warehouseName() || "—");
+    return r;
+  } catch (e) { toast(errMsg(e, "تعذر تحديد المحل"), "err"); return null; }
+}
+
+function applyStoreHeader() {
+  const st = S.session && S.session.store;
+  const nameEl = document.getElementById("side-store-name");
+  const codeEl = document.getElementById("side-store-code");
+  if (nameEl) nameEl.textContent = st ? st.name : (isSuperAdmin() ? "لوحة الأدمن" : "—");
+  if (codeEl) codeEl.textContent = st ? "كود: " + st.code : (isSuperAdmin() ? "أحمد — الأدمن الأعلى" : "");
+  const whPill = document.getElementById("wh-pill");
+  if (whPill) whPill.style.display = st ? "" : "none";
+}
+
+/* صفحة اختيار محل — بدل الرسالة الفاضية */
+function renderStorePicker(page, key) {
+  const stores = cacheGet("stores") || [];
+  if (!stores.length) {
+    page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
+      <h3 style="margin-bottom:8px">مفيش أي محل على النظام لسه</h3>
+      <p class="muted">الشاشة دي بتقرأ بيانات محل. اعمل محل جديد الأول وبعدها اختاره من شريط «المحل» فوق.</p>
+      <button class="btn btn-primary" id="pick-new-store" style="margin-top:12px">إنشاء محل جديد</button></div></div>`;
+    const b = page.querySelector("#pick-new-store");
+    if (b) b.onclick = () => { location.hash = "#/admin-stores"; };
+    return;
+  }
+  page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:32px;text-align:center">
+    <h3 style="margin-bottom:8px">اختار المحل اللي تشتغل عليه</h3>
+    <p class="muted" style="margin-bottom:16px">الشاشة دي بتفتح على بيانات محل واحد. اختار من القائمة، والاختيار بيتحفظ وكل الشاشات تتبعه.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">
+      ${stores.map(st => `<button class="btn btn-primary" data-pick="${esc(st.id)}">${esc(st.name)} — ${esc(st.code)}</button>`).join("")}
+    </div></div></div>`;
+  page.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => {
+    const r = await adminSwitchStore(b.dataset.pick);
+    if (!r) return;
+    await refreshAll().catch(() => {});
+    renderAdminStoreBar();
+    route();
+  });
+}
+
 async function bootApp() {
   if (!S.session) return;
   const me = S.session.user;
   $("#login-screen").classList.add("hidden");
   $("#app").classList.remove("hidden");
-  $("#side-store-name").textContent = S.session.store ? S.session.store.name : "لوحة الأدمن";
-  $("#side-store-code").textContent = S.session.store ? "كود: " + S.session.store.code : "أحمد — الأدمن الأعلى";
+  applyStoreHeader();
   $("#user-name").textContent = me.full_name;
   $("#user-role").textContent = ROLE_LABELS[me.role] || me.role;
   $("#user-avatar").textContent = (me.full_name || "أ").trim().charAt(0);
@@ -88,6 +185,11 @@ async function bootApp() {
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
   // إعدادات الطباعة والمحل بنجيبها بدري عشان أول طباعة بعد الدخول تطلع صح
+  // الأدمن الأعلى: نرجّع آخر محل اختاره (على الجلسة في السيرفر كمان) قبل تحميل أي بيانات
+  if (isSuperAdmin()) {
+    const savedStore = LS.get("sm.admin_store", null);
+    if (savedStore) { adminSwitchStore(savedStore).catch(() => {}); }
+  }
   refreshAll(["screen_settings", "store_settings"]).then(() => { try { printApply(); } catch (e) {} }).catch(() => {});
   // لو التحميل جرى قبل ما جلسة الدخول تبقى جاهزة، بنعيد المحاولة لحد ما بيانات المحل وإعدادات الطباعة توصل
   const ensureStoreData = (tries) => {
@@ -108,6 +210,7 @@ async function bootApp() {
   if (location.hash && !(adminNoStore && location.hash === "#/dashboard")) route();
   else location.hash = adminNoStore ? "#/admin-stores" : "#/dashboard";
   refreshAll().then(() => {
+    renderAdminStoreBar();
     $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
     applyTheme();
     route();
@@ -219,10 +322,11 @@ function route() {
   // شاشات المحل محتاجة محل متحدد — من غيره رسالة واضحة بدل أخطاء uuid
   const NO_STORE_OK = ["dashboard", "admin-stores", "admin-store", "admin-plans", "admin-overview"];
   if (!storeId() && !NO_STORE_OK.includes(key)) {
+    if (isSuperAdmin()) { renderStorePicker(page, key); return; }
     page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
       <h3 style="margin-bottom:8px">مفيش محل متحدد في الجلسة</h3>
       <p class="muted">الجلسة دي مش مربوطة بمحل، فالشاشات اللي بتقرأ بيانات المحل مش هتشتغل.
-      خروج وادخل تاني بكود المحل واسم المستخدم، أو من شاشة «المحلات» لو أنت الأدمن الأعلى.</p>
+      خروج وادخل تاني بكود المحل واسم المستخدم.</p>
       <button class="btn btn-primary" id="nostore-out" style="margin-top:12px">خروج وإعادة دخول</button></div></div>`;
     const b = page.querySelector("#nostore-out");
     if (b) b.onclick = () => logout();
@@ -1009,9 +1113,11 @@ function applyBranding() {
   const name = isOwner ? (CFG.APP_NAME || "El yaqeen ERP system") : (st.display_name || (S.session.store ? S.session.store.name : ""));
   document.title = isOwner ? name : (name + " — " + (CFG.APP_NAME || "El yaqeen ERP system"));
   const sn = document.getElementById("side-store-name");
-  if (sn) sn.textContent = name;
+  // الأدمن الأعلى وهو مختار محل: الشريط الجانبي يقول اسم المحل مش اسم البراند
+  const adminStore = isOwner && isSuperAdmin() && S.session.store;
+  if (sn) sn.textContent = adminStore ? S.session.store.name : name;
   const sc = document.getElementById("side-store-code");
-  if (sc && isOwner) sc.textContent = "نسخة المالك";
+  if (sc && isOwner) sc.textContent = adminStore ? "كود: " + S.session.store.code + " — نسخة المالك" : "نسخة المالك";
   const mark = document.getElementById("brand-mark-sm");
   if (mark && st.logo_url) mark.innerHTML = `<img src="${esc(st.logo_url)}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`;
 }

@@ -13,14 +13,14 @@ async function renderStocktake(mount) {
     try {
       const rows = await rest("stocktakes", { filters: "store_id=eq." + storeId(), order: "created_at.desc", limit: 15 });
       const whs = cacheGet("warehouses");
-      mount.querySelector("#st-list").innerHTML = rows.map(r => {
+      qset(mount, "#st-list", rows.map(r => {
         const w = whs.find(x => x.id === r.warehouse_id);
         return `<tr><td>${esc(r.take_date)}</td><td>${esc(w ? w.name : "—")}</td>
           <td>${r.status === "approved" ? '<span class="badge badge-green">معتمد</span>' : '<span class="badge badge-amber">مسودة</span>'}</td>
           <td>${money(r.diff_value || 0)}</td><td><button class="btn btn-ghost btn-sm" data-open="${esc(r.id)}">فتح</button></td></tr>`;
-      }).join("") || `<tr><td colspan="5"><div class="empty">مفيش جرد لسه</div></td></tr>`;
+      }).join("") || `<tr><td colspan="5"><div class="empty">مفيش جرد لسه</div></td></tr>`);
       mount.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStocktake(b.dataset.open, loadList));
-    } catch (e) { mount.querySelector("#st-list").innerHTML = `<tr><td colspan="5"><div class="empty">${esc(errMsg(e,"محتاج نت"))}</div></td></tr>`; }
+    } catch (e) { qset(mount, "#st-list", `<tr><td colspan="5"><div class="empty">${esc(errMsg(e,"محتاج نت"))}</div></td></tr>`); }
   };
   await loadList();
 }
