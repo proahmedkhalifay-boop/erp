@@ -1137,28 +1137,43 @@ function renderSettings(mount) {
   };
 
   const drawDanger = () => {
-    const actions = [
-      { mode: "sales", title: "تصفير عمليات البيع والشراء", desc: "يمسح فواتير البيع والمشتريات والمرتجعات، ويشيل تأثيرها من المخزون والخزينة. الأصناف والعملاء والموردين بيفضلوا.", btn: "تصفير البيع والشراء" },
-      { mode: "items", title: "تصفير المخازن والأصناف", desc: "يمسح كل الأصناف بباركوداتها ووحداتها وكمياتها وجردها. الفواتير المرتبطة بتتمسح معاها.", btn: "تصفير الأصناف" },
-      { mode: "qty", title: "تصفير الكميات", desc: "يرجّع كل أرصدة المخزون صفر ويمسح حركات المخزون. الأصناف وفواتيرها بتفضل زي ما هي.", btn: "تصفير الكميات" },
-      { mode: "money", title: "تصفير الحركات والحسابات", desc: "يمسح حركات الخزينة والمصروفات، ويصفّر مديونيات العملاء والموردين (الفواتير بتفضل).", btn: "تصفير الحسابات" },
-      { mode: "everything", title: "تصفير كل حاجة", desc: "كل اللي فوق مع بعض: المبيعات والمشتريات والمرتجعات، الأصناف والكميات والجرد، العملاء والموردين وحساباتهم، الخزينة والمصروفات، حركات المخزون، والفترات المالية. المحل ومستخدمينه وإعداداته ومخازنه بتفضل موجودة.", btn: "تصفير كل حاجة" }
+    const SECTIONS = [
+      { key: "sales", title: "المبيعات", desc: "فواتير البيع ومرتجعاتها وأوامر البيع وعروض الأسعار والعروض الترويجية، ومعاها حركات المخزون الناتجة عنها.", btn: "تصفير المبيعات" },
+      { key: "purchases", title: "المشتريات", desc: "فواتير الشراء ومرتجعاتها وأوامر الشراء وأسعار أصناف الموردين، ومعاها حركات المخزون الناتجة عنها.", btn: "تصفير المشتريات" },
+      { key: "inventory", title: "المخزون", desc: "الأصناف والفئات والوحدات والباركودات وأرصدة المخزون والجرد والتحويلات والباتشات والأرقام التسلسلية والمحجوز. (المخازن نفسها بتتمسح في «تصفير كل حاجة» بس.)", btn: "تصفير المخزون" },
+      { key: "parties", title: "العملاء والموردين", desc: "كل العملاء والموردين وتنبيهات الائتمان. لازم تكون صفّرت المبيعات والمشتريات الأول (السيرفر بيرفض لو فيه فواتير مرتبطة).", btn: "تصفير العملاء والموردين" },
+      { key: "finance", title: "المالية", desc: "حركات الخزينة والسندات والشيكات والقيود المحاسبية ومراكز التكلفة وقوائم الأسعار وحسابات الخزينة والمصروفات المتكررة والأصول وإهلاكها.", btn: "تصفير المالية" },
+      { key: "operations", title: "التشغيل", desc: "الورديات والمرفقات والمحجوز، مع إغلاق الفترات وفتح فترة جديدة وتصفير عدادات أرقام الفواتير.", btn: "تصفير التشغيل" },
+      { key: "hr", title: "الموظفين والمرتبات", desc: "الموظفين والحضور والمرتبات. (حسابات الدخول والصلاحيات مش بتتأثر.)", btn: "تصفير الموظفين" },
+      { key: "everything", title: "تصفير كل حاجة", desc: "كل اللي فوق مع بعض بترتيب آمن على السيرفر، وكمان المخازن، مع فتح فترة جديدة. المستخدمين وإعدادات المحل واللوجو وسجل العمليات مش بيتأثروا.", btn: "تصفير كل حاجة", danger: true }
     ];
-    body.innerHTML = `<div class="alert alert-red">العمليات دي مالهاش رجعة، ومحتاجة تأكيد كتابة. المحل نفسه ومستخدمينه وإعداداته مش بيتأثروا.</div>` +
-      actions.map(a => `<div class="panel"><div class="panel-head"><h3>${esc(a.title)}</h3><div class="spacer"></div>
-        <button class="btn btn-danger btn-sm" data-danger="${a.mode}">${esc(a.btn)}</button></div>
-        <div class="panel-body" style="padding:16px"><p class="muted">${esc(a.desc)}</p></div></div>`).join("");
+    const last = window.__lastReset;
+    body.innerHTML = `<div class="alert alert-red"><b>العمليات دي مالهاش رجعة.</b> قبل أي تصفير السيرفر بيعمل <b>نسخة احتياطية كاملة</b> ويحفظها في «النسخ الاحتياطي» — لو النسخة فشلت، التصفير بيترفض. ولازم تكتب كلمة <b>«تصفير»</b> بنفسك. كل عملية بتتسجل في سجل العمليات (مين عملها وامتى).</div>
+      ${last ? `<div class="alert alert-green">آخر تصفير: <b>${esc(last.scope)}</b> — اتمسح ${num(last.rows || 0)} صف. النسخة الاحتياطية: <b dir="ltr">${esc((last.backup_id || "").slice(0, 8))}</b> (موجودة في تاب «النسخ الاحتياطي»).</div>` : ""}` +
+      SECTIONS.map(a => `<div class="panel"><div class="panel-head"><h3>${esc(a.title)}</h3><div class="spacer"></div>
+        <button class="btn ${a.danger ? "btn-danger" : "btn-ghost"} btn-sm" data-danger="${a.key}">${esc(a.btn)}</button></div>
+        <div class="panel-body" style="padding:16px"><p class="muted" style="margin:0">${esc(a.desc)}</p></div></div>`).join("");
+
     body.querySelectorAll("[data-danger]").forEach(b => b.onclick = async () => {
-      const mode = b.dataset.danger;
-      const ok = await typedConfirm("تصفير", "هيتم تنفيذ: " + b.textContent.trim() + " على المحل المختار. الإجراء نهائي.", "تنفيذ");
+      const scope = b.dataset.danger;
+      const sec = SECTIONS.find(x => x.key === scope);
+      const ok = await typedConfirm("تصفير",
+        "هيتم تنفيذ: " + sec.btn + " على المحل المختار.\n" + sec.desc + "\n\nهتتعمل نسخة احتياطية تلقائيًا الأول، وبعد كده الحذف نهائي.",
+        "تنفيذ التصفير");
       if (!ok) return;
+      b.disabled = true; const old = b.textContent; b.textContent = "بيتنفذ…";
       try {
-        const r = await rpc("api_admin_reset_store", { p_store: storeKey, p_mode: mode });
+        const r = await rpc("api_store_reset", { p_scope: scope, p_word: "تصفير", p_store: storeKey || null });
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التنفيذ");
-        await refreshAll(["items", "item_stock", "item_barcodes", "item_units", "customers", "suppliers", "sales", "purchases", "periods", "screen_settings", "warehouses", "units", "categories", "store_settings"]);
-        toast("تم التنفيذ ✅");
-        route();
-      } catch (e) { toast(e.message, "err"); }
+        window.__lastReset = { scope: sec.title, rows: r.rows, backup_id: r.backup_id };
+        await refreshAll(["items", "item_stock", "item_barcodes", "item_units", "customers", "suppliers", "sales", "purchases",
+          "periods", "screen_settings", "warehouses", "units", "categories", "store_settings", "stock_moves", "shifts", "cash_movements"]);
+        toast("تم التصفير ✅ — نسخة احتياطية محفوظة");
+        drawDanger();
+      } catch (e) {
+        toast(errMsg(e, "تعذر التنفيذ"), "err");
+        b.disabled = false; b.textContent = old;
+      }
     });
   };
 
