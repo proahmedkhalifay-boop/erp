@@ -252,7 +252,22 @@ async function bootApp() {
   $("#logout").onclick = logout;
   const pinBtn = $("#pin-switch");
   if (pinBtn) pinBtn.onclick = openPinSwitch;
-  trainSet(trainOn());   // وضع التدريب بقى يتدار من «إعدادات المالك»
+  // زرار وضع التدريب في الهيدر — للمالك الأعلى بس، وبيتفعّل/يتقفل من هنا ومن إعدادات المالك
+  const trBtn = document.getElementById("train-toggle");
+  if (trBtn) {
+    trBtn.classList.toggle("hidden", !isSuperAdmin());
+    trBtn.style.display = isSuperAdmin() ? "" : "none";
+    trainSet(trainOn());
+    trBtn.onclick = async () => {
+      const on = !trainOn();
+      trainSet(on);
+      toast(on ? "وضع التدريب اتفعّل — بيانات وهمية في الذاكرة بس" : "وضع التدريب اتقفل", on ? "warn" : "");
+      await refreshAll().catch(() => {});
+      route();
+    };
+  } else {
+    trainSet(trainOn());
+  }
   $("#menu-toggle").innerHTML = ic("menu", 20);
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;

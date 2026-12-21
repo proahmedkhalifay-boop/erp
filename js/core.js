@@ -317,6 +317,7 @@ function trainSet(on) {
     btn.classList.toggle("badge-amber", !!on);
     btn.textContent = on ? "وضع التدريب: مفعّل" : "وضع التدريب";
   }
+
 }
 
 /* مطلوب محل عشان التنفيذ — نافذة واحدة بس */

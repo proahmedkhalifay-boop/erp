@@ -220,6 +220,7 @@ td.wrap{white-space:normal;min-width:200px}
 body.print-measure #print-area .receipt{display:block}
 @media(max-width:900px){.pos-wrap{grid-template-columns:1fr}.pos-cart{position:static}}
 
+@media print{#train-badge{display:none!important}}
 @media print{
   body.printing-area *{visibility:hidden}
   body.printing-area #print-area,body.printing-area #print-area *{visibility:visible}
