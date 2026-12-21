@@ -908,7 +908,7 @@ function renderSettings(mount) {
           <thead><tr><th>التاريخ</th><th>النوع</th><th>الحجم</th><th></th></tr></thead>
           <tbody>${rows.map(b => `<tr>
             <td>${fmtDT(b.created_at)}</td>
-            <td>${b.kind === "auto" ? '<span class="badge badge-green">تلقائية</span>' : '<span class="badge badge-gray">يدوية</span>'}</td>
+            <td>${b.kind === "auto" ? '<span class="badge badge-green">تلقائية</span>' : (b.kind === "pre_reset" ? '<span class="badge badge-amber">قبل تصفير</span>' : '<span class="badge badge-gray">يدوية</span>')}</td>
             <td>${num((b.size_bytes || 0) / 1024, 0)} ك.ب</td>
             <td><button class="btn btn-ghost btn-sm" data-bkdl="${esc(b.id)}">تنزيل</button></td></tr>`).join("")}</tbody></table></div>`
           : `<div class="empty">مفيش نسخ محفوظة على السيرفر — اضغط «نسخة احتياطية الآن»</div>`;
@@ -1218,8 +1218,32 @@ function renderSettings(mount) {
     body.querySelector("#dz-none").onclick = () => { boxes().forEach(b => b.checked = false); sync(); };
     sync();
 
+    /* تحذيرات الاتساق قبل التأكيد النهائي */
+    const askWarnings = (warns) => new Promise(resolve => {
+      const hasError = warns.some(w => w.level === "error");
+      const m = modal({
+        title: hasError ? "التحديد مش هينفع بالشكل ده" : "تحذير قبل التصفير",
+        body: `<p class="muted" style="margin:0 0 8px">${hasError ? "فيه تعارض لازم يتصلح الأول:" : "الأرقام مش هتتطابق بعد التصفير ده:"}</p>
+          <ul style="margin:0;padding-inline-start:18px;line-height:1.9">
+            ${warns.map(w => `<li>${w.level === "error" ? "⛔ " : (w.level === "warn" ? "⚠️ " : "ℹ️ ")}${esc(w.message)}</li>`).join("")}
+          </ul>`,
+        footer: `<button class="btn btn-ghost" data-no>رجوع</button>
+          <button class="btn ${hasError ? "btn-danger" : "btn-primary"}" data-go>${hasError ? "تنفيذ رغم التعارض" : "كمّل"}</button>`
+      });
+      m.foot.querySelector("[data-no]").onclick = () => { m.close(); resolve(false); };
+      m.foot.querySelector("[data-go]").onclick = () => { m.close(); resolve(true); };
+    });
+
     const run = async (scopes, label) => {
       if (!scopes.length) { toast("اختار بند واحد على الأقل", "warn"); return; }
+      // فحص الاتساق الأول
+      try {
+        const c = await rpc("api_store_reset_check", { p_scopes: scopes, p_store: storeKey || null });
+        if (c && c.ok && Array.isArray(c.warnings) && c.warnings.length) {
+          const go = await askWarnings(c.warnings);
+          if (!go) return;
+        }
+      } catch (e) { /* لو الفحص نفسه فشل، نكمّل بالتأكيد العادي */ }
       const ok = await typedConfirm("تصفير",
         "هيتم تصفير: " + label + "\nعلى المحل المختار.\n\nهتتعمل نسخة احتياطية تلقائيًا الأول، وبعد كده الحذف نهائي.",
         "تنفيذ التصفير");
