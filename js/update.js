@@ -17,20 +17,48 @@ function updateBuildLabel() {
   if (el) el.textContent = "نسخة " + (UPD.boot || "—");
 }
 
-/* فيه شغل مش محفوظ على الشاشة؟ */
+/* فيه شغل مش محفوظ على الشاشة؟ (بيتحسب من الحالة الحالية كل مرة، مش مرة واحدة) */
 function hasUnsavedWork() {
   try {
-    if (typeof CART !== "undefined" && CART && Array.isArray(CART.lines) && CART.lines.length) return "سلة الكاشير فيها أصناف";
-    if (typeof INV !== "undefined" && INV && Array.isArray(INV.lines) && INV.lines.length) return "فاتورة مفتوحة فيها أصناف";
-    const editForm = document.querySelector("#inv-save") && document.querySelector("#inv-lines tr");
-    if (editForm) return "فاتورة مفتوحة فيها أصناف";
+    // وضع التدريب: البيانات وهمية في الذاكرة — مفيش حاجة تتفقد
+    if (typeof trainOn === "function" && trainOn()) return null;
+    const cartLines = (typeof CART !== "undefined" && CART && Array.isArray(CART.lines)) ? CART.lines.length : 0;
+    if (cartLines > 0) return "سلة الكاشير فيها أصناف";
+    const invLines = (typeof INV !== "undefined" && INV && Array.isArray(INV.lines)) ? INV.lines.length : 0;
+    if (invLines > 0) return "فاتورة مفتوحة فيها أصناف";
+    // احتياطي: صفوف جدول الفاتورة اللي عليها صنف فعلًا (مش صف العناوين)
+    const rows = document.querySelectorAll("#inv-lines tr[data-row], #inv-lines tr[data-item-id]");
+    if (rows.length > 0) return "فاتورة مفتوحة فيها أصناف";
   } catch (e) {}
   return null;
+}
+
+/* إعادة حساب حارس التحديث مع أي تغيير في الشغل — مش وقت الفحص بس */
+let _updPoll = null;
+function refreshUpdGuard() {
+  if (!UPD.bar) return;
+  const now = hasUnsavedWork();
+  if (now === UPD._blocked) return;   // مفيش تغيير → منعيدش الرسم
+  UPD._blocked = now;
+  paintUpdateBar();
+}
+function startUpdGuardWatch() {
+  if (_updPoll) return;
+  _updPoll = setInterval(() => {
+    if (!UPD.bar) { clearInterval(_updPoll); _updPoll = null; return; }
+    refreshUpdGuard();
+  }, 1000);
+  document.addEventListener("click", () => setTimeout(refreshUpdGuard, 120), true);
+  document.addEventListener("input", () => setTimeout(refreshUpdGuard, 120), true);
+  document.addEventListener("change", () => setTimeout(refreshUpdGuard, 120), true);
+  document.addEventListener("keyup", () => setTimeout(refreshUpdGuard, 120), true);
 }
 
 function hideUpdateBar() {
   if (UPD.bar && UPD.bar.parentNode) UPD.bar.parentNode.removeChild(UPD.bar);
   UPD.bar = null;
+  UPD._blocked = undefined;
+  if (_updPoll) { clearInterval(_updPoll); _updPoll = null; }
 }
 
 function showUpdateBar(build) {
@@ -43,7 +71,9 @@ function showUpdateBar(build) {
     "box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13px;flex-wrap:wrap";
   document.body.appendChild(bar);
   UPD.bar = bar;
+  UPD._blocked = undefined;
   paintUpdateBar();
+  startUpdGuardWatch();
 }
 
 function paintUpdateBar() {
