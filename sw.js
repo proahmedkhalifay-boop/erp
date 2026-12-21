@@ -19,6 +19,8 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // API: شبكة فقط
+  // ملف النسخة لازم يتقرأ من الشبكة دايمًا — لو اتخزن في الكاش مش هنعرف نكتشف التحديث
+  if (url.pathname.endsWith("version.json")) { e.respondWith(fetch(e.request).catch(() => new Response("{}", { headers: { "content-type": "application/json" } }))); return; }
   e.respondWith(
     fetch(e.request).then(res => {
       // نخزن بس الردود الناجحة — كانت بتخزن 404/500 فوق النسخة الشغالة

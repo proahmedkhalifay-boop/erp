@@ -50,13 +50,93 @@ const NAV = [
   { id: "settings", label: "الإعدادات", icon: "settings", roles: ["super_admin", "store_manager"] },
   { id: "admin-stores", label: "المحلات", icon: "buildings", roles: ["super_admin"] },
   { id: "admin-overview", label: "تقرير مجمّع", icon: "chart", roles: ["super_admin"] },
-  { id: "admin-plans", label: "الباقات", icon: "card", roles: ["super_admin"] }
+  { id: "admin-plans", label: "الباقات", icon: "card", roles: ["super_admin"] },
+  { id: "owner-settings", label: "إعدادات المالك", icon: "settings", roles: ["super_admin"] }
 ];
 
 
 /* ---------- سياق المحل للأدمن الأعلى ---------- */
 function isSuperAdmin() {
   return !!(S.session && S.session.user && S.session.user.role === "super_admin");
+}
+
+/* ===== إعدادات المالك (أدمن أعلى فقط) ===== */
+async function renderOwnerSettings(page) {
+  if (!isSuperAdmin()) {
+    page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
+      <h3>غير مسموح</h3><p class="muted">الشاشة دي للمالك الأعلى بس.</p></div></div>`;
+    return;
+  }
+  let st = {};
+  try { const r = await rpc("api_owner_settings_get", {}); if (r && r.ok) st = r.settings || {}; } catch (e) { toast(errMsg(e, "تعذر تحميل الإعدادات"), "err"); }
+  const notifyOn = st.update_notify !== false;
+  const mins = Number(st.update_interval_min || 7);
+  page.innerHTML = `<div class="panel">
+    <div class="panel-head"><h3>${ic("settings")} إعدادات المالك</h3><div class="spacer"></div>
+      <span class="badge badge-gray">نسخة ${esc((typeof CFG !== "undefined" && CFG.APP_BUILD) || "—")}</span></div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel" style="margin:0"><div class="panel-body">
+        <h4 style="margin:0 0 6px">وضع التدريب</h4>
+        <p class="muted" style="margin:0 0 10px">بيانات وهمية في الذاكرة بس للشرح — مش بتتكتب في قاعدة البيانات.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ${trainOn() ? "btn-primary" : "btn-ghost"}" id="os-train">${trainOn() ? "وضع التدريب: مفعّل — اقفله" : "تشغيل وضع التدريب"}</button>
+          <button class="btn btn-ghost" id="os-train-reset" ${trainOn() ? "" : "disabled style=opacity:.5"}>تصفير بيانات التدريب</button>
+        </div>
+      </div></div>
+      <div class="panel" style="margin:0"><div class="panel-body">
+        <h4 style="margin:0 0 6px">نسخة البرنامج</h4>
+        <p class="muted" style="margin:0 0 10px">النسخة الحالية: <b id="os-build">${esc((typeof CFG !== "undefined" && CFG.APP_BUILD) || "—")}</b></p>
+        <button class="btn btn-ghost" id="os-check">تحقق من وجود تحديث</button>
+        <span class="muted" id="os-check-out" style="margin-inline-start:8px"></span>
+      </div></div>
+      <div class="panel" style="margin:0"><div class="panel-body">
+        <h4 style="margin:0 0 6px">إشعار التحديث</h4>
+        <label class="field" style="max-width:320px"><span>إشعار التحديث</span>
+          <select id="os-notify">
+            <option value="1" ${notifyOn ? "selected" : ""}>مفعّل</option>
+            <option value="0" ${notifyOn ? "" : "selected"}>موقوف</option>
+          </select></label>
+        <label class="field" style="max-width:320px;margin-top:8px"><span>مدة الفحص (بالدقايق)</span>
+          <input id="os-mins" type="number" min="1" max="120" value="${mins}"></label>
+        <div style="margin-top:10px"><button class="btn btn-primary" id="os-save">حفظ إعدادات الإشعار</button></div>
+      </div></div>
+    </div></div>`;
+
+  page.querySelector("#os-train").onclick = async () => {
+    const on = !trainOn();
+    trainSet(on);
+    toast(on ? "وضع التدريب اتفعّل" : "وضع التدريب اتقفل", on ? "warn" : "");
+    await refreshAll().catch(() => {});
+    renderOwnerSettings(page);
+  };
+  page.querySelector("#os-train-reset").onclick = async () => {
+    if (!trainOn()) { toast("وضع التدريب مش مفعّل", "warn"); return; }
+    if (!(await confirmBox("هيتمسح كل اللي عملته في التدريب — البيانات الوهمية ترجع لحالتها الأولى. تأكيد؟", "تصفير التدريب"))) return;
+    try { if (typeof CART !== "undefined" && CART) { CART.lines = []; CART.discount = 0; CART.addition = 0; CART.customerId = null; } } catch (e) {}
+    try { if (typeof INV !== "undefined" && INV) { INV.lines = []; INV.discountValue = 0; INV.additionValue = 0; INV.saleId = null; INV.refDocId = null; INV.refNo = null; INV.maxByItem = null; INV.customerId = null; INV.supplierId = null; } } catch (e) {}
+    Object.keys(S.cache || {}).forEach(k => { try { cacheSet(k, trainRows(k)); } catch (e) {} });
+    await refreshAll().catch(() => {});
+    toast("تم تصفير وضع التدريب ✅");
+    renderOwnerSettings(page);
+  };
+  page.querySelector("#os-check").onclick = async () => {
+    const out = page.querySelector("#os-check-out");
+    if (out) out.textContent = "بيفحص…";
+    await checkUpdate(true);
+    if (out) out.textContent = UPD.bar ? "فيه تحديث جديد — ظهرلك الإشعار تحت" : "أنت على آخر نسخة ✅";
+  };
+  page.querySelector("#os-save").onclick = async () => {
+    const payload = {
+      update_notify: page.querySelector("#os-notify").value === "1",
+      update_interval_min: Math.max(1, Math.min(120, Number(page.querySelector("#os-mins").value || 7)))
+    };
+    try {
+      const r = await rpc("api_owner_settings_save", { p: payload });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الحفظ");
+      applyUpdateSettings(payload);
+      toast("تم حفظ إعدادات الإشعار ✅");
+    } catch (e) { toast(errMsg(e, "تعذر الحفظ"), "err"); }
+  };
 }
 
 function renderAdminStoreBar() {
@@ -172,20 +252,7 @@ async function bootApp() {
   $("#logout").onclick = logout;
   const pinBtn = $("#pin-switch");
   if (pinBtn) pinBtn.onclick = openPinSwitch;
-  // وضع التدريب للأدمن الأعلى
-  const trBtn = document.getElementById("train-toggle");
-  if (trBtn) {
-    trBtn.classList.toggle("hidden", !isSuperAdmin());
-    trBtn.style.display = isSuperAdmin() ? "" : "none";
-    trainSet(trainOn());
-    trBtn.onclick = async () => {
-      const on = !trainOn();
-      trainSet(on);
-      toast(on ? "وضع التدريب اتفعّل — بيانات وهمية في الذاكرة بس" : "وضع التدريب اتقفل", on ? "warn" : "");
-      await refreshAll().catch(() => {});
-      route();
-    };
-  }
+  trainSet(trainOn());   // وضع التدريب بقى يتدار من «إعدادات المالك»
   $("#menu-toggle").innerHTML = ic("menu", 20);
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;
@@ -413,6 +480,7 @@ function route() {
   if (key === "salesdocs") return renderSalesDocs(page);
   if (key === "availability") return renderAvailability(page);
   if (key === "return-sale") return renderInvoiceScreen(page, "return_sale");
+  if (key === "owner-settings") return renderOwnerSettings(page);
   if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
   if (key === "stocktake") return renderStocktake(page);
   if (key === "cash") return renderCash(page);

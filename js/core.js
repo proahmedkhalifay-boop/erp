@@ -126,14 +126,17 @@ function timeoutSignal(ms) {
   try { const c = new AbortController(); setTimeout(() => c.abort(), ms || 15000); return c.signal; } catch (e) { return undefined; }
 }
 
+/* دوال بتشتغل حتى في وضع التدريب (إعدادات المالك مش بيانات محل) */
+const TRAIN_RPCS = new Set(["api_owner_settings_get", "api_owner_settings_save"]);
+
 async function rpc(fn, args) {
   if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
   // وضع التدريب أولا: الشاشات تفتح للشرح من غير ما نطلب محل
-  if (trainOn()) {
+  if (trainOn() && !TRAIN_RPCS.has(fn)) {
     const err = new Error("وضع التدريب — البيانات وهمية ومش بتتحفظ");
     err.kind = "training"; throw err;
   }
-  if (_isSuper() && !storeId() && !ADMIN_RPCS.test(fn)) {
+  if (_isSuper() && !storeId() && !ADMIN_RPCS.test(fn) && !TRAIN_RPCS.has(fn)) {
     openStorePrompt("العملية دي محتاجة محل متحدد.");
     const err = new Error("اختار محل الأول من شريط المحل فوق");
     err.kind = "need_store"; throw err;
@@ -441,6 +444,7 @@ function opLabel(f) {
 }
 
 async function flushOutbox() {
+  if (trainOn()) return;   // وضع التدريب: مفيش أي عملية تطلع للسيرفر
   if (!apiReady() || !token() || S.syncing) return;
   const q = outbox();
   if (!q.length) { renderOutboxBadge(); return; }
