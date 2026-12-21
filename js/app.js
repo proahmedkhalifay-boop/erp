@@ -1137,44 +1137,115 @@ function renderSettings(mount) {
   };
 
   const drawDanger = () => {
-    const SECTIONS = [
-      { key: "sales", title: "المبيعات", desc: "فواتير البيع ومرتجعاتها وأوامر البيع وعروض الأسعار والعروض الترويجية، ومعاها حركات المخزون الناتجة عنها.", btn: "تصفير المبيعات" },
-      { key: "purchases", title: "المشتريات", desc: "فواتير الشراء ومرتجعاتها وأوامر الشراء وأسعار أصناف الموردين، ومعاها حركات المخزون الناتجة عنها.", btn: "تصفير المشتريات" },
-      { key: "inventory", title: "المخزون", desc: "الأصناف والفئات والوحدات والباركودات وأرصدة المخزون والجرد والتحويلات والباتشات والأرقام التسلسلية والمحجوز. (المخازن نفسها بتتمسح في «تصفير كل حاجة» بس.)", btn: "تصفير المخزون" },
-      { key: "parties", title: "العملاء والموردين", desc: "كل العملاء والموردين وتنبيهات الائتمان. لازم تكون صفّرت المبيعات والمشتريات الأول (السيرفر بيرفض لو فيه فواتير مرتبطة).", btn: "تصفير العملاء والموردين" },
-      { key: "finance", title: "المالية", desc: "حركات الخزينة والسندات والشيكات والقيود المحاسبية ومراكز التكلفة وقوائم الأسعار وحسابات الخزينة والمصروفات المتكررة والأصول وإهلاكها.", btn: "تصفير المالية" },
-      { key: "operations", title: "التشغيل", desc: "الورديات والمرفقات والمحجوز، مع إغلاق الفترات وفتح فترة جديدة وتصفير عدادات أرقام الفواتير.", btn: "تصفير التشغيل" },
-      { key: "hr", title: "الموظفين والمرتبات", desc: "الموظفين والحضور والمرتبات. (حسابات الدخول والصلاحيات مش بتتأثر.)", btn: "تصفير الموظفين" },
-      { key: "everything", title: "تصفير كل حاجة", desc: "كل اللي فوق مع بعض بترتيب آمن على السيرفر، وكمان المخازن، مع فتح فترة جديدة. المستخدمين وإعدادات المحل واللوجو وسجل العمليات مش بيتأثروا.", btn: "تصفير كل حاجة", danger: true }
+    const GROUPS = [
+      { key: "sales", title: "المبيعات", desc: "فواتير البيع ومرتجعاتها وأوامر البيع والعروض، ومعاها حركات المخزون الناتجة عنها." },
+      { key: "purchases", title: "المشتريات", desc: "فواتير الشراء ومرتجعاتها وأوامر الشراء وأسعار الموردين، ومعاها حركات المخزون الناتجة عنها." },
+      { key: "inventory", title: "المخزون", desc: "الأصناف والفئات والوحدات والباركودات والأرصدة والجرد والتحويلات والباتشات والمحجوز." },
+      { key: "parties", title: "العملاء والموردين", desc: "كل العملاء والموردين وتنبيهات الائتمان (لازم معاهم المبيعات والمشتريات لو فيه فواتير)." },
+      { key: "finance", title: "المالية", desc: "الخزينة والسندات والشيكات والقيود ومراكز التكلفة وقوائم الأسعار والمصروفات والأصول." },
+      { key: "operations", title: "التشغيل", desc: "الورديات والمرفقات والمحجوز، مع إغلاق الفترات وفتح فترة جديدة وتصفير العدادات." },
+      { key: "hr", title: "الموظفين والمرتبات", desc: "الموظفين والحضور والمرتبات." }
     ];
+    const DETAIL = [
+      { key: "d_items", title: "الأصناف", desc: "كل الأصناف بباركوداتها ووحداتها وأرصدتها وأسعارها." },
+      { key: "d_units", title: "الوحدات", desc: "وحدات القياس (قطعة/كيلو/لتر…)." },
+      { key: "d_categories", title: "الأقسام والفئات", desc: "تصنيفات الأصناف." },
+      { key: "d_warehouses", title: "المخازن", desc: "المخازن نفسها (لازم من غير أصناف أو حركات أو ورديات)." },
+      { key: "d_accounts", title: "الخزينة والحسابات النقدية", desc: "حسابات الخزينة النقدية." },
+      { key: "d_cash", title: "حركات الخزينة", desc: "حركات القبض والصرف على الخزينة." },
+      { key: "d_receipts", title: "سندات القبض", desc: "سندات القبض بس." },
+      { key: "d_payments", title: "سندات الصرف", desc: "سندات الصرف بس." },
+      { key: "d_journal", title: "القيود المحاسبية", desc: "القيود وبنودها (شجرة الحسابات بتفضل)." },
+      { key: "d_opening", title: "الأرصدة الافتتاحية", desc: "يصفّر الرصيد الافتتاحي للحسابات والعملاء والموردين." },
+      { key: "d_banks", title: "البنوك", desc: "الحسابات اللي نوعها بنك." }
+    ];
+    const GROUP_DETAILS = {
+      inventory: ["d_items", "d_units", "d_categories"],
+      finance: ["d_cash", "d_receipts", "d_payments", "d_journal", "d_accounts", "d_banks", "d_opening"]
+    };
+    const all = GROUPS.concat(DETAIL).map(x => x.key);
     const last = window.__lastReset;
     body.innerHTML = `<div class="alert alert-red"><b>العمليات دي مالهاش رجعة.</b> قبل أي تصفير السيرفر بيعمل <b>نسخة احتياطية كاملة</b> ويحفظها في «النسخ الاحتياطي» — لو النسخة فشلت، التصفير بيترفض. ولازم تكتب كلمة <b>«تصفير»</b> بنفسك. كل عملية بتتسجل في سجل العمليات (مين عملها وامتى).</div>
-      ${last ? `<div class="alert alert-green">آخر تصفير: <b>${esc(last.scope)}</b> — اتمسح ${num(last.rows || 0)} صف. النسخة الاحتياطية: <b dir="ltr">${esc((last.backup_id || "").slice(0, 8))}</b> (موجودة في تاب «النسخ الاحتياطي»).</div>` : ""}` +
-      SECTIONS.map(a => `<div class="panel"><div class="panel-head"><h3>${esc(a.title)}</h3><div class="spacer"></div>
-        <button class="btn ${a.danger ? "btn-danger" : "btn-ghost"} btn-sm" data-danger="${a.key}">${esc(a.btn)}</button></div>
-        <div class="panel-body" style="padding:16px"><p class="muted" style="margin:0">${esc(a.desc)}</p></div></div>`).join("");
+      ${last ? `<div class="alert alert-green">آخر تصفير: <b>${esc(last.scope)}</b> — اتمسح ${num(last.rows || 0)} صف. النسخة الاحتياطية: <b dir="ltr">${esc((last.backup_id || "").slice(0, 8))}</b> (موجودة في تاب «النسخ الاحتياطي»).</div>` : ""}
+      <div class="panel"><div class="panel-head"><h3>${ic("trash")} تصفير بنود مختارة</h3><div class="spacer"></div>
+        <span class="pill" id="dz-count">محدد: ٠ من ${num(all.length)}</span></div>
+        <div class="panel-body" style="padding:16px">
+          <div class="toolbar" style="margin-bottom:12px">
+            <button class="btn btn-ghost btn-sm" id="dz-all">تحديد الكل</button>
+            <button class="btn btn-ghost btn-sm" id="dz-none">إلغاء الكل</button>
+            <div class="spacer"></div>
+            <button class="btn btn-danger btn-sm" id="dz-run">تصفير المحدد</button>
+          </div>
+          <h4 style="margin:6px 0 8px;font-size:13px">بنود مجمّعة</h4>
+          <div class="grid2" style="gap:8px">
+            ${GROUPS.map(g => `<label class="panel" style="margin:0;cursor:pointer"><div class="panel-body" style="padding:10px 12px;display:flex;gap:10px;align-items:flex-start">
+              <input type="checkbox" data-dz="${g.key}" style="margin-top:3px;width:16px;height:16px;flex:0 0 auto">
+              <div><b>${esc(g.title)}</b><div class="muted" style="font-size:12px;margin-top:2px">${esc(g.desc)}</div></div></div></label>`).join("")}
+          </div>
+          <h4 style="margin:14px 0 8px;font-size:13px">بنود تفصيلية</h4>
+          <div class="grid2" style="gap:8px">
+            ${DETAIL.map(d => `<label class="panel" style="margin:0;cursor:pointer"><div class="panel-body" style="padding:10px 12px;display:flex;gap:10px;align-items:flex-start">
+              <input type="checkbox" data-dz="${d.key}" style="margin-top:3px;width:16px;height:16px;flex:0 0 auto">
+              <div><b>${esc(d.title)}</b><div class="muted" style="font-size:12px;margin-top:2px">${esc(d.desc)}</div></div></div></label>`).join("")}
+          </div>
+          <p class="muted" style="margin:12px 0 0;font-size:12px">ملاحظة: «التقارير» مش جدول في قاعدة البيانات — بتتحسب من الفواتير والحركات، فمفيش بند ليها (بتتأثر تلقائيًا لما تصفّر اللي تحتها).</p>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="muted" style="font-size:12px">مسح كل حاجة مرة واحدة (المستخدمين وإعدادات المحل واللوجو برّه التصفير):</span>
+            <button class="btn btn-danger btn-sm" id="dz-everything">تصفير كل حاجة</button>
+          </div>
+        </div></div>`;
 
-    body.querySelectorAll("[data-danger]").forEach(b => b.onclick = async () => {
-      const scope = b.dataset.danger;
-      const sec = SECTIONS.find(x => x.key === scope);
+    const boxes = () => Array.from(body.querySelectorAll("[data-dz]"));
+    const sync = () => {
+      const n = boxes().filter(b => b.checked).length;
+      const c = body.querySelector("#dz-count");
+      if (c) c.textContent = "محدد: " + num(n) + " من " + num(all.length);
+    };
+    boxes().forEach(b => b.onchange = () => {
+      const key = b.dataset.dz;
+      if (GROUP_DETAILS[key]) {
+        GROUP_DETAILS[key].forEach(k => { const el = body.querySelector('[data-dz="' + k + '"]'); if (el) el.checked = b.checked; });
+      }
+      Object.keys(GROUP_DETAILS).forEach(gk => {
+        if (GROUP_DETAILS[gk].indexOf(key) > -1) {
+          const gEl = body.querySelector('[data-dz="' + gk + '"]');
+          if (gEl) gEl.checked = GROUP_DETAILS[gk].every(k => { const e = body.querySelector('[data-dz="' + k + '"]'); return e && e.checked; });
+        }
+      });
+      sync();
+    });
+    body.querySelector("#dz-all").onclick = () => { boxes().forEach(b => b.checked = true); sync(); };
+    body.querySelector("#dz-none").onclick = () => { boxes().forEach(b => b.checked = false); sync(); };
+    sync();
+
+    const run = async (scopes, label) => {
+      if (!scopes.length) { toast("اختار بند واحد على الأقل", "warn"); return; }
       const ok = await typedConfirm("تصفير",
-        "هيتم تنفيذ: " + sec.btn + " على المحل المختار.\n" + sec.desc + "\n\nهتتعمل نسخة احتياطية تلقائيًا الأول، وبعد كده الحذف نهائي.",
+        "هيتم تصفير: " + label + "\nعلى المحل المختار.\n\nهتتعمل نسخة احتياطية تلقائيًا الأول، وبعد كده الحذف نهائي.",
         "تنفيذ التصفير");
       if (!ok) return;
-      b.disabled = true; const old = b.textContent; b.textContent = "بيتنفذ…";
+      const btn = body.querySelector("#dz-run");
+      if (btn) { btn.disabled = true; btn.textContent = "بيتنفذ…"; }
       try {
-        const r = await rpc("api_store_reset", { p_scope: scope, p_word: "تصفير", p_store: storeKey || null });
+        const r = await rpc("api_store_reset_many", { p_scopes: scopes, p_word: "تصفير", p_store: storeKey || null });
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر التنفيذ");
-        window.__lastReset = { scope: sec.title, rows: r.rows, backup_id: r.backup_id };
+        window.__lastReset = { scope: label, rows: r.rows, backup_id: r.backup_id };
         await refreshAll(["items", "item_stock", "item_barcodes", "item_units", "customers", "suppliers", "sales", "purchases",
           "periods", "screen_settings", "warehouses", "units", "categories", "store_settings", "stock_moves", "shifts", "cash_movements"]);
         toast("تم التصفير ✅ — نسخة احتياطية محفوظة");
         drawDanger();
       } catch (e) {
         toast(errMsg(e, "تعذر التنفيذ"), "err");
-        b.disabled = false; b.textContent = old;
+        if (btn) { btn.disabled = false; btn.textContent = "تصفير المحدد"; }
       }
-    });
+    };
+
+    body.querySelector("#dz-run").onclick = () => {
+      const keys = boxes().filter(b => b.checked).map(b => b.dataset.dz);
+      const titles = keys.map(k => (GROUPS.find(g => g.key === k) || DETAIL.find(d => d.key === k) || {}).title).filter(Boolean);
+      run(keys, titles.join(" + ") || "—");
+    };
+    body.querySelector("#dz-everything").onclick = () => run(["everything"], "كل حاجة");
   };
 
   const draw = tab => {
