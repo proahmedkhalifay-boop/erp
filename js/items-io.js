@@ -7,7 +7,8 @@ function itemExportRows() {
     const cat = cats.find(c => c.id === i.category_id);
     const bc = bcs.find(b => b.item_id === i.id);
     const qty = st.filter(s => s.item_id === i.id).reduce((a, s) => a + Number(s.qty || 0), 0);
-    return [i.name, i.code || "", bc ? bc.barcode : "", cat ? cat.name : "", (units[0] || {}).name || "",
+    const u = units.find(x => x.id === i.base_unit_id) || units[0] || {};
+    return [i.name, i.code || "", bc ? bc.barcode : "", cat ? cat.name : "", u.name || "",
       Number(i.purchase_price || 0), Number(i.sale_price || 0), Number(i.min_qty || 0), qty];
   });
 }
@@ -28,7 +29,32 @@ function itemExportExcel() {
   toast("تم تنزيل ملف الأصناف");
 }
 
-function parseCsv(text) {
+// أرقام عربية/فارسية → إنجليزية، وبعدين رقم آمن
+function arDigits(s) {
+  return String(s == null ? "" : s)
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/\u066B/g, ".").replace(/\u066C/g, "")
+    .replace(/\u060C/g, " ");
+}
+function arNum(v) {
+  const t = arDigits(v).replace(/[^\d.\-]/g, "").replace(/(?!^)-/g, "");
+  const n = Number(t);
+  return isFinite(n) ? n : 0;
+}
+// كشف الفاصل من أول سطر: فاصلة منقوطة (إكسل العربي) أو فاصلة أو تاب
+function detectDelim(text) {
+  const line = (text.split(/\r?\n/).find(l => l.trim()) || "");
+  const counts = { ";": 0, ",": 0, "\t": 0 };
+  let q = false;
+  for (const ch of line) {
+    if (ch === '"') q = !q;
+    else if (!q && counts[ch] !== undefined) counts[ch]++;
+  }
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || ",";
+}
+function parseCsv(text, delim) {
+  const D = delim || ",";
   const rows = [];
   let row = [], cur = "", q = false;
   for (let i = 0; i < text.length; i++) {
@@ -38,12 +64,25 @@ function parseCsv(text) {
       else if (ch === '"') q = false;
       else cur += ch;
     } else if (ch === '"') q = true;
-    else if (ch === ",") { row.push(cur); cur = ""; }
+    else if (ch === D) { row.push(cur); cur = ""; }
     else if (ch === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
     else if (ch !== "\r") cur += ch;
   }
   if (cur.length || row.length) { row.push(cur); rows.push(row); }
   return rows.filter(r => r.some(c => String(c).trim() !== ""));
+}
+// إكسل العربي بيصدّر غالبًا Windows-1256 مش UTF-8 — بنجرّب UTF-8 الأول ولو فشل نقرأ 1256
+async function readFileText(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let text = "", enc = "UTF-8";
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch (e) {
+    try { text = new TextDecoder("windows-1256").decode(buf); enc = "Windows-1256"; }
+    catch (e2) { text = new TextDecoder("utf-8").decode(buf); }
+  }
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  return { text, enc };
 }
 
 function parseHtmlTable(text) {
@@ -70,30 +109,38 @@ async function itemImport(after) {
   m.body.querySelector("#imp-file").onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    const text = await f.text();
-    const raw = /<table/i.test(text) ? parseHtmlTable(text) : parseCsv(text);
+    const { text, enc } = await readFileText(f);
+    const delim = /<table/i.test(text) ? "," : detectDelim(text);
+    const raw = /<table/i.test(text) ? parseHtmlTable(text) : parseCsv(text, delim);
     if (!raw.length) { out.innerHTML = `<div class="alert alert-red">الملف فاضي أو مش مقروء</div>`; go.disabled = true; return; }
     const header = raw[0].map(c => String(c).trim());
-    const start = header.some(h => /صنف|name/i.test(h)) ? 1 : 0;
-    parsed = raw.slice(start).map(r => ({
+    const start = header.some(h => /صنف|name|item/i.test(h)) ? 1 : 0;
+    parsed = raw.slice(start).map((r, idx) => ({
+      row_no: idx + start + 1,
       name: String(r[0] || "").trim(),
       code: String(r[1] || "").trim(),
-      barcode: String(r[2] || "").trim(),
+      barcode: arDigits(String(r[2] || "")).trim(),
       category: String(r[3] || "").trim(),
       unit: String(r[4] || "").trim(),
-      purchase_price: Number(String(r[5] || "0").replace(/[^\d.\-]/g, "")) || 0,
-      sale_price: Number(String(r[6] || "0").replace(/[^\d.\-]/g, "")) || 0,
-      min_qty: Number(String(r[7] || "0").replace(/[^\d.\-]/g, "")) || 0
+      purchase_price: arNum(r[5]),
+      sale_price: arNum(r[6]),
+      min_qty: arNum(r[7])
     })).filter(r => r.name);
-    out.innerHTML = `<div class="alert alert-green">اتقرأ ${parsed.length} صنف. أول ٣: ${parsed.slice(0, 3).map(p => esc(p.name)).join(" · ")}</div>`;
+    const delimName = delim === ";" ? "فاصلة منقوطة ;" : (delim === "\t" ? "تاب" : "فاصلة ,");
+    out.innerHTML = `<div class="alert alert-green">اتقرأ ${parsed.length} صنف — الترميز: ${enc} · الفاصل: ${delimName}${start ? " · فيه سطر عناوين" : ""}
+      <div class="muted" style="margin-top:6px">أول ٣: ${parsed.slice(0, 3).map(p => esc(p.name) + " (" + esc(String(p.sale_price)) + ")").join(" · ")}</div></div>`;
     go.disabled = parsed.length === 0;
   };
 
   go.onclick = async () => {
     go.disabled = true; go.textContent = "جارٍ الاستيراد…";
     const cats = cacheGet("categories").slice();
-    const units = cacheGet("units");
-    let added = 0, failed = 0;
+    const units = cacheGet("units").slice();
+    const items = cacheGet("items").slice();
+    const bcs = cacheGet("item_barcodes").slice();
+    let added = 0, updated = 0, failed = 0;
+    const fails = [];
+    const fail = (p, why) => { failed++; fails.push({ row: p.row_no, name: p.name, why }); };
     const ensureCat = async (name) => {
       if (!name) return null;
       const found = cats.find(c => (c.name || "").trim() === name);
@@ -104,25 +151,52 @@ async function itemImport(after) {
       } catch (e) { /* نتجاهل */ }
       return null;
     };
+    const unitByName = (name) => {
+      if (!name) return units[0] || null;
+      return units.find(u => (u.name || "").trim() === name || (u.symbol || "").trim() === name) || units[0] || null;
+    };
     for (const p of parsed) {
       try {
         const catId = await ensureCat(p.category);
+        // لو الصنف موجود بنفس الكود أو الباركود: تحديث بدل ما نكرره
+        let existing = p.code ? items.find(i => String(i.code || "").trim() === p.code) : null;
+        if (!existing && p.barcode) {
+          const bc = bcs.find(b => String(b.barcode || "").trim() === p.barcode);
+          if (bc) existing = items.find(i => i.id === bc.item_id) || null;
+        }
+        const u = unitByName(p.unit);
         const payload = {
           store_id: storeId(), name: p.name, code: p.code || null, category_id: catId,
+          base_unit_id: u ? u.id : null,
           purchase_price: p.purchase_price, sale_price: p.sale_price, min_qty: p.min_qty, active: true
         };
+        if (existing) payload.id = existing.id;
         const saved = await rpc("api_item_save", { p: payload });
         const item = saved && saved.ok ? saved.item : null;
-        if (!item) { failed++; continue; }
+        if (!item) { fail(p, (saved && (saved.message || saved.error)) || "السيرفر رفض الحفظ"); continue; }
+        if (existing) { Object.assign(existing, item); updated++; } else { items.push(item); added++; }
         if (p.barcode) {
-          try { await rest("item_barcodes", { method: "POST", body: { store_id: storeId(), item_id: item.id, barcode: p.barcode, unit_id: null } }); } catch (e) { /* باركود مكرر */ }
+          const has = bcs.some(b => b.item_id === item.id && String(b.barcode || "").trim() === p.barcode);
+          if (!has) {
+            try {
+              const made = await rest("item_barcodes", { method: "POST", body: { store_id: storeId(), item_id: item.id, barcode: p.barcode, unit_id: u ? u.id : null }, prefer: "return=representation" });
+              if (made && made[0]) bcs.push(made[0]);
+            } catch (e) { /* باركود مكرر على صنف تاني — منخليش ده يفشل الصنف */ }
+          }
         }
-        added++;
-      } catch (e) { failed++; }
+      } catch (e) { fail(p, e.message || "خطأ غير متوقع"); }
     }
     await refreshAll(["items", "item_barcodes", "categories", "item_stock"]);
-    m.close();
-    toast(`تم استيراد ${added} صنف${failed ? " — فشل " + failed : ""} ✅`, failed ? "warn" : "");
-    if (after) after(); else route();
+    const summary = `تم استيراد ${added} صنف${updated ? " · تحديث " + updated : ""}${failed ? " · فشل " + failed : ""}`;
+    if (!fails.length) { m.close(); toast(summary + " ✅", ""); if (after) after(); else route(); return; }
+    // تقرير الصفوف اللي فشلت — بالسبب، وينفع ينسخه
+    const rowsHtml = fails.map(f => `<tr><td>${f.row}</td><td>${esc(f.name)}</td><td>${esc(f.why)}</td></tr>`).join("");
+    out.innerHTML = `<div class="alert alert-amber">${summary}</div>
+      <div class="table-wrap" style="max-height:240px;overflow:auto"><table>
+        <thead><tr><th>صف</th><th>الصنف</th><th>السبب</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+      <p class="muted" style="margin-top:8px">الأصناف اللي نجحت اتحفظت خلاص. صلّح الصفوف دي في الملف واستوردها لوحدها.</p>`;
+    go.disabled = true; go.textContent = "استيراد";
+    toast(summary, "warn");
+    if (after) after();
   };
 }

@@ -1,10 +1,13 @@
 /* invoices.js — فاتورة مشتريات + مرتجع بيع/شراء (محرر أصناف مشترك) */
-const INV = { lines: [], kind: "purchase", supplierId: null, customerId: null, discount: 0, paid: 0, saleId: null, reason: "" };
+const INV = { lines: [], kind: "purchase", supplierId: null, customerId: null, discount: 0, paid: 0, saleId: null, reason: "",
+  // ربط المرتجع بالفاتورة الأصلية: الحد المتبقي لكل صنف (بالوحدة الأساسية)
+  refNo: null, refDocId: null, maxByItem: null };
 
 function invClear(kind) {
   INV.lines = []; INV.discount = 0; INV.paid = 0; INV.saleId = null; INV.reason = ""; INV.kind = kind;
   INV.discountType = "amount"; INV.discountValue = 0; INV.additionType = "amount"; INV.additionValue = 0;
   INV.fromDoc = null; INV.fromDocNo = null; INV.warehouseId = null;
+  INV.refNo = null; INV.refDocId = null; INV.maxByItem = null;
 }
 
 function invTotals() {
@@ -146,6 +149,52 @@ function renderInvoiceScreen(mount, kind) {
     if (isPurchase || kind === "return_purchase") INV.supplierId = e.target.value || null;
     else INV.customerId = e.target.value || null;
   };
+  // ===== ربط المرتجع بالفاتورة الأصلية (بيع/شراء) =====
+  const refEl = mount.querySelector("#inv-ref");
+  if (refEl && isReturn) {
+    const loadRef = async () => {
+      const raw = refEl.value.trim();
+      if (!raw) { INV.refNo = null; INV.refDocId = null; INV.maxByItem = null; return; }
+      const isSaleRef = kind === "return_sale";
+      const tbl = isSaleRef ? "sales" : "purchases";
+      const lineTbl = isSaleRef ? "sale_items" : "purchase_items";
+      const refTbl = isSaleRef ? "sale_id" : "purchase_id";
+      try {
+        const found = await rest(tbl, { filters: "store_id=eq." + storeId() + "&invoice_no=eq." + encodeURIComponent(raw), limit: 1 });
+        const doc = (found || [])[0];
+        if (!doc) { toast("مفيش فاتورة بالرقم ده — اتأكد من الرقم", "err"); return; }
+        const lines = await rest(lineTbl, { filters: refTbl + "=eq." + doc.id, limit: 500 });
+        const rets = await rest("returns", { filters: "store_id=eq." + storeId() + "&" + refTbl + "=eq." + doc.id, limit: 200 });
+        let retLines = [];
+        if ((rets || []).length) {
+          const ids = rets.map(r => r.id).join(",");
+          retLines = await rest("return_items", { filters: "return_id=in.(" + ids + ")", limit: 1000 });
+        }
+        const returned = {};
+        (retLines || []).forEach(r => { returned[r.item_id] = (returned[r.item_id] || 0) + Number(r.base_qty || 0); });
+        const maxBy = {}, newLines = [];
+        (lines || []).forEach(li => {
+          const sold = Number(li.base_qty || li.qty || 0);
+          const left = Math.round((sold - (returned[li.item_id] || 0)) * 1000) / 1000;
+          if (left <= 0) return;
+          maxBy[li.item_id] = (maxBy[li.item_id] || 0) + left;
+          const item = cacheGet("items").find(i => i.id === li.item_id) || {};
+          newLines.push({ item_id: li.item_id, name: item.name || "—", unit_id: li.unit_id,
+            factor: Number(li.factor || 1), qty: left / Number(li.factor || 1), unit_price: Number(li.unit_price || 0),
+            maxBase: left });
+        });
+        if (!newLines.length) { toast("كل أصناف الفاتورة دي اترجعت خلاص", "warn"); return; }
+        INV.refNo = doc.invoice_no; INV.refDocId = doc.id; INV.maxByItem = maxBy;
+        if (isSaleRef && doc.customer_id) INV.customerId = doc.customer_id;
+        INV.lines = newLines;
+        drawInv();
+        toast("اتحمّلت " + newLines.length + " صنف من الفاتورة " + doc.invoice_no);
+      } catch (e) { toast(errMsg(e, "تعذر جلب الفاتورة"), "err"); }
+    };
+    refEl.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); loadRef(); } };
+    refEl.onblur = () => { if (refEl.value.trim() && refEl.value.trim() !== INV.refNo) loadRef(); };
+  }
+
   const dType = mount.querySelector("#inv-discount-type"), aType = mount.querySelector("#inv-add-type");
   dType.value = INV.discountType || "amount";
   aType.value = INV.additionType || "amount";
@@ -191,6 +240,7 @@ function renderInvoiceScreen(mount, kind) {
         r = await rpc("api_post_purchase", { p: payload });
       } else {
         payload.kind = kind === "return_sale" ? "sale" : "purchase";
+        if (INV.refDocId) { if (kind === "return_sale") payload.sale_id = INV.refDocId; else payload.purchase_id = INV.refDocId; }
         payload.party_id = kind === "return_sale" ? INV.customerId : INV.supplierId;
         payload.reason = payload.notes;
         r = await rpc("api_post_return", { p: payload });
@@ -271,7 +321,7 @@ function drawInv() {
           ${us.map(u => `<option value="${esc(u.id)}" ${u.unit_id === l.unit_id ? "selected" : ""}>${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""}</option>`).join("")}
         </select>`;
       })()}</div></td>
-      <td data-label="الكمية"><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"></td>
+      <td data-label="الكمية"><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"${l.maxBase ? ` max="${Math.round((l.maxBase / Number(l.factor || 1)) * 1000) / 1000}"` : ""}>${l.maxBase ? `<div class="muted" style="font-size:10px">المتبقي ${Math.round((l.maxBase / Number(l.factor || 1)) * 1000) / 1000}</div>` : ""}</td>
       <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" class="${lowPrice ? "price-low" : ""}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}></td>
       <td data-label="خصم"><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
       ${INV.kind === "sale" ? "" : `<td data-label="زيادة"><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
@@ -312,7 +362,17 @@ function drawInv() {
   });
   tb.querySelectorAll("[data-q]").forEach(inp => {
     inp.oninput = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); paint(); };
-    inp.onchange = () => { INV.lines[+inp.dataset.q].qty = Number(inp.value || 0); drawInv(); };
+    inp.onchange = () => {
+      const l = INV.lines[+inp.dataset.q];
+      let q = Number(inp.value || 0);
+      // سقف الكمية المتبقية من الفاتورة الأصلية
+      if (l && l.maxBase) {
+        const cap = Math.round((l.maxBase / Number(l.factor || 1)) * 1000) / 1000;
+        if (q > cap) { q = cap; toast("الكمية أكبر من المتبقي في الفاتورة — اتظبطت على " + cap, "warn"); }
+      }
+      if (l) l.qty = q;
+      drawInv();
+    };
   });
   tb.querySelectorAll("[data-p]").forEach(inp => {
     inp.oninput = () => { INV.lines[+inp.dataset.p].unit_price = Number(inp.value || 0); paint(); };
