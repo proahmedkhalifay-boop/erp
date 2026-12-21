@@ -785,7 +785,11 @@ function printReceipt(sale) {
       <div class="row-between"><span>خصم</span><b>${money(sale.discount || 0)}</b></div>
       <div class="row-between total"><span>الإجمالي</span><b>${money(sale.total || 0)}</b></div>
     </div>`;
-  printDoc("receipt", html, { title: "فاتورة بيع", invoice_no: sale.invoice_no || "", total: sale.total || 0 });
+  // الدرج بيفتح لو الفاتورة فيها كاش
+  const cashPaid = Array.isArray(sale.payments)
+    ? sale.payments.filter(x => x && x.method === "cash").reduce((a, x) => a + Number(x.amount || 0), 0)
+    : (sale.payment_method === "cash" || sale.payment_method === "mixed" ? Number(sale.paid || 0) : 0);
+  printDoc("receipt", html, { title: "فاتورة بيع", invoice_no: sale.invoice_no || "", total: sale.total || 0, cash: cashPaid > 0 });
 }
 
 /* حاسبة سريعة جوه الكاشير */

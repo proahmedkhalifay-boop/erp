@@ -233,6 +233,8 @@ function printDoc(part, bodyHtml, data) {
   printStyleEl().textContent = printPageCss(part, cfg, pageH);
   document.body.classList.add("printing-area");
   box.innerHTML = new Array(copies).fill(one).join("");
+  // طباعة صامتة على طابعة الإيصالات لو متوصلة (بدل ديالوج المتصفح)
+  if (typeof epTrySilent === "function" && epTrySilent(part, one, { drawer: !!data && data.cash === true })) return;
   try { window.addEventListener("afterprint", printExit, { once: true }); } catch (e) {}
   window.print();
   // احتياطي لو afterprint مش مدعوم (بعض متصفحات الموبايل)
@@ -468,6 +470,7 @@ function renderPrintTab(body, storeKey) {
   const cfg = printCfg(storeKey);
   const lock = editable ? "" : "disabled";
   body.innerHTML = `
+    ${printSilentCard(editable)}
     <div class="alert alert-green">الإعدادات دي بتتحفظ <b>لكل محل لوحده</b> وبتتطبق على الطباعة الحقيقية (مقاس الورق، الهوامش، الخط، اللوجو، التذييل، الـQR، عدد النسخ). جرّب بـ«طباعة تجريبية» قبل ما تطبع فواتير حقيقية.</div>
     ${[["receipt", "الإيصالات (حراري ٥٨/٨٠ مم)"], ["doc", "المستندات والتقارير (A4/A5/A3)"], ["label", "ملصقات الباركود"]].map(([part, title]) => `
       <div class="panel" data-part="${part}">
@@ -480,6 +483,7 @@ function renderPrintTab(body, storeKey) {
         </div>
       </div>`).join("")}`;
   if (!editable) body.querySelectorAll("[data-part] input,[data-part] select,[data-save]").forEach(e => { e.disabled = true; });
+  wireSilentCard(body, editable);
   body.querySelectorAll('[data-p="logo_url"]').forEach(el => { if (editable) wireImageField(el, { maxDim: 600, clearLabel: "شيل اللوجو" }); });
   body.querySelectorAll("[data-part] select,[data-part] input").forEach(el => {
     if (el.hasAttribute("disabled")) return;
@@ -502,6 +506,82 @@ function renderPrintTab(body, storeKey) {
       toast("تم حفظ إعدادات الطباعة ✅");
     } catch (e) { toast(e.message, "err"); }
   });
+}
+
+function wireSilentCard(body, editable) {
+  const q = (id) => body.querySelector(id);
+  const save = () => epSave({
+    enabled: q("#ep-enabled") && q("#ep-enabled").value === "true",
+    mode: q("#ep-mode") ? q("#ep-mode").value : "usb",
+    width_mm: Number(q("#ep-width") ? q("#ep-width").value : 80),
+    drawer: q("#ep-drawer") ? q("#ep-drawer").value === "true" : true,
+    silent_receipt: q("#ep-silent") ? q("#ep-silent").value === "true" : true
+  });
+  ["#ep-enabled", "#ep-mode", "#ep-width", "#ep-drawer", "#ep-silent"].forEach(sel => {
+    const el = q(sel);
+    if (el && editable) el.onchange = () => { save(); toast("اتحفظت إعدادات الطابعة ✅"); };
+  });
+  const conn = q("#ep-connect");
+  if (conn) conn.onclick = async () => {
+    try { conn.disabled = true; await epConnect(); toast("الطابعة اتوصلت ✅"); renderPrintTab(body, (S.session.store || {}).id); }
+    catch (e) { toast("تعذر توصيل الطابعة: " + (e.message || ""), "err"); conn.disabled = false; }
+  };
+  const t = q("#ep-test");
+  if (t) t.onclick = async () => {
+    try { await epTest(); toast("اتبعثت ورقة تجريبية 🖨️"); }
+    catch (e) { toast("الطباعة المباشرة مش شغالة: " + (e.message || "") + " — هنطبع بالديالوج", "warn"); try { printTest("receipt"); } catch (x) {} }
+  };
+  const k = q("#ep-kick");
+  if (k) k.onclick = async () => {
+    try { await epKickDrawer(); toast("اتفتح الدرج 💵"); }
+    catch (e) { toast("تعذر فتح الدرج: " + (e.message || ""), "err"); }
+  };
+}
+
+/* كارت الطباعة المباشرة (بدون ديالوج) + درج النقود */
+function printSilentCard(editable) {
+  const c = epCfg();
+  const st = epStatus();
+  const sup = epSupported();
+  return `<div class="panel" id="silent-print-card">
+    <div class="panel-head"><h3>${ic("printer")} طابعة الإيصالات — طباعة مباشرة (بدون ديالوج)</h3><div class="spacer"></div>
+      <span class="badge ${st.ok ? "badge-green" : "badge-amber"}">${esc(st.text)}</span></div>
+    <div class="panel-body" style="padding:16px">
+      ${sup ? "" : `<div class="alert alert-amber">المتصفح ده مش بيدعم الطباعة المباشرة. استخدم <b>كروم على ويندوز</b> (USB) — الطباعة العادية شغالة عادي.</div>`}
+      <div class="grid3">
+        <label class="field"><span>تشغيل الطباعة المباشرة</span>
+          <select id="ep-enabled" ${editable ? "" : "disabled"}>
+            <option value="true" ${c.enabled ? "selected" : ""}>مفعّلة</option>
+            <option value="false" ${c.enabled ? "" : "selected"}>موقوفة (نستخدم ديالوج الطباعة)</option></select></label>
+        <label class="field"><span>طريقة التوصيل</span>
+          <select id="ep-mode" ${editable ? "" : "disabled"}>
+            <option value="usb" ${c.mode === "usb" ? "selected" : ""}>USB (WebUSB)</option>
+            <option value="serial" ${c.mode === "serial" ? "selected" : ""}>منفذ Serial / COM</option></select></label>
+        <label class="field"><span>عرض ورق الإيصال</span>
+          <select id="ep-width" ${editable ? "" : "disabled"}>
+            <option value="80" ${Number(c.width_mm) === 80 ? "selected" : ""}>80 مم</option>
+            <option value="58" ${Number(c.width_mm) === 58 ? "selected" : ""}>58 مم</option></select></label>
+        <label class="field"><span>فتح درج النقود مع الدفع الكاش</span>
+          <select id="ep-drawer" ${editable ? "" : "disabled"}>
+            <option value="true" ${c.drawer ? "selected" : ""}>مفعّل</option>
+            <option value="false" ${c.drawer ? "" : "selected"}>موقوف</option></select></label>
+        <label class="field"><span>الإيصالات صامتة</span>
+          <select id="ep-silent" ${editable ? "" : "disabled"}>
+            <option value="true" ${c.silent_receipt ? "selected" : ""}>مفعّلة</option>
+            <option value="false" ${c.silent_receipt ? "" : "selected"}>موقوفة</option></select></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn btn-primary btn-sm" id="ep-connect" ${sup && editable ? "" : "disabled"}>توصيل الطابعة</button>
+        <button class="btn btn-ghost btn-sm" id="ep-test" ${editable ? "" : "disabled"}>طباعة تجريبية (ورقة + درج)</button>
+        <button class="btn btn-ghost btn-sm" id="ep-kick" ${editable ? "" : "disabled"}>فتح الدرج</button>
+      </div>
+      <div class="alert alert-amber" style="margin-top:12px">
+        الطباعة المباشرة بتشتغل على <b>كروم/إيدج على ويندوز</b> مع طابعة إيصالات USB بتفهم ESC/POS.
+        أول مرة بتختار الطابعة من نافذة المتصفح مرة واحدة وبعدها بيفتكرها. لو الطابعة شبكة (Wi-Fi/LAN) أو مش متوصلة،
+        البرنامج بيرجع تلقائيًا لديالوج الطباعة العادي — مفيش فاتورة بتضيع.
+      </div>
+    </div>
+  </div>`;
 }
 
 function printLabelOpts(p, lock) {
