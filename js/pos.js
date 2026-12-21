@@ -966,10 +966,7 @@ async function closeShiftDialog() {
         <div class="row-between"><span>إجمالي الفرق</span><b id="sh-diff-t">0.00</b></div>
       </div>
       ${sum.local ? `<div class="alert alert-amber" style="margin-top:10px">الملخص محسوب على الجهاز (أوفلاين)${sum.queued_sales ? ` — فيه ${num(sum.queued_sales, 0)} فاتورة لسه بتتزامن` : ""}. هيتطابق مع السيرفر لما النت يرجع.</div>` : ""}
-      <label class="field" style="margin-top:12px"><span>الكاش المعدود فعليًا</span>
-        <input id="sh-counted" type="number" step="0.01" value="${sum.expected_cash}"></label>
-      <div class="row-between"><span>الفرق</span><b id="sh-diff">0.00</b></div>
-      <label class="field"><span>ملاحظات</span><input id="sh-notes" placeholder="اختياري"></label>`,
+      <label class="field" style="margin-top:10px"><span>ملاحظات</span><input id="sh-notes" placeholder="اختياري"></label>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>تقفيل وطباعة</button>`
   });
   const counted = m.body.querySelector("#sh-counted-d");
