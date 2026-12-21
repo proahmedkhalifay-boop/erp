@@ -82,6 +82,7 @@ async function renderOwnerSettings(page) {
           <button class="btn ${trainOn() ? "btn-primary" : "btn-ghost"}" id="os-train">${trainOn() ? "وضع التدريب: مفعّل — اقفله" : "تشغيل وضع التدريب"}</button>
           <button class="btn btn-ghost" id="os-train-reset" ${trainOn() ? "" : "disabled style=opacity:.5"}>تصفير بيانات التدريب</button>
         </div>
+        <p class="muted" style="margin:8px 0 0;font-size:12px;line-height:1.7">التصفير بيرجّع <b>البيانات الوهمية</b> لأصلها: الأصناف والمخزون، المبيعات، المشتريات، المرتجعات، الحركات المالية، العملاء والموردين، والوردية — ويفضّي السلة والفاتورة المفتوحة. <b>مفيش أي حاجة بتتكتب أو بتتمسح في قاعدة البيانات</b>.</p>
       </div></div>
       <div class="panel" style="margin:0"><div class="panel-body">
         <h4 style="margin:0 0 6px">نسخة البرنامج</h4>
@@ -111,7 +112,20 @@ async function renderOwnerSettings(page) {
   };
   page.querySelector("#os-train-reset").onclick = async () => {
     if (!trainOn()) { toast("وضع التدريب مش مفعّل", "warn"); return; }
-    if (!(await confirmBox("هيتمسح كل اللي عملته في التدريب — البيانات الوهمية ترجع لحالتها الأولى. تأكيد؟", "تصفير التدريب"))) return;
+    const resetMsg = [
+      "هيتمسح كل اللي عملته في وضع التدريب، والبيانات الوهمية ترجع لأصلها:",
+      "• السلة والفاتورة المفتوحة (الأصناف، الخصم، الإضافة، العميل)",
+      "• فاتورة المشتريات أو المرتجع المفتوحة",
+      "• الأصناف والوحدات والباركودات والمخزون (٤ أصناف تجريبية)",
+      "• المبيعات والمشتريات والمرتجعات والحركات المالية والوردية",
+      "• العملاء والموردين والحسابات والموظفين",
+      "• إعدادات المحل وإعدادات الطباعة داخل وضع التدريب",
+      "",
+      "مش بيتأثر: قاعدة البيانات الحقيقية، إعدادات المحل الحقيقية، اللوجو، إعدادات المالك، وجلسة الدخول.",
+      "",
+      "تأكيد؟"
+    ].join("\n");
+    if (!(await confirmBox(resetMsg, "تصفير التدريب"))) return;
     try { if (typeof CART !== "undefined" && CART) { CART.lines = []; CART.discount = 0; CART.addition = 0; CART.customerId = null; } } catch (e) {}
     try { if (typeof INV !== "undefined" && INV) { INV.lines = []; INV.discountValue = 0; INV.additionValue = 0; INV.saleId = null; INV.refDocId = null; INV.refNo = null; INV.maxByItem = null; INV.customerId = null; INV.supplierId = null; } } catch (e) {}
     Object.keys(S.cache || {}).forEach(k => { try { cacheSet(k, trainRows(k)); } catch (e) {} });
