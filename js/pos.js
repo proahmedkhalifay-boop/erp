@@ -226,7 +226,9 @@ function renderPOS(mount) {
     if (bc) { addToCart(bc.item_id, bc.unit_id); search.value = ""; drawGrid(""); return; }
     const item = items.find(i => (i.code || "") === code);
     if (item) { addToCart(item.id); search.value = ""; drawGrid(""); return; }
-    // ممكن يكون باركود ميزان
+    // ممكن يكون باركود ميزان — بنفكّه محليًا (يشتغل أوفلاين) وبعدين السيرفر لو المحلي مش عارف
+    const loc = (typeof scaleParseLocal === "function") ? scaleParseLocal(code) : { ok: false };
+    if (loc && loc.ok) { addToCart(loc.item_id, null, loc.qty); search.value = ""; drawGrid(""); return; }
     try {
       const r = await rpc("api_scale_parse", { p_barcode: code });
       if (r && r.ok) { addToCart(r.item_id, null, r.qty); search.value = ""; drawGrid(""); return; }
@@ -234,13 +236,16 @@ function renderPOS(mount) {
     toast("الباركود مش معروف: " + code, "err");
   };
 
-  mount.querySelector("#pos-scale").onclick = () => {
+  mount.querySelector("#pos-scale").onclick = async () => {
     const code = prompt("باركود الميزان:");
     if (!code) return;
-    rpc("api_scale_parse", { p_barcode: code.trim() }).then(r => {
+    const loc = (typeof scaleParseLocal === "function") ? scaleParseLocal(code.trim()) : { ok: false };
+    if (loc && loc.ok) { addToCart(loc.item_id, null, loc.qty); return; }
+    try {
+      const r = await rpc("api_scale_parse", { p_barcode: code.trim() });
       if (r && r.ok) addToCart(r.item_id, null, r.qty);
-      else toast("مش قادر أفك الباركود", "err");
-    }).catch(() => toast("محتاج نت لفك باركود الميزان", "warn"));
+      else toast("مش قادر أفك الباركود: " + code.trim(), "err");
+    } catch (e) { toast(errMsg(e, "مش قادر أفك الباركود"), "err"); }
   };
 
   mount.querySelector("#cart-clear").onclick = () => { posClear(); POS.paidOverride = null; drawCart(); };
@@ -570,9 +575,15 @@ async function askPin(message) {
 }
 
 async function creditGate(customerId, dueAmt) {
-  let r;
-  try { r = await rpc("api_credit_check", { p_customer_id: customerId, p_amount: dueAmt }); }
-  catch (e) { return { ok: true }; }
+  let r, offline = !S.online;
+  if (!offline) {
+    try { r = await rpc("api_credit_check", { p_customer_id: customerId, p_amount: dueAmt }); }
+    catch (e) { if (isNetError(e)) offline = true; else return { ok: true }; }
+  }
+  if (offline) {
+    if (typeof creditCheckLocal !== "function") return { ok: true };
+    r = creditCheckLocal(customerId, dueAmt);
+  }
   if (!r || !r.ok || !r.has_customer) return { ok: true };
   if (!r.over) return { ok: true };
   const fmt = v => money(v);
@@ -581,6 +592,13 @@ async function creditGate(customerId, dueAmt) {
       العميل <b>${esc(r.customer_name)}</b> عدّى حد الائتمان.
       الحد: <b>${fmt(r.limit)}</b> · المتبقي عليه: <b>${fmt(r.outstanding)}</b> ·
       المبلغ اللي هيعدّيه: <b>${fmt(r.over_by)}</b></div>`;
+  if (policy === "pin" && offline) {
+    modal({ title: "حد الائتمان — يحتاج نت", body: detail +
+      `<p class="muted">سياسة المحل بتطلب موافقة مدير بالـPIN، والتحقق من الـPIN محتاج اتصال.
+      حوّل الفاتورة كاش، أو حصّل من العميل، أو كمّلها لما النت يرجع.</p>`,
+      footer: `<button class="btn btn-primary" data-close>تمام</button>` });
+    return { ok: false };
+  }
   if (policy === "block") {
     const m = modal({ title: "البيع الآجل موقوف — تعدّى حد الائتمان", body: detail +
       `<p class="muted">سياسة المحل بتمنع البيع الآجل فوق الحد. حصّل مبلغ من العميل أو ارفع حده من شاشة العميل.</p>`,
@@ -803,6 +821,7 @@ async function ensureShift(mount) {
   let r = null;
   try { r = await rpc("api_shift_current", {}); } catch (e) { return; }
   SHIFT = r && r.ok ? r.shift : null;
+  if (SHIFT) LS.set("sm.shift", SHIFT); else LS.del("sm.shift");
   S.shift = SHIFT;   // كان بيتسجل في SHIFT بس، فشريط الوردية فوق كان دايمًا "مقفولة"
   const ptShift = document.getElementById("pt-shift");
   if (ptShift) ptShift.textContent = SHIFT ? "مفتوحة" : "مقفولة";
@@ -852,8 +871,15 @@ async function openShiftDialog() {
 
 async function closeShiftDialog() {
   if (!SHIFT) return;
-  let sum = null;
-  try { sum = await rpc("api_shift_summary", { p_shift_id: SHIFT.id }); } catch (e) { toast(errMsg(e, "محتاج نت لعرض ملخص الوردية"), "err"); return; }
+  let sum = null, offlineSum = false;
+  if (S.online) {
+    try { sum = await rpc("api_shift_summary", { p_shift_id: SHIFT.id }); }
+    catch (e) { if (!isNetError(e)) { toast(errMsg(e, "تعذر جلب ملخص الوردية"), "err"); return; } offlineSum = true; }
+  } else offlineSum = true;
+  if (offlineSum) {
+    if (typeof shiftSummaryLocal !== "function") { toast("محتاج نت لعرض ملخص الوردية", "err"); return; }
+    sum = shiftSummaryLocal(SHIFT.id);
+  }
   if (!sum || !sum.ok) { toast((sum && sum.message) || "تعذر جلب ملخص الوردية", "err"); return; }
   const m = modal({
     title: "تقفيل وردية",
@@ -866,6 +892,7 @@ async function closeShiftDialog() {
         <div class="row-between"><span>عهدة افتتاحية</span><b>${money(sum.shift.opening_float)}</b></div>
         <div class="row-between"><span>الكاش المتوقع في الدرج</span><b id="sh-exp">${money(sum.expected_cash)}</b></div>
       </div>
+      ${sum.local ? `<div class="alert alert-amber" style="margin-top:10px">الملخص محسوب على الجهاز (أوفلاين)${sum.queued_sales ? ` — فيه ${num(sum.queued_sales, 0)} فاتورة لسه بتتزامن` : ""}. هيتطابق مع السيرفر لما النت يرجع.</div>` : ""}
       <label class="field" style="margin-top:12px"><span>الكاش المعدود فعليًا</span>
         <input id="sh-counted" type="number" step="0.01" value="${sum.expected_cash}"></label>
       <div class="row-between"><span>الفرق</span><b id="sh-diff">0.00</b></div>
@@ -880,15 +907,31 @@ async function closeShiftDialog() {
   };
   counted.oninput = upd; upd();
   m.foot.querySelector("[data-ok]").onclick = async () => {
+    const countedVal = Number(counted.value || 0);
+    const notesVal = m.body.querySelector("#sh-notes").value || null;
+    const goOffline = async () => {
+      queueOp({ kind: "rpc", fn: "api_shift_close", args: { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal } });
+      LS.del("sm.shift");
+      m.close();
+      toast("الوردية اتقفلت على الجهاز — هتتسجل على السيرفر لما النت يرجع", "warn");
+      printShiftReceipt(sum, countedVal, Math.round((countedVal - Number(sum.expected_cash || 0)) * 100) / 100);
+      SHIFT = null; S.shift = null;
+      ensureShift();
+    };
+    if (!S.online) { await goOffline(); return; }
     try {
-      const r = await rpc("api_shift_close", { p_shift_id: SHIFT.id, p_counted_cash: Number(counted.value || 0), p_notes: m.body.querySelector("#sh-notes").value || null });
+      const r = await rpc("api_shift_close", { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر تقفيل الوردية");
       m.close();
       toast("الوردية اتقفلت ✅");
-      printShiftReceipt(sum, Number(counted.value || 0), r.difference);
+      printShiftReceipt(sum, countedVal, r.difference);
+      LS.del("sm.shift");
       SHIFT = null;
       ensureShift();
-    } catch (e) { toast(e.message, "err"); }
+    } catch (e) {
+      if (isNetError(e)) { await goOffline(); return; }
+      toast(e.message, "err");
+    }
   };
 }
 
