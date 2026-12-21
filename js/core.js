@@ -128,14 +128,15 @@ function timeoutSignal(ms) {
 
 async function rpc(fn, args) {
   if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
+  // وضع التدريب أولا: الشاشات تفتح للشرح من غير ما نطلب محل
+  if (trainOn()) {
+    const err = new Error("وضع التدريب — البيانات وهمية ومش بتتحفظ");
+    err.kind = "training"; throw err;
+  }
   if (_isSuper() && !storeId() && !ADMIN_RPCS.test(fn)) {
     openStorePrompt("العملية دي محتاجة محل متحدد.");
     const err = new Error("اختار محل الأول من شريط المحل فوق");
     err.kind = "need_store"; throw err;
-  }
-  if (trainOn()) {
-    toast("وضع التدريب — مفيش أي حاجة بتتحفظ", "warn");
-    const err = new Error("وضع التدريب"); err.kind = "training"; throw err;
   }
   const res = await fetch(CFG.SUPABASE_URL + "/rest/v1/rpc/" + fn, {
     method: "POST", headers: headers(), body: JSON.stringify(args || {}), signal: timeoutSignal(15000)
