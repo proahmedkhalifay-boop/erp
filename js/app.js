@@ -32,6 +32,7 @@ const NAV = [
   { id: "recurring", label: "مصروفات متكررة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cost-centers", label: "مراكز التكلفة", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "cash", label: "الخزينة والمصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
+  { id: "expenses", label: "سجل المصروفات", icon: "wallet", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "ledger", label: "المحاسبة (قيود مزدوجة)", icon: "wallet", roles: ["super_admin","store_manager","accountant"] },
   { id: "dues", label: "المستحقات والمتأخرات", icon: "card", roles: ["super_admin","store_manager","accountant","cashier"] },
   { id: "cheques", label: "الشيكات", icon: "card", roles: ["super_admin","store_manager","accountant"] },
@@ -336,7 +337,7 @@ function warehouseName() {
 const NAV_PERM = {
   pos: "pos.sell", "sales-invoice": "pos.sell", salesdocs: "pos.sell", availability: "pos.sell", "return-sale": "returns.sale", "return-purchase": "returns.purchase",
   purchases: "purchases.create", "purchase-orders": "purchases.create", reports: "reports.view", stocktake: "stocktake.do",
-  cash: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
+  cash: "cash.vouchers", expenses: "cash.vouchers", accounts: "cash.vouchers", settings: "settings.manage",
   ledger: "reports.view", dues: "reports.view", cheques: "cash.vouchers", serials: "stocktake.do", assets: "reports.view", hr: "reports.view", periods: "reports.view", documents: "docs.edit", prices: "items.price", promotions: "items.price", transfers: "stocktake.do", audit: "reports.view", recurring: "cash.vouchers", bank: "cash.vouchers"
 };
 
@@ -461,6 +462,7 @@ function route() {
     documents: ["المستندات", "كل الفواتير والسندات في سجل واحد — بحث وفلترة وإلغاء"],
     lowstock: ["النواقص وطلب الشراء", "أصناف تحت حد الطلب وقائمة طلب شراء للطباعة"],
     cash: ["الخزينة والمصروفات", "حركة الخزينة وتقفيل اليوم"],
+    expenses: ["سجل المصروفات", "مصروفات الورديات — بالدرج والخزنة والفيزا"],
     reports: ["التقارير", "كل التقارير في مكان واحد — كل تقرير بصفحة تفاصيل وطباعة وتصدير"],
     alerts: ["إشعارات الاستحقاقات", "متأخرات العملاء، مستحقات الموردين، اعتمادات، وباتشات قرب الانتهاء"],
     periods: ["الفترات المالية", "فتح وتقفيل الفترات"],
@@ -513,6 +515,7 @@ function route() {
   if (key === "return-purchase") return renderInvoiceScreen(page, "return_purchase");
   if (key === "stocktake") return renderStocktake(page);
   if (key === "cash") return renderCash(page);
+  if (key === "expenses") return renderExpenses(page);
   if (key === "recurring") return renderRecurring(page);
   if (key === "cost-centers") return renderList("cost_centers", page);
   if (key === "alerts") return renderAlerts(page);

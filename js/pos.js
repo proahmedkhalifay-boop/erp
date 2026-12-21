@@ -69,6 +69,7 @@ function renderPOS(mount) {
       <div class="spacer"></div>
       <button class="btn btn-ghost btn-sm" id="pt-hold">تعليق (F6)</button>
       <button class="btn btn-ghost btn-sm" id="pt-return">مرتجع</button>
+      <button class="btn btn-ghost btn-sm" id="pt-expense">${ic("wallet", 14)} مصروفات</button>
       <button class="btn btn-ghost btn-sm" id="pt-shift-btn">قفل الوردية</button>
     </div>
     <div class="pos-wrap">
@@ -342,6 +343,7 @@ function renderPOS(mount) {
   const ptHold = mount.querySelector("#pt-hold"); if (ptHold) ptHold.onclick = () => holdSale(mount);
   const ptRet = mount.querySelector("#pt-return"); if (ptRet) ptRet.onclick = () => { location.hash = "#/return-sale"; };
   const ptShift = mount.querySelector("#pt-shift-btn"); if (ptShift) ptShift.onclick = () => closeShiftDialog();
+  const ptExp = mount.querySelector("#pt-expense"); if (ptExp) ptExp.onclick = () => openExpenseDialog();
   mount.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => {
     const m = b.dataset.pm;
     const cashEl = mount.querySelector("#pay-cash"), cardEl = mount.querySelector("#pay-card");
@@ -852,8 +854,10 @@ async function openShiftDialog() {
   return new Promise((resolve) => {
     const m = modal({
       title: "فتح وردية",
-      body: `<p class="muted">اكتب العهدة الافتتاحية (الكاش اللي في الدرج دلوقتي).</p>
-        <label class="field"><span>العهدة الافتتاحية</span><input id="sh-float" type="number" step="0.01" value="0"></label>`,
+      body: `<p class="muted">العهدة الافتتاحية هي الكاش اللي في الدرج دلوقتي — <b>اختيارية</b>: سيبها صفر لو الدرج فاضي.</p>
+        <label class="field"><span>العهدة الافتتاحية (اختياري)</span>
+          <input id="sh-float" type="number" step="0.01" inputmode="decimal" value="0" placeholder="0.00"></label>
+        <div class="alert alert-green" style="margin-top:10px">العهدة بتتسجل حركة دخول على الخزينة + قيد محاسبي (مدين نقدية / دائن عهدة الكاشير)، وبتتحسب في المتوقع وقت التقفيل.</div>`,
       footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>فتح الوردية</button>`
     });
     // لو الكاشير قفل النافذة، لازم الـPromise تتحل بـfalse — وإلا زر «دفع» يعلّق للأبد
@@ -874,6 +878,53 @@ async function openShiftDialog() {
   });
 }
 
+/* تسجيل مصروف من الكاشير (بيخصم من المتوقع وبيتعمل له قيد) */
+function openExpenseDialog() {
+  const reasons = ["بضاعة ناقصة", "مصاريف نقل", "كهربا / مياه", "إيجار", "مرتبات / يوميات", "مواصلات", "صيانة", "نظافة", "مصروف نثري", "أخرى"];
+  const m = modal({
+    title: "تسجيل مصروف",
+    body: `<div class="grid2">
+        <label class="field"><span>سبب المصروف</span>
+          <select id="ex-reason">${reasons.map((r, i) => `<option value="${esc(r)}" ${i === 0 ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+        <label class="field"><span>المبلغ</span>
+          <input id="ex-amount" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+        <label class="field"><span>طريقة الدفع</span>
+          <select id="ex-method">
+            <option value="drawer" selected>كاش من الدرج</option>
+            <option value="safe">من الخزنة</option>
+            <option value="card">فيزا / تحويل</option>
+          </select></label>
+        <label class="field"><span>سبب تاني (لو «أخرى»)</span><input id="ex-other" placeholder="اكتب السبب"></label>
+      </div>
+      <label class="field" style="margin-top:8px"><span>ملاحظات (اختياري)</span><input id="ex-note"></label>
+      <div class="alert alert-amber" style="margin-top:10px">المصروف بيتخصم من المتوقع في الوردية فورًا، وبيتعمل له قيد (مدين مصروف / دائن نقدية).</div>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="ex-save">تسجيل المصروف</button>`
+  });
+  const amount = m.body.querySelector("#ex-amount");
+  setTimeout(() => amount && amount.focus(), 100);
+  m.foot.querySelector("#ex-save").onclick = async () => {
+    const reason = (m.body.querySelector("#ex-reason").value === "أخرى"
+      ? (m.body.querySelector("#ex-other").value || "").trim()
+      : m.body.querySelector("#ex-reason").value);
+    const val = Number(amount.value || 0);
+    if (!reason) { toast("اكتب سبب المصروف", "err"); return; }
+    if (!(val > 0)) { toast("اكتب مبلغ أكبر من صفر", "err"); return; }
+    const payload = {
+      reason, amount: val, method: m.body.querySelector("#ex-method").value,
+      note: m.body.querySelector("#ex-note").value || null,
+      shift_id: (S.shift && S.shift.id) || (SHIFT && SHIFT.id) || null
+    };
+    try {
+      const r = await rpc("api_expense_create", { p: payload });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر تسجيل المصروف");
+      m.close();
+      toast("اتسجل المصروف " + money(val) + " — اتخصم من الوردية ✅");
+      refreshAll(["cash_movements"]).catch(() => {});
+      if (typeof drawTotals === "function") { try { drawTotals(); } catch (e) {} }
+    } catch (e) { toast(errMsg(e, "تعذر تسجيل المصروف"), "err"); }
+  };
+}
+
 async function closeShiftDialog() {
   if (!SHIFT) return;
   let sum = null, offlineSum = false;
@@ -891,11 +942,28 @@ async function closeShiftDialog() {
     wide: true,
     body: `<div class="grid2">
         <div class="row-between"><span>عدد الفواتير</span><b>${num(sum.sales_count, 0)}</b></div>
+      ${sum.expected_safe != null ? `<div class="row-between"><span>المتوقع خزنة</span><b>${money(sum.expected_safe)}</b></div>
+      <div class="row-between"><span>الموجود خزنة</span><b>${money(sum.counted_safe || 0)}</b></div>` : ""}
         <div class="row-between"><span>إجمالي المبيعات</span><b>${money(sum.sales_total)}</b></div>
         <div class="row-between"><span>المرتجعات</span><b>${money(sum.returns_total)}</b></div>
         <div class="row-between"><span>مبيعات آجلة</span><b>${money(sum.credit_total)}</b></div>
         <div class="row-between"><span>عهدة افتتاحية</span><b>${money(sum.shift.opening_float)}</b></div>
-        <div class="row-between"><span>الكاش المتوقع في الدرج</span><b id="sh-exp">${money(sum.expected_cash)}</b></div>
+        <div class="row-between"><span>مصروفات الوردية</span><b>${money(sum.expenses_total || 0)}${sum.expenses_count ? ` <span class="muted">(${num(sum.expenses_count,0)})</span>` : ""}</b></div>
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <div class="row-between"><span>المتوقع في الدرج</span><b id="sh-exp-d">${money(sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash)}</b></div>
+        <div class="row-between"><span>المتوقع في الخزنة</span><b id="sh-exp-s">${money(sum.expected_safe || 0)}</b></div>
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <label class="field"><span>الكاش الموجود في الدرج</span>
+          <input id="sh-counted-d" type="number" step="0.01" inputmode="decimal" value="${sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash}"></label>
+        <label class="field"><span>الكاش الموجود في الخزنة</span>
+          <input id="sh-counted-s" type="number" step="0.01" inputmode="decimal" value="${sum.expected_safe || 0}"></label>
+      </div>
+      <div class="grid3" style="margin-top:6px">
+        <div class="row-between"><span>فرق الدرج</span><b id="sh-diff-d">0.00</b></div>
+        <div class="row-between"><span>فرق الخزنة</span><b id="sh-diff-s">0.00</b></div>
+        <div class="row-between"><span>إجمالي الفرق</span><b id="sh-diff-t">0.00</b></div>
       </div>
       ${sum.local ? `<div class="alert alert-amber" style="margin-top:10px">الملخص محسوب على الجهاز (أوفلاين)${sum.queued_sales ? ` — فيه ${num(sum.queued_sales, 0)} فاتورة لسه بتتزامن` : ""}. هيتطابق مع السيرفر لما النت يرجع.</div>` : ""}
       <label class="field" style="margin-top:12px"><span>الكاش المعدود فعليًا</span>
@@ -904,32 +972,46 @@ async function closeShiftDialog() {
       <label class="field"><span>ملاحظات</span><input id="sh-notes" placeholder="اختياري"></label>`,
     footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>تقفيل وطباعة</button>`
   });
-  const counted = m.body.querySelector("#sh-counted"), diffEl = m.body.querySelector("#sh-diff");
-  const upd = () => {
-    const d = Math.round((Number(counted.value || 0) - Number(sum.expected_cash || 0)) * 100) / 100;
-    diffEl.textContent = money(d);
-    diffEl.style.color = d < 0 ? "#B91C1C" : (d > 0 ? "#0F766E" : "");
+  const counted = m.body.querySelector("#sh-counted-d");
+  const countedS = m.body.querySelector("#sh-counted-s");
+  const expD = Number((sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash) || 0);
+  const expS = Number(sum.expected_safe || 0);
+  const paintDiff = (el, v) => {
+    if (!el) return;
+    el.textContent = (v > 0 ? "+" : "") + money(v);
+    el.style.color = v < 0 ? "#B91C1C" : (v > 0 ? "#0F766E" : "");
+    el.style.fontWeight = v ? "800" : "";
   };
-  counted.oninput = upd; upd();
+  const upd = () => {
+    const d = Math.round((Number(counted.value || 0) - expD) * 100) / 100;
+    const sv = Math.round((Number(countedS.value || 0) - expS) * 100) / 100;
+    paintDiff(m.body.querySelector("#sh-diff-d"), d);
+    paintDiff(m.body.querySelector("#sh-diff-s"), sv);
+    paintDiff(m.body.querySelector("#sh-diff-t"), Math.round((d + sv) * 100) / 100);
+  };
+  counted.oninput = upd; countedS.oninput = upd; upd();
   m.foot.querySelector("[data-ok]").onclick = async () => {
     const countedVal = Number(counted.value || 0);
+    const countedSafe = Number(countedS.value || 0);
     const notesVal = m.body.querySelector("#sh-notes").value || null;
     const goOffline = async () => {
-      queueOp({ kind: "rpc", fn: "api_shift_close", args: { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal } });
+      queueOp({ kind: "rpc", fn: "api_shift_close", args: { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal, p_counted_safe: countedSafe } });
       LS.del("sm.shift");
       m.close();
       toast("الوردية اتقفلت على الجهاز — هتتسجل على السيرفر لما النت يرجع", "warn");
-      printShiftReceipt(sum, countedVal, Math.round((countedVal - Number(sum.expected_cash || 0)) * 100) / 100);
+      printShiftReceipt(Object.assign({}, sum, { expected_safe: expS, counted_safe: countedSafe }),
+        countedVal, Math.round((countedVal - expD) * 100) / 100);
       SHIFT = null; S.shift = null;
       ensureShift();
     };
     if (!S.online) { await goOffline(); return; }
     try {
-      const r = await rpc("api_shift_close", { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal });
+      const r = await rpc("api_shift_close", { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal, p_counted_safe: countedSafe });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر تقفيل الوردية");
       m.close();
       toast("الوردية اتقفلت ✅");
-      printShiftReceipt(sum, countedVal, r.difference);
+      printShiftReceipt(Object.assign({}, sum, { expected_safe: r.expected_safe, counted_safe: r.counted_safe }),
+        countedVal, r.difference);
       LS.del("sm.shift");
       SHIFT = null;
       ensureShift();
