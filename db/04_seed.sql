@@ -1,4 +1,7 @@
--- 04 بذرة بيانات تجريبية (باسوردات تجريبية — تتغير بعد التسليم)
+-- 04 بذرة بيانات تجريبية
+-- ملاحظة أمنية: مفيش كلمات سر مكتوبة هنا. كل الحسابات بتتعمل بكلمة سر عشوائية غير معروفة،
+-- ولازم تحددها بنفسك بعد التثبيت بالسطر ده (بدّل USERNAME وPASSWORD):
+--   update public.app_users set password_hash = crypt(encode(gen_random_bytes(9),'hex'), gen_salt('bf',10)) where lower(username)='username';
 insert into public.plans(code, name, max_users, max_warehouses, price_monthly, features) values
  ('basic','الأساسية', 3, 1, 0, '{"pos":true,"reports":"basic"}'),
  ('pro','الاحترافية', 10, 3, 0, '{"pos":true,"reports":"full","scale_barcode":true}'),
@@ -7,8 +10,8 @@ on conflict (code) do nothing;
 
 -- الأدمن الأعلى (بدون محل)
 insert into public.app_users(store_id, username, password_hash, full_name, role)
-select null, 'admin', crypt('admin1234', gen_salt('bf', 10)), 'أحمد — الأدمن الأعلى', 'super_admin'
-where not exists (select 1 from public.app_users where store_id is null and lower(username)='admin');
+select null, 'ahmed', crypt(encode(gen_random_bytes(9),'hex'), gen_salt('bf',10)), 'أحمد — الأدمن الأعلى', 'super_admin'
+where not exists (select 1 from public.app_users where store_id is null and lower(username)='ahmed');
 
 -- محل ١
 do $$
@@ -41,11 +44,11 @@ begin
   insert into public.categories(store_id, name) values (v_store, 'مخبوزات') returning id into c_bakery;
 
   insert into public.app_users(store_id, username, password_hash, full_name, role)
-  values (v_store, 'manager', crypt('manager1234', gen_salt('bf',10)), 'محمد — مدير المحل', 'store_manager');
+  values (v_store, 'manager', crypt(encode(gen_random_bytes(9),'hex'), gen_salt('bf',10)), 'محمد — مدير المحل', 'store_manager');
   insert into public.app_users(store_id, username, password_hash, full_name, role)
-  values (v_store, 'cashier', crypt('cashier1234', gen_salt('bf',10)), 'سارة — كاشير', 'cashier');
+  values (v_store, 'cashier', crypt(encode(gen_random_bytes(9),'hex'), gen_salt('bf',10)), 'سارة — كاشير', 'cashier');
   insert into public.app_users(store_id, username, password_hash, full_name, role)
-  values (v_store, 'stock', crypt('stock1234', gen_salt('bf',10)), 'كريم — مخازن', 'warehouse');
+  values (v_store, 'stock', crypt(encode(gen_random_bytes(9),'hex'), gen_salt('bf',10)), 'كريم — مخازن', 'warehouse');
 
   -- أصناف: (كود، اسم، قسم، وحدة، شراء، بيع، حد أدنى)
   insert into public.items(store_id, code, name, category_id, default_warehouse_id, base_unit_id, purchase_price, sale_price, min_qty)
@@ -133,7 +136,7 @@ begin
   insert into public.store_settings(store_id, invoice_prefix) values (v_store, 'SM2');
   insert into public.warehouses(store_id, name, kind) values (v_store, 'المخزن الرئيسي', 'main') returning id into v_wh;
   insert into public.app_users(store_id, username, password_hash, full_name, role)
-  values (v_store, 'manager', crypt('manager1234', gen_salt('bf',10)), 'مدير الأمانة', 'store_manager');
+  values (v_store, 'manager', crypt(encode(gen_random_bytes(9),'hex'), gen_salt('bf',10)), 'مدير الأمانة', 'store_manager');
   insert into public.categories(store_id, name) values (v_store, 'بقالة');
   insert into public.items(store_id, code, name, default_warehouse_id, purchase_price, sale_price)
   values (v_store, '9000001', 'سكر كيلو', v_wh, 25, 30);

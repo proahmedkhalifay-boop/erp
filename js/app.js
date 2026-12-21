@@ -103,7 +103,10 @@ async function bootApp() {
     }, 600 + tries * 300);
   };
   ensureStoreData(0);
-  if (location.hash) route(); else location.hash = "#/dashboard";
+  // الأدمن الأعلى من غير محل: يبدأ من شاشة المحلات مش لوحة تحكم فاضية
+  const adminNoStore = me.role === "super_admin" && !S.session.store;
+  if (location.hash && !(adminNoStore && location.hash === "#/dashboard")) route();
+  else location.hash = adminNoStore ? "#/admin-stores" : "#/dashboard";
   refreshAll().then(() => {
     $("#wh-pill").textContent = "المخزن: " + (warehouseName() || "—");
     applyTheme();

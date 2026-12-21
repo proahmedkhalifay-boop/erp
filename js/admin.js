@@ -326,6 +326,18 @@ async function openStoreForm(after) {
         await saveRow("stores", { id: r.store_id, subscription_end: g("subscription_end") }, false).catch(() => {});
       }
       m.close(); toast("تم إنشاء المحل ✅");
+      // بيانات الدخول اللي صاحب المحل يسلمها للمدير — تظهر مرة واحدة بعد الإنشاء
+      modal({
+        title: "تم إنشاء المحل — بيانات الدخول",
+        body: `<div class="alert alert-green" style="margin-bottom:10px">المحل <b>${esc(g("name"))}</b> اتسجل بكود <b dir="ltr">${esc(r.code || g("code"))}</b></div>
+          <table class="table"><tbody>
+            <tr><td>كود المحل</td><td><b dir="ltr">${esc(r.code || g("code"))}</b></td></tr>
+            <tr><td>اسم المستخدم (مدير)</td><td><b dir="ltr">${esc(g("mgr_user") || "—")}</b></td></tr>
+            <tr><td>كلمة السر (مدير)</td><td><b dir="ltr">${esc(g("mgr_pass") || "—")}</b></td></tr>
+          </tbody></table>
+          <p class="muted" style="margin-top:8px">سلّم البيانات دي للمدير، وقوله يغيّر كلمة السر من أول دخول.</p>`,
+        footer: `<button class="btn btn-primary" data-close>تمام</button>`
+      });
       await refreshAll(["stores", "app_users", "warehouses", "units", "store_settings"]);
       if (after) after(); else route();
     } catch (e) { toast(e.message, "err"); }
@@ -338,7 +350,10 @@ async function renderUsersScreen(mount) {
   const me = S.session.user;
   const sid = me.role === "super_admin" ? null : (S.session.store ? S.session.store.id : null);
   const users = (cacheGet("app_users") || []).filter(u => sid ? u.store_id === sid : u.store_id === null);
-  const store = (cacheGet("stores") || []).find(s => s.id === sid);
+  // مدير المحل مش بيقرا جدول المحلات، فاسم المحل بنجيبه من الجلسة
+  const store = (sid && S.session.store && S.session.store.id === sid)
+    ? S.session.store
+    : (cacheGet("stores") || []).find(s => s.id === sid);
   mount.innerHTML = `<div class="panel">
     <div class="panel-head"><h3>المستخدمين${store ? " — " + esc(store.name) : " (أدمن أعلى)"}</h3><div class="spacer"></div>
       <button class="btn btn-primary btn-sm" id="usr-open">+ إدارة / إضافة مستخدم</button></div>
