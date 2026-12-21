@@ -172,6 +172,20 @@ async function bootApp() {
   $("#logout").onclick = logout;
   const pinBtn = $("#pin-switch");
   if (pinBtn) pinBtn.onclick = openPinSwitch;
+  // وضع التدريب للأدمن الأعلى
+  const trBtn = document.getElementById("train-toggle");
+  if (trBtn) {
+    trBtn.classList.toggle("hidden", !isSuperAdmin());
+    trBtn.style.display = isSuperAdmin() ? "" : "none";
+    trainSet(trainOn());
+    trBtn.onclick = async () => {
+      const on = !trainOn();
+      trainSet(on);
+      toast(on ? "وضع التدريب اتفعّل — بيانات وهمية في الذاكرة بس" : "وضع التدريب اتقفل", on ? "warn" : "");
+      await refreshAll().catch(() => {});
+      route();
+    };
+  }
   $("#menu-toggle").innerHTML = ic("menu", 20);
   $("#menu-toggle").onclick = () => $("#sidebar").classList.toggle("open");
   $("#wh-pill").onclick = chooseWarehouse;
@@ -321,8 +335,7 @@ function route() {
 
   // شاشات المحل محتاجة محل متحدد — من غيره رسالة واضحة بدل أخطاء uuid
   const NO_STORE_OK = ["dashboard", "admin-stores", "admin-store", "admin-plans", "admin-overview"];
-  if (!storeId() && !NO_STORE_OK.includes(key)) {
-    if (isSuperAdmin()) { renderStorePicker(page, key); return; }
+  if (!storeId() && !NO_STORE_OK.includes(key) && !isSuperAdmin()) {
     page.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
       <h3 style="margin-bottom:8px">مفيش محل متحدد في الجلسة</h3>
       <p class="muted">الجلسة دي مش مربوطة بمحل، فالشاشات اللي بتقرأ بيانات المحل مش هتشتغل.

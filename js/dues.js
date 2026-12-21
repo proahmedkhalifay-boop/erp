@@ -10,7 +10,9 @@ async function renderDues(mount, tab) {
       <div class="panel-body" style="padding:16px"><div id="dues-out"><div class="empty">جارٍ التحميل…</div></div></div></div>`;
   mount.querySelectorAll("[data-dtab]").forEach(b => b.onclick = () => renderDues(mount, b.dataset.dtab));
   const out = mount.querySelector("#dues-out");
-  const r = await rpc("api_dues_list", { p_type: active });
+  let r = null;
+  try { r = await rpc("api_dues_list", { p_type: active }); }
+  catch (e) { qset(mount, "#dues-out", `<div class="empty">${esc(errMsg(e, "اختار محل الأول من شريط المحل فوق"))}</div>`); return; }
   if (!r || !r.ok) { out.innerHTML = `<div class="empty">${esc((r && r.message) || "تعذر التحميل")}</div>`; return; }
   const rows = (r.rows || []).filter(x => Number(x.due) > 0 || Number(x.total) > 0);
   const totalDue = rows.reduce((s, x) => s + Number(x.due), 0);

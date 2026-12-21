@@ -40,7 +40,7 @@ function drawExpiry(mount) {
           <td><span class="badge ${x.days_left < 0 ? "badge-red" : x.days_left <= 7 ? "badge-amber" : "badge-green"}">${x.days_left < 0 ? "منتهي" : num(x.days_left, 0)}</span></td>
           <td>${num(x.qty, 2)}</td><td>${money(x.value)}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="alert alert-green">مفيش باتشات قرب تنتهي في الفترة دي 👍</div>`;
-  }).catch(() => {
+  }).catch((e) => {
     const box = mount.querySelector("#ex-table");
     if (box) box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e, "محتاج نت لعرض الصلاحيات"))}</div>`;
   });

@@ -128,6 +128,15 @@ function timeoutSignal(ms) {
 
 async function rpc(fn, args) {
   if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
+  if (_isSuper() && !storeId() && !ADMIN_RPCS.test(fn)) {
+    openStorePrompt("العملية دي محتاجة محل متحدد.");
+    const err = new Error("اختار محل الأول من شريط المحل فوق");
+    err.kind = "need_store"; throw err;
+  }
+  if (trainOn()) {
+    toast("وضع التدريب — مفيش أي حاجة بتتحفظ", "warn");
+    const err = new Error("وضع التدريب"); err.kind = "training"; throw err;
+  }
   const res = await fetch(CFG.SUPABASE_URL + "/rest/v1/rpc/" + fn, {
     method: "POST", headers: headers(), body: JSON.stringify(args || {}), signal: timeoutSignal(15000)
   });
@@ -141,8 +150,19 @@ async function rest(table, { select = "*", filters = "", order = "", limit = 0, 
   if (!apiReady()) throw new Error("لم يتم ربط قاعدة البيانات بعد");
   // فلتر بمعرّف فاضي (محل/فرع مش متحدد) مش بيتبعت للسيرفر — بيرجع خطأ uuid مش مفهوم
   if (/=eq\.(null|undefined)\b/.test(filters)) {
+    if (_isSuper()) {
+      // الأدمن الأعلى: القراءة ترجع فاضي (الشاشة تفتح)، والكتابة تطلب تحديد محل
+      if (method === "GET") return [];
+      openStorePrompt("الحفظ أو التعديل ده بيتسجل في محل.");
+      const err = new Error("اختار محل الأول من شريط المحل فوق");
+      err.kind = "need_store"; throw err;
+    }
     const err = new Error("مفيش محل متحدد في الجلسة — اختار المحل أو ادخل بكود محل");
     err.kind = "no_store"; err.status = 422; throw err;
+  }
+  if (trainOn() && method !== "GET") {
+    toast("وضع التدريب — مفيش أي حاجة بتتحفظ", "warn");
+    const err = new Error("وضع التدريب"); err.kind = "training"; throw err;
   }
   let url = CFG.SUPABASE_URL + "/rest/v1/" + table + "?select=" + encodeURIComponent(select);
   if (filters) url += "&" + filters;
@@ -214,8 +234,119 @@ function storeId() {
   return st || LS.get("sm.store_id", null);
 }
 
+
+/* ---------- الأدمن الأعلى بدون محل + وضع التدريب ---------- */
+function _isSuper() { return !!(S.session && S.session.user && S.session.user.role === "super_admin"); }
+function trainOn() { try { return _isSuper() && sessionStorage.getItem("sm.training") === "1"; } catch (e) { return false; } }
+
+const ADMIN_RPCS = /^api_(admin_|login|logout|me$|create_store|next_store_code|store_public|store_detail|store_subscription_save|store_payment_|change_password|2fa_|account_update|recovery_|sessions_list|session_revoke|plans|support_add|store_settings_ensure)/;
+
+/* بيانات وهمية للتدريب — في الذاكرة بس، عمرها ما تتبعت للسيرفر */
+function trainRows(table) {
+  const now = new Date();
+  const iso = d => new Date(d).toISOString();
+  const day = d => iso(now.getTime() - (d || 0) * 86400000);
+  const U = { piece: "tr-u-piece", kg: "tr-u-kg", ltr: "tr-u-ltr" };
+  const items = [
+    { id: "tr-i-1", code: "1001", name: "لبن جهينة ١ لتر", sale_price: 27, purchase_price: 22, min_qty: 10, active: true, base_unit_id: U.ltr, category_id: "tr-c-dairy", default_warehouse_id: "tr-wh-1" },
+    { id: "tr-i-2", code: "1002", name: "أرز مصري ١ كجم", sale_price: 30, purchase_price: 24, min_qty: 8, active: true, base_unit_id: U.kg, category_id: "tr-c-groc", default_warehouse_id: "tr-wh-1" },
+    { id: "tr-i-3", code: "1003", name: "شاي العروسة ٢٥٠ جم", sale_price: 45, purchase_price: 36, min_qty: 5, active: true, base_unit_id: U.piece, category_id: "tr-c-drink", default_warehouse_id: "tr-wh-1" },
+    { id: "tr-i-4", code: "1004", name: "سكر ناعم ١ كجم", sale_price: 35, purchase_price: 28, min_qty: 6, active: true, base_unit_id: U.kg, category_id: "tr-c-groc", default_warehouse_id: "tr-wh-1" }
+  ];
+  const units = [
+    { id: U.piece, name: "قطعة", symbol: "قطعة" }, { id: U.kg, name: "كيلو", symbol: "كجم" }, { id: U.ltr, name: "لتر", symbol: "لتر" }
+  ];
+  const itemUnits = items.map(i => ({ id: "tr-iu-" + i.id, item_id: i.id, unit_id: i.base_unit_id, factor: 1, sale_price: i.sale_price, purchase_price: i.purchase_price, is_base: true, is_default_sale: true }));
+  const barcodes = items.map((i, n) => ({ id: "tr-bc-" + n, item_id: i.id, unit_id: i.base_unit_id, barcode: "62210000010" + (10 + n), kind: "fixed", is_primary: true }));
+  const stock = items.map((i, n) => ({ id: "tr-st-" + n, item_id: i.id, warehouse_id: "tr-wh-1", qty: [24, 15, 9, 18][n] || 10, avg_cost: i.purchase_price }));
+  const sales = [
+    { id: "tr-s-1", invoice_no: "INV-00001", sale_date: day(0), total: 84, paid: 84, due: 0, status: "posted", payment_method: "cash", customer_id: null, warehouse_id: "tr-wh-1" },
+    { id: "tr-s-2", invoice_no: "INV-00002", sale_date: day(1), total: 145, paid: 100, due: 45, status: "posted", payment_method: "mixed", customer_id: "tr-cust-1", warehouse_id: "tr-wh-1" }
+  ];
+  const saleItems = [
+    { id: "tr-si-1", sale_id: "tr-s-1", item_id: "tr-i-1", unit_id: U.ltr, qty: 2, factor: 1, base_qty: 2, unit_price: 27, total: 54 },
+    { id: "tr-si-2", sale_id: "tr-s-1", item_id: "tr-i-2", unit_id: U.kg, qty: 1, factor: 1, base_qty: 1, unit_price: 30, total: 30 },
+    { id: "tr-si-3", sale_id: "tr-s-2", item_id: "tr-i-3", unit_id: U.piece, qty: 2, factor: 1, base_qty: 2, unit_price: 45, total: 90 },
+    { id: "tr-si-4", sale_id: "tr-s-2", item_id: "tr-i-4", unit_id: U.kg, qty: 1, factor: 1, base_qty: 1, unit_price: 35, total: 35 }
+  ];
+  const purchases = [{ id: "tr-p-1", invoice_no: "PUR-00001", purchase_date: day(2), total: 920, paid: 0, due: 920, status: "posted", supplier_id: "tr-sup-1", warehouse_id: "tr-wh-1", payment_method: "credit" }];
+  const purchaseItems = [
+    { id: "tr-pi-1", purchase_id: "tr-p-1", item_id: "tr-i-1", unit_id: U.ltr, qty: 20, factor: 1, base_qty: 20, unit_price: 22, total: 440 },
+    { id: "tr-pi-2", purchase_id: "tr-p-1", item_id: "tr-i-2", unit_id: U.kg, qty: 20, factor: 1, base_qty: 20, unit_price: 24, total: 480 }
+  ];
+  const map = {
+    items, units, item_units: itemUnits, item_barcodes: barcodes, item_stock: stock, sales, sale_items: saleItems,
+    purchases, purchase_items: purchaseItems,
+    categories: [{ id: "tr-c-dairy", name: "ألبان" }, { id: "tr-c-groc", name: "بقالة" }, { id: "tr-c-drink", name: "مشروبات" }],
+    warehouses: [{ id: "tr-wh-1", name: "المخزن الرئيسي", kind: "main", active: true }],
+    customers: [{ id: "tr-cust-1", name: "عميل تجريبي — محمد", phone: "01000000001", credit_limit: 500, active: true }],
+    suppliers: [{ id: "tr-sup-1", name: "مورد تجريبي — شركة النور", phone: "01000000002", active: true }],
+    accounts: [{ id: "tr-acc-1", name: "الخزينة الرئيسية", kind: "cash", mode: "cash", opening_balance: 500, active: true }],
+    shifts: [{ id: "tr-shift-1", opened_at: day(0), closed_at: null, opening_cash: 200, status: "open", user_id: "train" }],
+    periods: [{ id: "tr-per-1", name: "فترة " + now.toISOString().slice(0, 7), start_date: now.toISOString().slice(0, 8) + "01", end_date: now.toISOString().slice(0, 8) + "28", status: "open" }],
+    cash_movements: [
+      { id: "tr-cm-1", kind: "in", amount: 84, move_date: day(0), note: "تحصيل فاتورة INV-00001", account: "cash" },
+      { id: "tr-cm-2", kind: "out", amount: 30, move_date: day(0), note: "مصروف تجريبي", account: "cash" }
+    ],
+    returns: [{ id: "tr-r-1", return_no: "RET-00001", return_date: day(0), kind: "sale", total: 27, status: "posted", sale_id: "tr-s-1" }],
+    return_items: [{ id: "tr-ri-1", return_id: "tr-r-1", item_id: "tr-i-1", qty: 1, base_qty: 1, unit_price: 27, total: 27 }],
+    price_lists: [{ id: "tr-pl-1", name: "قائمة البيع الأساسية", active: true }],
+    item_prices: [],
+    promotions: [{ id: "tr-pr-1", name: "عرض الافتتاح", kind: "percent", value: 5, active: true }],
+    cost_centers: [{ id: "tr-cc-1", name: "فرع رئيسي", code: "CC1", active: true }],
+    employees: [{ id: "tr-emp-1", name: "سارة — كاشير", salary: 6000, active: true }],
+    sales_docs: [], sales_doc_items: [], store_settings: [{ id: "tr-ss-1", display_name: "محل تدريب", credit_policy: "warn" }],
+    screen_settings: [{ id: "tr-sc-1", screen: "print", settings: {} }], doc_attachments: [], audit_log: [], holds: [],
+    item_batches: [], item_serials: [], transfers: [], transfer_items: [], vouchers: [], cheques: [], stocktakes: [], stocktake_items: [],
+    purchase_orders: [], purchase_order_items: [], supplier_item_prices: [], recurring_expenses: [], assets: [], asset_depreciations: [],
+    payroll_runs: [], payroll_items: [], attendance: [], journal_entries: [], journal_lines: [], coa_accounts: [], dues: [], expiry: []
+  };
+  return map[table] || [];
+}
+
+function trainSet(on) {
+  try {
+    if (on) sessionStorage.setItem("sm.training", "1"); else sessionStorage.removeItem("sm.training");
+  } catch (e) {}
+  const btn = document.getElementById("train-toggle");
+  if (btn) {
+    btn.classList.toggle("badge-amber", !!on);
+    btn.textContent = on ? "وضع التدريب: مفعّل" : "وضع التدريب";
+  }
+}
+
+/* مطلوب محل عشان التنفيذ — نافذة واحدة بس */
+let _storePromptOpen = false;
+function openStorePrompt(what) {
+  if (_storePromptOpen) return;
+  _storePromptOpen = true;
+  const stores = (S.cache && S.cache.stores) || [];
+  const m = modal({
+    title: "محتاج تحدد محل الأول",
+    body: `<p class="muted" style="margin-bottom:10px">${esc(what || "العملية دي بتتسجل في محل.")} اختار المحل اللي تشتغل عليه من شريط «المحل» فوق، أو اعمل محل جديد.</p>
+      ${stores.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px">${stores.map(st => `<button class="btn btn-primary" data-pick="${esc(st.id)}">${esc(st.name)} — ${esc(st.code)}</button>`).join("")}</div>` : `<div class="alert alert-amber">مفيش محلات على النظام لسه.</div>`}`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button><button class="btn btn-primary" id="sp-new">أنشئ محل</button>`
+  });
+  const done = () => { _storePromptOpen = false; try { m.close(); } catch (e) {} };
+  m.foot.querySelector("#sp-new").onclick = () => { done(); location.hash = "#/admin-stores"; };
+  m.el.addEventListener("click", (ev) => { if (ev.target === m.el || ev.target.closest("[data-close]")) _storePromptOpen = false; });
+  m.el.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => {
+    done();
+    if (typeof adminSwitchStore === "function") {
+      const r = await adminSwitchStore(b.dataset.pick);
+      if (r) { await refreshAll().catch(() => {}); renderAdminStoreBar(); route(); }
+    }
+  });
+}
+
 async function refreshTable(table) {
   if (!apiReady() || !token()) return cacheGet(table);
+  // وضع التدريب: بيانات وهمية في الذاكرة بس
+  if (trainOn()) { const rows = trainRows(table); cacheSet(table, rows); return rows; }
+  // الأدمن الأعلى بدون محل: الشاشات تفتح بجداول فاضية بدل ما ترمي خطأ
+  if (_isSuper() && !storeId() && !["stores", "app_users", "plans"].includes(table)) {
+    cacheSet(table, []); return [];
+  }
   const filters = table === "stores" || table === "app_users" || table === "plans"
     ? "" : "store_id=eq." + storeId();
   // من غير order: بعض الجداول مش فيها created_at وكان بيرجع 400 ويزوّد ضوضاء في الكونسول
@@ -437,6 +568,7 @@ function errMsg(e, fallback) {
 /* رفض من السيرفر (اسم مكرر، صلاحية، رصيد…) مش معناه إن النت قاطع */
 function isNetError(e) {
   if (!e) return false;
+  if (e.kind === "need_store" || e.kind === "training" || e.kind === "no_store") return false;
   const st = e.status;
   if (!st) return true;
   return st >= 500 || st === 408 || st === 429;
