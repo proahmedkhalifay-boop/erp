@@ -1063,35 +1063,88 @@ function renderPriceCheck(mount) {
       <div class="panel-head"><h3>فحص سعر</h3><span class="muted">امسح باركود أو اكتب كود/اسم الصنف</span></div>
       <div class="panel-body">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input id="pc-input" class="pos-search" style="flex:1;min-width:240px" placeholder="باركود الصنف…" autocomplete="off">
+          <input id="pc-input" class="pos-search" style="flex:1;min-width:240px" placeholder="باركود أو اسم الصنف…" autocomplete="off">
           <button class="btn btn-primary" id="pc-go">فحص</button>
         </div>
+        <div id="pc-suggest" class="suggest" style="margin-top:8px"></div>
         <div id="pc-result" style="margin-top:16px"></div>
       </div>
     </div>`;
   const input = mount.querySelector("#pc-input"), box = mount.querySelector("#pc-result");
-  const run = async () => {
-    const code = input.value.trim();
+  const sug = mount.querySelector("#pc-suggest");
+
+  const show = (r) => {
+    const it = r.item;
+    const units = (it.units || []).map(u => `<tr>
+        <td>${esc(u.name)}${u.is_base ? ' <span class="badge badge-green">أساسية</span>' : ""}</td>
+        <td>${num(u.factor, 3)}</td>
+        <td><b>${money(u.sale_price || 0)}</b></td>
+        <td>${u.purchase_price ? money(u.purchase_price) : "—"}</td></tr>`).join("");
+    const whs = (it.warehouses || []).map(w => `<span class="pill" style="margin:2px">${esc(w.name)}: <b>${num(w.qty, 2)}</b></span>`).join("");
+    box.innerHTML = `<div class="panel" style="background:#fff">
+        <div class="panel-body">
+          <div class="muted" style="font-size:12.5px">كود ${esc(it.code || "—")}${(it.barcodes || []).length ? " · باركود " + esc((it.barcodes || []).join(" / ")) : ""}</div>
+          <h2 style="margin:4px 0 10px;font-size:24px">${esc(it.name)}</h2>
+          <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
+            <div><div class="muted">سعر البيع</div><b style="font-size:38px;color:#0F5132;line-height:1.1">${money(it.sale_price)}</b></div>
+            <div><div class="muted">المتاح في المخازن</div><b style="font-size:26px">${num(it.stock, 2)}</b></div>
+            <div><div class="muted">آخر سعر بيع</div><b style="font-size:18px">${it.last_sale_price ? money(it.last_sale_price) : "—"}</b>
+              <div class="muted" style="font-size:11px">${it.last_sale_date ? esc(fmtDT(it.last_sale_date)) : ""}</div></div>
+            <div><div class="muted">متوسط التكلفة</div><b style="font-size:18px">${money(it.avg_cost || 0)}</b></div>
+            <div><div class="muted">حد الطلب</div><b style="font-size:18px">${num(it.min_qty, 0)}</b></div>
+          </div>
+          ${whs ? `<div style="margin-top:12px">${whs}</div>` : ""}
+          ${(it.units || []).length > 1 ? `<div class="table-wrap" style="margin-top:14px"><table>
+            <thead><tr><th>الوحدة</th><th>المعامل</th><th>سعر البيع</th><th>سعر الشراء</th></tr></thead>
+            <tbody>${units}</tbody></table></div>` : ""}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+            <button class="btn btn-primary" id="pc-add">أضف للسلة (كاشير)</button>
+            <button class="btn btn-ghost" id="pc-again">فحص صنف تاني</button>
+          </div>
+        </div></div>`;
+    const addBtn = box.querySelector("#pc-add");
+    if (addBtn) addBtn.onclick = () => {
+      addToCart(it.id, null, 1);
+      toast("اتضاف للسلة: " + it.name);
+      location.hash = "#/pos";
+    };
+    const again = box.querySelector("#pc-again");
+    if (again) again.onclick = () => { box.innerHTML = ""; input.value = ""; input.focus(); };
+  };
+
+  const run = async (codeArg) => {
+    const code = String(codeArg == null ? input.value : codeArg).trim();
     if (!code) return;
+    sug.innerHTML = "";
     box.innerHTML = `<p class="muted">بيدوّر…</p>`;
     try {
       const r = await rpc("api_price_check", { p_code: code });
       if (!r || !r.ok) { box.innerHTML = `<div class="alert alert-red">${esc((r && r.message) || "الصنف مش موجود")}</div>`; return; }
-      const it = r.item;
-      box.innerHTML = `<div class="panel" style="background:#fff">
-          <div class="panel-body">
-            <h2 style="margin:0 0 6px">${esc(it.name)}</h2>
-            <p class="muted">كود: ${esc(it.code || "—")}${it.unit_name ? " · الوحدة: " + esc(it.unit_name) : ""}</p>
-            <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:12px">
-              <div><div class="muted">سعر البيع</div><b style="font-size:30px;color:#0F5132">${money(it.sale_price)}</b></div>
-              <div><div class="muted">المتاح في المخزن</div><b style="font-size:22px">${num(it.stock, 2)}</b></div>
-            </div>
-          </div></div>`;
-      input.value = ""; input.focus();
+      show(r);
+      input.value = "";
     } catch (e) { box.innerHTML = `<div class="alert alert-amber">${esc(errMsg(e,"محتاج نت لفحص السعر"))}</div>`; }
   };
-  mount.querySelector("#pc-go").onclick = run;
-  input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } };
+
+  // بحث بالاسم وأنت بتكتب
+  input.oninput = () => {
+    const q = input.value.trim().toLowerCase();
+    if (q.length < 2) { sug.innerHTML = ""; return; }
+    const found = (cacheGet("items") || []).filter(i => i.active !== false)
+      .filter(i => (i.name || "").toLowerCase().includes(q) || String(i.code || "").includes(q)).slice(0, 6);
+    sug.innerHTML = found.map(i => `<button class="chip" data-pick="${esc(i.id)}">${esc(i.name)} — ${money(i.sale_price)}</button>`).join("");
+    sug.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+      const it = (cacheGet("items") || []).find(x => x.id === b.dataset.pick);
+      if (it) run(it.code || it.name);
+    });
+  };
+  mount.querySelector("#pc-go").onclick = () => run();
+  input.onkeydown = (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const first = sug.querySelector("[data-pick]");
+    if (first) { first.click(); return; }
+    run();
+  };
   setTimeout(() => input.focus(), 50);
 }
 
