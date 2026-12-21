@@ -225,7 +225,14 @@ async function editDoc(d, after) {
             <td data-line-total="${esc(l.id)}">${money(l.total)}</td></tr>`;
         }).join("")}</tbody></table></div>
       <div class="grid3" style="margin-top:12px">
-        <label class="field"><span>خصم</span><input id="ed-disc" type="number" step="0.01" value="${sale.discount || 0}"></label>
+        <label class="field"><span>تسوية (خصم / إضافة)</span>
+          <div class="type-row" style="grid-template-columns:86px 1fr">
+            <select id="ed-adj-kind">
+              <option value="discount" ${Number(sale.addition || 0) > 0 ? "" : "selected"}>خصم</option>
+              <option value="addition" ${Number(sale.addition || 0) > 0 ? "selected" : ""}>إضافة</option>
+            </select>
+            <input id="ed-disc" type="number" step="0.01" value="${Number(sale.addition || 0) > 0 ? Number(sale.addition) : Number(sale.discount || 0)}">
+          </div></label>
         <label class="field"><span>المدفوع</span><input id="ed-paid" type="number" step="0.01" value="${sale.paid || 0}"></label>
         <div class="field"><span>الإجمالي</span><div class="big-num" id="ed-total">${money(sale.total)}</div></div>
       </div>
@@ -243,8 +250,11 @@ async function editDoc(d, after) {
       if (cell) cell.textContent = money(tot);
       sub += tot;
     });
-    const disc = Number(m.body.querySelector("#ed-disc").value || 0);
-    const total = Math.max(0, Math.round((sub - disc) * 100) / 100);
+    const adjVal = Number(m.body.querySelector("#ed-disc").value || 0);
+    const adjKind = (m.body.querySelector("#ed-adj-kind") || {}).value || "discount";
+    const disc = adjKind === "addition" ? 0 : adjVal;
+    const add = adjKind === "addition" ? adjVal : 0;
+    const total = Math.max(0, Math.round((sub - disc + add) * 100) / 100);
     const paid = Number(m.body.querySelector("#ed-paid").value || 0);
     const diff = Math.round((paid - total) * 100) / 100;
     m.body.querySelector("#ed-total").textContent = money(total);
@@ -256,8 +266,12 @@ async function editDoc(d, after) {
   recalc();
 
   m.foot.querySelector("[data-save]").onclick = async () => {
+    const adjVal2 = Number(m.body.querySelector("#ed-disc").value || 0);
+    const adjKind2 = (m.body.querySelector("#ed-adj-kind") || {}).value || "discount";
     const payload = {
-      discount: Number(m.body.querySelector("#ed-disc").value || 0),
+      discount: adjKind2 === "addition" ? 0 : adjVal2,
+      addition_value: adjKind2 === "addition" ? adjVal2 : 0,
+      addition_type: "amount",
       paid: Number(m.body.querySelector("#ed-paid").value || 0),
       items: lines.map(l => ({
         id: l.id,

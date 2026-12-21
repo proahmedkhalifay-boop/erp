@@ -135,7 +135,7 @@ async function printSaleDoc(saleId) {
     meta: [["رقم الفاتورة", sale.invoice_no], ["التاريخ", String(sale.sale_date || sale.created_at).slice(0, 10)],
       ["العميل", cust ? cust.name : "عميل نقدي"], ["المخزن", wh ? wh.name : ""],
       ["طريقة الدفع", sale.payment_method === "credit" ? "آجل" : sale.payment_method === "card" ? "فيزا" : "كاش"]],
-    items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "زيادة", "الإجمالي"],
+    items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "الإضافة", "الإجمالي"],
       lines.map(l => {
         const it = im.get(l.item_id) || {};
         return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
@@ -144,10 +144,13 @@ async function printSaleDoc(saleId) {
     totals: [
       { label: "الإجمالي قبل الخصم", value: sale.subtotal },
       { label: "الخصم", value: sale.discount },
-      { label: "الزيادة", value: sale.addition || 0 },
+      { label: "الإضافة", value: sale.addition || 0 },
       { label: "الإجمالي النهائي", value: sale.total, strong: true },
       { label: "المدفوع", value: sale.paid },
-      { label: "المتبقي", value: sale.due }
+      { label: "المتبقي", value: sale.due },
+      ...(Number(sale.paid || 0) > Number(sale.total || 0) + 0.004
+        ? [{ label: "الباقي للعميل", value: Math.round((Number(sale.paid) - Number(sale.total)) * 100) / 100, strong: true }]
+        : [])
     ],
     tafqitValue: sale.total,
     notes: sale.notes
@@ -168,7 +171,7 @@ async function printPurchaseDoc(purchaseId) {
     meta: [["رقم الفاتورة", p.invoice_no], ["التاريخ", String(p.purchase_date || p.created_at).slice(0, 10)],
       ["المورد", sup ? sup.name : "—"], ["المخزن", wh ? wh.name : ""],
       ["فاتورة المورد", p.supplier_invoice_no || "—"]],
-    items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "زيادة", "الإجمالي"],
+    items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "الإضافة", "الإجمالي"],
       lines.map(l => {
         const it = im.get(l.item_id) || {};
         return [esc(it.name || "—") + (l.unit_id ? ` <span class="muted">(${esc(unitName(l.unit_id))})</span>` : ""), num(l.qty, 2), money(l.unit_price), money(l.discount || 0),
@@ -177,7 +180,7 @@ async function printPurchaseDoc(purchaseId) {
     totals: [
       { label: "الإجمالي قبل الخصم", value: p.subtotal },
       { label: "الخصم", value: p.discount },
-      { label: "الزيادة", value: p.addition || 0 },
+      { label: "الإضافة", value: p.addition || 0 },
       { label: "الإجمالي النهائي", value: p.total, strong: true },
       { label: "المدفوع", value: p.paid },
       { label: "المتبقي", value: p.due }
@@ -210,7 +213,7 @@ async function printReturnDoc(returnId) {
       })),
     totals: [
       { label: "الخصم", value: r.discount || 0 },
-      { label: "الزيادة", value: r.addition || 0 },
+      { label: "الإضافة", value: r.addition || 0 },
       { label: "الإجمالي", value: r.total, strong: true }
     ],
     tafqitValue: r.total

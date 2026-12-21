@@ -75,30 +75,31 @@ function renderInvoiceScreen(mount, kind) {
         </div>
         <div id="inv-suggest" class="suggest"></div>
         <div class="table-wrap inv-lines-mobile" style="max-height:40vh"><table>
-          <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>خصم</th>${isSale ? "" : "<th>زيادة</th>"}<th>الإجمالي</th><th></th></tr></thead>
+          <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>خصم</th>${isSale ? "" : "<th>الإضافة</th>"}<th>الإجمالي</th><th></th></tr></thead>
           <tbody id="inv-lines"></tbody></table></div>
         <div class="inv-sum">
           <div class="inv-sum-col">
             <div class="row-between"><span>إجمالي قبل الخصم</span><b id="inv-sub">0.00</b></div>
             <div class="row-between"><span>خصم السطور</span><b id="inv-linedisc">0.00</b></div>
-            <div class="row-between"><span>زيادة السطور</span><b id="inv-lineadd">0.00</b></div>
+            <div class="row-between"><span>الإضافة على السطور</span><b id="inv-lineadd">0.00</b></div>
           </div>
           <div class="inv-sum-col">
-            <label class="field" style="margin:0"><span>الخصم</span>
+            <label class="field" style="margin:0"><span>تسوية على الفاتورة</span>
               <div class="type-row">
-                <select id="inv-discount-type"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select>
-                <input id="inv-discount" type="number" step="0.01" value="${INV.discountValue || 0}">
+                <select id="inv-adj-kind">
+                  <option value="discount" ${Number(INV.additionValue || 0) > 0 ? "" : "selected"}>خصم</option>
+                  <option value="addition" ${Number(INV.additionValue || 0) > 0 ? "selected" : ""}>إضافة</option>
+                </select>
+                <select id="inv-adj-type"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select>
+                <input id="inv-adj" type="number" step="0.01" value="${Number(INV.additionValue || 0) > 0 ? Number(INV.additionValue) : Number(INV.discountValue || 0)}">
               </div></label>
-            <label class="field" style="margin:8px 0 0"><span>الزيادة (تحميل / نقل)</span>
-              <div class="type-row">
-                <select id="inv-add-type"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select>
-                <input id="inv-add" type="number" step="0.01" value="${INV.additionValue || 0}">
-              </div></label>
+            <div class="row-between" id="inv-adj-row" style="display:none"><span id="inv-adj-label">خصم</span><b id="inv-adj-val">0.00</b></div>
           </div>
           <div class="inv-sum-col">
             <div class="row-between total"><span>الإجمالي النهائي</span><b id="inv-total">0.00</b></div>
             ${isReturn ? "" : `<label class="field" style="margin:8px 0 0"><span>المدفوع</span><input id="inv-paid" type="number" step="0.01" value="0"></label>
-            <div class="row-between"><span>المتبقي (على حساب ${partyLabel})</span><b id="inv-due">0.00</b></div>`}
+            <div class="row-between"><span>المتبقي (على حساب ${partyLabel})</span><b id="inv-due">0.00</b></div>
+            <div class="row-between" id="inv-change-row" style="display:none"><span>الباقي للعميل</span><b id="inv-change">0.00</b></div>`}
           </div>
         </div>
         ${isSale && !canPrice ? `<div class="alert alert-amber">مالكش صلاحية تعديل الأسعار — السعر بيتحدد من الصنف/قائمة الأسعار ومينفعش يتعدل هنا.</div>` : ""}
@@ -195,13 +196,21 @@ function renderInvoiceScreen(mount, kind) {
     refEl.onblur = () => { if (refEl.value.trim() && refEl.value.trim() !== INV.refNo) loadRef(); };
   }
 
-  const dType = mount.querySelector("#inv-discount-type"), aType = mount.querySelector("#inv-add-type");
-  dType.value = INV.discountType || "amount";
-  aType.value = INV.additionType || "amount";
-  dType.onchange = () => { INV.discountType = dType.value; drawInv(); };
-  aType.onchange = () => { INV.additionType = aType.value; drawInv(); };
-  mount.querySelector("#inv-discount").oninput = (e) => { INV.discountValue = Number(e.target.value || 0); drawInv(); };
-  mount.querySelector("#inv-add").oninput = (e) => { INV.additionValue = Number(e.target.value || 0); drawInv(); };
+  // خانة واحدة: النوع (خصم/إضافة) + مبلغ أو نسبة — النوع هو اللي بيحدد الإشارة
+  const adjKind = mount.querySelector("#inv-adj-kind");
+  const adjType = mount.querySelector("#inv-adj-type");
+  const adjVal = mount.querySelector("#inv-adj");
+  const applyAdj = () => {
+    const kind = adjKind.value, type = adjType.value, val = Number(adjVal.value || 0);
+    if (kind === "addition") {
+      INV.additionValue = val; INV.additionType = type; INV.discountValue = 0; INV.discountType = "amount";
+    } else {
+      INV.discountValue = val; INV.discountType = type; INV.additionValue = 0; INV.additionType = "amount";
+    }
+    drawInv();
+  };
+  adjType.value = (Number(INV.additionValue || 0) > 0 ? INV.additionType : INV.discountType) || "amount";
+  adjKind.onchange = applyAdj; adjType.onchange = applyAdj; adjVal.oninput = applyAdj;
   const paidEl = mount.querySelector("#inv-paid");
   if (paidEl) paidEl.oninput = () => drawInv();
 
@@ -212,7 +221,7 @@ function renderInvoiceScreen(mount, kind) {
       id: uid(), warehouse_id: (mount.querySelector("#inv-wh") || {}).value || S.warehouseId,
       account_id: (mount.querySelector("#inv-acc") || {}).value || null,
       discount: t.disc, discount_type: INV.discountType, discount_value: Number(INV.discountValue || 0),
-      addition_type: INV.additionType, addition_value: Number(INV.additionValue || 0),
+      addition_type: INV.additionType || "amount", addition_value: Number(INV.additionValue || 0),
       notes: mount.querySelector("#inv-reason").value || null,
       items: INV.lines.map(l => {
         const line = { item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, factor: l.factor,
@@ -292,16 +301,36 @@ function paintSummary() {
   set("inv-linedisc", money(lineDisc));
   set("inv-lineadd", money(lineAdd));
   set("inv-total", money(t.total));
+  // سطر التسوية: بيوضح النوع والمبلغ بوضوح
+  const adjRow = document.getElementById("inv-adj-row");
+  const adjLabel = document.getElementById("inv-adj-label");
+  const adjValEl = document.getElementById("inv-adj-val");
+  const isAdd = Number(INV.additionValue || 0) > 0;
+  const adjAmt = isAdd ? Number(INV.additionValue || 0) : Number(INV.discountValue || 0);
+  if (adjRow && adjLabel && adjValEl) {
+    adjLabel.textContent = isAdd ? "إضافة" : "خصم";
+    adjValEl.textContent = money(adjAmt);
+    adjValEl.style.color = isAdd ? "#0F766E" : "#B91C1C";
+    adjRow.style.display = adjAmt ? "" : "none";
+  }
   const paidEl = document.getElementById("inv-paid");
   if (paidEl) {
     const paid = Number(paidEl.value || 0);
     const due = Math.max(0, Math.round((t.total - paid) * 100) / 100);
     const dueEl = document.getElementById("inv-due");
     if (dueEl) { dueEl.textContent = money(due); dueEl.style.color = due ? "#B91C1C" : ""; }
+    // الباقي للعميل = المدفوع − الإجمالي
+    const chg = Math.round((paid - t.total) * 100) / 100;
+    const chgEl = document.getElementById("inv-change");
+    if (chgEl) chgEl.textContent = money(chg > 0 ? chg : 0);
+    const chgRow = document.getElementById("inv-change-row");
+    if (chgRow) chgRow.style.display = chg > 0 ? "" : "none";
   }
   if (screenCfg("invoices").default_paid_full === true && INV.lines.length && paidEl && Number(paidEl.value || 0) === 0) {
     paidEl.value = t.total; INV.paid = t.total;
     const dueEl = document.getElementById("inv-due"); if (dueEl) dueEl.textContent = money(0);
+    const chRow = document.getElementById("inv-change-row"); if (chRow) chRow.style.display = "none";
+    const chEl2 = document.getElementById("inv-change"); if (chEl2) chEl2.textContent = money(0);
   }
 }
 
@@ -324,7 +353,7 @@ function drawInv() {
       <td data-label="الكمية"><input type="number" step="0.001" value="${l.qty}" data-q="${i}" style="width:72px"${l.maxBase ? ` max="${Math.round((l.maxBase / Number(l.factor || 1)) * 1000) / 1000}"` : ""}>${l.maxBase ? `<div class="muted" style="font-size:10px">المتبقي ${Math.round((l.maxBase / Number(l.factor || 1)) * 1000) / 1000}</div>` : ""}</td>
       <td data-label="السعر"><input type="number" step="0.01" value="${l.unit_price}" data-p="${i}" class="${lowPrice ? "price-low" : ""}" style="width:86px" ${((typeof can !== "function") || can("items.price")) ? "" : "readonly"}></td>
       <td data-label="خصم"><input type="number" step="0.01" value="${Number(l.discount || 0)}" data-ld="${i}" style="width:76px"></td>
-      ${INV.kind === "sale" ? "" : `<td data-label="زيادة"><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
+      ${INV.kind === "sale" ? "" : `<td data-label="الإضافة"><input type="number" step="0.01" value="${Number(l.addition || 0)}" data-la="${i}" style="width:76px"></td>`}
       <td data-label="الإجمالي"><b>${money(lineTotal)}</b><div class="muted" style="font-size:10.5px">${esc(unitBreakdown(l.item_id, l.qty * l.factor))}</div>
         ${(() => {
           const iu = (cacheGet("item_units") || []).find(u => u.item_id === l.item_id && u.unit_id === l.unit_id);

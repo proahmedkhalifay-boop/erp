@@ -1,9 +1,9 @@
 /* pos.js — الكاشير: بحث/باركود، سلة، خصم، دفع، طباعة، ويعمل أوفلاين */
-const CART = { lines: [], discount: 0, customerId: null, method: "cash" };
+const CART = { lines: [], discount: 0, addition: 0, adjKind: "discount", customerId: null, method: "cash" };
 const POS = { cat: "", paidOverride: null };
 
 function posClear() {
-  CART.lines = []; CART.discount = 0; CART.discountType = "amount"; CART.discountValue = 0;
+  CART.lines = []; CART.discount = 0; CART.addition = 0; CART.adjKind = "discount"; CART.discountType = "amount"; CART.discountValue = 0; CART.additionType = "amount"; CART.additionValue = 0;
   CART.customerId = null; CART.method = "cash"; CART.opId = null;
   POS.redeem = 0; POS.fromDoc = null; POS.fromDocNo = null;
 }
@@ -25,7 +25,8 @@ function roundCash(v) {
 
 function cartTotals() {
   const sub = CART.lines.reduce((a, l) => a + (l.qty * l.unit_price - l.discount), 0);
-  const total = Math.max(0, sub - Number(CART.discount || 0));
+  const adj = Number(CART.adjKind === "addition" ? (CART.addition || 0) : (CART.discount || 0));
+  const total = Math.max(0, sub + (CART.adjKind === "addition" ? adj : -adj));
   return { sub: Math.round(sub * 100) / 100, total: Math.round(total * 100) / 100 };
 }
 
@@ -111,11 +112,16 @@ function renderPOS(mount) {
           </div>
           <div class="tot-box">
             <div class="row-between"><span>الإجمالي الفرعي</span><b id="t-sub">0.00</b></div>
-            ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:6px 0"><span>خصم</span>
-              <div class="type-row" style="grid-template-columns:84px 1fr">
+            ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:6px 0"><span>خصم / إضافة على الفاتورة</span>
+              <div class="type-row" style="grid-template-columns:86px 78px 1fr">
+                <select id="pos-adj-kind">
+                  <option value="discount" ${CART.adjKind === "addition" ? "" : "selected"}>خصم</option>
+                  <option value="addition" ${CART.adjKind === "addition" ? "selected" : ""}>إضافة</option>
+                </select>
                 <select id="pos-discount-type"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select>
-                <input id="pos-discount" type="number" step="0.01" value="${CART.discount || 0}">
-              </div></label>`}
+                <input id="pos-discount" type="number" step="0.01" value="${CART.adjKind === "addition" ? (CART.addition || 0) : (CART.discount || 0)}">
+              </div></label>
+            <div class="row-between" id="pos-adj-row" style="display:none"><span id="pos-adj-label">خصم</span><b id="pos-adj-val">0.00</b></div>`}
             <div class="row-between"><span>الضريبة</span><b id="t-tax">0.00</b></div>
             <div class="row-between total"><span>الإجمالي النهائي</span><b id="t-total">0.00</b></div>
           </div>
@@ -130,7 +136,7 @@ function renderPOS(mount) {
             <label class="field"><span>فيزا</span><input id="pay-card" type="number" step="0.01" value="0"></label>
             <label class="field"><span>آجل</span><input id="pay-credit" type="number" step="0.01" value="0" readonly></label>
           </div>
-          <div class="row-between" id="pos-change-row"><span>الباقي / الفكة</span><b id="t-change">0.00</b></div>
+          <div class="row-between" id="pos-change-row" style="display:none"><span>الباقي للعميل</span><b id="t-change">0.00</b></div>
           <div class="row-between" id="pos-due-row"><span>المتبقي آجل</span><b id="t-due">0.00</b></div>
           <div class="pay-row">
             <button class="btn btn-ghost" id="pos-exact" type="button">مطابق</button>
@@ -284,12 +290,26 @@ function renderPOS(mount) {
   if (calcBtn) calcBtn.onclick = () => openCalculator();
   const discEl = mount.querySelector("#pos-discount");
   const discTypeEl = mount.querySelector("#pos-discount-type");
+  const adjKindEl = mount.querySelector("#pos-adj-kind");
+  if (adjKindEl) adjKindEl.onchange = () => {
+    CART.adjKind = adjKindEl.value;
+    if (CART.adjKind === "addition") { CART.addition = 0; CART.additionValue = 0; CART.additionType = discTypeEl ? discTypeEl.value : "amount"; }
+    else { CART.discount = 0; CART.discountValue = 0; }
+    if (discEl) discEl.value = 0;
+    drawTotals();
+  };
   const applyDisc = () => {
     const sub = cartTotals().sub;
     const v = Number(discEl.value || 0);
-    CART.discountValue = v;
-    CART.discountType = discTypeEl ? discTypeEl.value : "amount";
-    CART.discount = CART.discountType === "percent" ? Math.round(sub * v / 100 * 100) / 100 : v;
+    const type = discTypeEl ? discTypeEl.value : "amount";
+    const amt = type === "percent" ? Math.round(sub * v / 100 * 100) / 100 : v;
+    if (CART.adjKind === "addition") {
+      CART.additionValue = v; CART.additionType = type; CART.addition = amt;
+      CART.discount = 0; CART.discountValue = 0; CART.discountType = "amount";
+    } else {
+      CART.discountValue = v; CART.discountType = type; CART.discount = amt;
+      CART.addition = 0; CART.additionValue = 0; CART.additionType = "amount";
+    }
     drawTotals();
   };
   if (discEl) discEl.oninput = applyDisc;
@@ -490,6 +510,17 @@ function drawTotals() {
     taxEl.textContent = money(rate ? (t.total * rate / 100) : 0);
   }
   const redeemVal = Number(POS.redeem || 0) * Number(((cacheGet("store_settings") || [])[0] || {}).point_value || 0);
+  // سطر واضح: خصم أو إضافة بالمبلغ
+  const adjRowEl = document.getElementById("pos-adj-row");
+  const adjLabelEl = document.getElementById("pos-adj-label");
+  const adjValEl = document.getElementById("pos-adj-val");
+  const adjAmt = CART.adjKind === "addition" ? Number(CART.addition || 0) : Number(CART.discount || 0);
+  if (adjRowEl && adjLabelEl && adjValEl) {
+    adjLabelEl.textContent = CART.adjKind === "addition" ? "إضافة" : "خصم";
+    adjValEl.textContent = money(adjAmt);
+    adjValEl.style.color = CART.adjKind === "addition" ? "#0F766E" : "#B91C1C";
+    adjRowEl.style.display = adjAmt ? "" : "none";
+  }
   const r = roundCash(Math.max(0, t.total - redeemVal));
   if (tt) tt.textContent = money(r.total) + (r.rounding ? ` (تقريب ${r.rounding > 0 ? "+" : ""}${money(r.rounding)})` : "");
   if (c) c.textContent = CART.lines.length;
@@ -502,8 +533,11 @@ function drawTotals() {
   const change = Math.max(0, Math.round((covered - effTotal) * 100) / 100);
   if (credEl) credEl.value = due ? due.toFixed(2) : "0";
   if (chEl) {
-    chEl.textContent = change ? "فكة " + money(change) : (due ? "ناقص " + money(due) : "مطابق");
-    chEl.style.color = due ? "#B91C1C" : (change ? "#0F766E" : "");
+    // «الباقي للعميل» = المدفوع − الإجمالي. بيظهر بس لما يكون فيه باقي فعلاً
+    chEl.textContent = money(change);
+    chEl.style.color = "#0F766E";
+    const chRow = document.getElementById("pos-change-row");
+    if (chRow) chRow.style.display = change > 0 ? "" : "none";
   }
   if (dueEl) {
     // #t-due هو نفسه عنصر الرقم — مش جواه <b> (كان بيدي TypeError عند أي دفعة جزئية)
@@ -630,8 +664,10 @@ async function checkoutInner(mount) {
     customer_id: CART.customerId,
     payment_method: dueAmt > 0 ? (covered > 0 ? "mixed" : "credit") : (cardAmt > 0 && cashAmt > 0 ? "mixed" : (cardAmt > 0 ? "card" : "cash")),
     discount: Number(CART.discount || 0),
-    discount_type: CART.discountType || "amount",
-    discount_value: Number(CART.discountValue || 0),
+    discount_type: CART.adjKind === "addition" ? "amount" : (CART.discountType || "amount"),
+    discount_value: CART.adjKind === "addition" ? 0 : Number(CART.discountValue || 0),
+    addition_type: CART.adjKind === "addition" ? (CART.additionType || "amount") : "amount",
+    addition_value: CART.adjKind === "addition" ? Number(CART.additionValue || 0) : 0,
     account_id: accId,
     price_list_id: currentPriceList(),
     redeem_points: Number(POS.redeem || 0),
