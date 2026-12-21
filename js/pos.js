@@ -515,6 +515,26 @@ function drawTotals() {
 
 
 /* حد الائتمان: بيرجع {ok:true} لو نكمّل، {ok:false} لو اتمنع */
+async function askPin(message) {
+  return await new Promise(resolve => {
+    const m = modal({
+      title: "موافقة مدير مطلوبة",
+      body: `<div class="alert alert-amber" style="margin-bottom:10px">${esc(message)}</div>
+        <label class="field"><span>PIN المدير</span>
+        <input id="ap-pin" type="password" inputmode="numeric" dir="ltr" autocomplete="off"></label>`,
+      footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="ap-ok">موافقة</button>`
+    });
+    let done = false;
+    const finish = v => { if (done) return; done = true; resolve(v); try { m.close(); } catch (e) {} };
+    const inp = m.el.querySelector("#ap-pin");
+    m.el.querySelector("#ap-ok").onclick = () => finish(inp.value.trim() || null);
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); m.el.querySelector("#ap-ok").click(); } };
+    // أي إغلاق (✕ أو ضغط برّه) = إلغاء
+    m.el.addEventListener("click", e => { if (e.target === m.el || e.target.closest("[data-close]")) finish(null); });
+    setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+  });
+}
+
 async function creditGate(customerId, dueAmt) {
   let r;
   try { r = await rpc("api_credit_check", { p_customer_id: customerId, p_amount: dueAmt }); }
@@ -637,7 +657,7 @@ async function checkoutInner(mount) {
       r = await rpc("api_post_sale", { p: payload });
     }
     if (r && !r.ok && r.error === "need_approval") {
-      const pin = prompt(r.message + "\nادخل PIN المدير:");
+      const pin = await askPin(r.message);
       if (!pin) return;
       payload.approval_pin = pin;
       r = await rpc("api_post_sale", { p: payload });
