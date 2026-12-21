@@ -138,13 +138,24 @@ function pickWarehouse(list) {
 }
 
 async function logout() {
+  // تنبيه لو فيه عمليات لسه ما اترحلتش — الخروج بيمسح بيانات الجهاز
+  const pending = (typeof outbox === "function" ? outbox().length : 0) + (typeof failedOps === "function" ? failedOps().length : 0);
+  if (pending && typeof confirmBox === "function") {
+    const ok = await confirmBox("فيه " + pending + " عملية لسه ما اترحلتش. الخروج هيمسح بيانات الجهاز المحفوظة. تكمل؟", "خروج ومسح");
+    if (!ok) return;
+  }
   try { await rpc("api_logout", {}); } catch (e) {}
   adminMode = false;
   const codeField = $("#in-store-code");
   if (codeField) { codeField.closest(".field").classList.remove("hidden"); codeField.required = true; }
   const ab = $("#admin-mode"); if (ab) ab.textContent = "دخول الأدمن الأعلى";
   S.session = null; S.cache = {};
-  LS.del("sm.session");
+  // مسح كل بيانات الجلسة من الجهاز (جهاز مشترك): الكاش، الطابور، التعليق، شاشة العميل
+  try {
+    Object.keys(localStorage).filter(k => k.indexOf("sm.cache.") === 0 || ["sm.outbox", "sm.outbox.failed", "sm.holds", "sm.display", "sm.warehouse", "sm.store_id", "sm.prefillInvoice", "sm.prefillOrder", "sm.conflict", "sm.session"].includes(k))
+      .forEach(k => localStorage.removeItem(k));
+    sessionStorage.removeItem("sm.session");
+  } catch (e) {}
   $("#app").classList.add("hidden");
   $("#login-screen").classList.remove("hidden");
   $("#login-form").reset();

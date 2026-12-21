@@ -2,7 +2,11 @@
 const CART = { lines: [], discount: 0, customerId: null, method: "cash" };
 const POS = { cat: "", paidOverride: null };
 
-function posClear() { CART.lines = []; CART.discount = 0; CART.method = "cash"; POS.redeem = 0; }
+function posClear() {
+  CART.lines = []; CART.discount = 0; CART.discountType = "amount"; CART.discountValue = 0;
+  CART.customerId = null; CART.method = "cash"; CART.opId = null;
+  POS.redeem = 0; POS.fromDoc = null; POS.fromDocNo = null;
+}
 
 function stockOf(itemId) {
   const rows = cacheGet("item_stock").filter(s => s.item_id === itemId);
@@ -28,7 +32,8 @@ function cartTotals() {
 function renderPOS(mount) {
   refreshPrintSettingsSoon();
   // لو الأصناف لسه ما اتحملتش (أول دخول أو نت بطيء) نحمّلها الأول وبعدين نرسم
-  if (!cacheGet("items").length && !window.__posLoading) {
+  if (!cacheGet("items").length && !window.__posLoading && (window.__posTries || 0) < 2) {
+    window.__posTries = (window.__posTries || 0) + 1;
     window.__posLoading = true;
     mount.innerHTML = `<div class="panel"><div class="panel-body" style="padding:40px;text-align:center">
       <div class="muted">جارٍ تحميل الأصناف…</div></div></div>`;
@@ -94,6 +99,7 @@ function renderPOS(mount) {
                 ${custs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
             <label class="field" style="margin:0"><span>قائمة الأسعار</span>
               <select id="pos-pricelist">
+                <option value="">بدون قائمة (سعر الصنف)</option>
                 ${(cacheGet("price_lists") || []).filter(l => l.active !== false).map(l =>
                   `<option value="${esc(l.id)}" ${l.is_default ? "selected" : ""}>${esc(l.name)}</option>`).join("")}
               </select></label>
@@ -350,11 +356,11 @@ function priceFor(item, unitId) {
   if (listId) {
     const rows = cacheGet("item_prices").filter(p => p.price_list_id === listId && p.item_id === item.id);
     const exact = rows.find(p => (p.unit_id || null) === (unitId || null));
-    const anyUnit = rows.find(p => !p.unit_id);
     if (exact) return Number(exact.price);
-    if (anyUnit) return Number(anyUnit.price);
+    // مفيش سعر للوحدة دي في القائمة → منرجعش لسعر وحدة الأساس (كانت الكرتونة تتباع بسعر القطعة)
   }
-  return Number(item.sale_price || 0);
+  const iu = (cacheGet("item_units") || []).find(u => u.item_id === item.id && u.unit_id === unitId);
+  return declaredPrice(item, unitId, iu ? iu.factor : 1);
 }
 
 function addToCart(itemId, unitId, qty) {
@@ -488,11 +494,12 @@ function drawTotals() {
   if (tt) tt.textContent = money(r.total) + (r.rounding ? ` (تقريب ${r.rounding > 0 ? "+" : ""}${money(r.rounding)})` : "");
   if (c) c.textContent = CART.lines.length;
   if (!cashEl) return;
-  if (POS.paidOverride === null) { cashEl.value = t.total; cardEl.value = 0; }
+  const effTotal = r.total;   // الإجمالي بعد التقريب — نفس اللي بيتحسب في الدفع
+  if (POS.paidOverride === null) { cashEl.value = effTotal; cardEl.value = 0; }
   const cash = Number(cashEl.value || 0), card = Number(cardEl.value || 0);
   const covered = Math.round((cash + card) * 100) / 100;
-  const due = Math.max(0, Math.round((t.total - covered) * 100) / 100);
-  const change = Math.max(0, Math.round((covered - t.total) * 100) / 100);
+  const due = Math.max(0, Math.round((effTotal - covered) * 100) / 100);
+  const change = Math.max(0, Math.round((covered - effTotal) * 100) / 100);
   if (credEl) credEl.value = due ? due.toFixed(2) : "0";
   if (chEl) {
     chEl.textContent = change ? "فكة " + money(change) : (due ? "ناقص " + money(due) : "مطابق");
@@ -563,6 +570,21 @@ async function creditGate(customerId, dueAmt) {
 }
 
 async function checkout(mount) {
+  // ضغطة تانية على «دفع» أثناء الترحيل كانت بتعمل فاتورة مكررة
+  if (POS.busy) return;
+  POS.busy = true;
+  const payBtn = document.getElementById("pos-pay");
+  if (payBtn) { payBtn.disabled = true; payBtn.dataset.label = payBtn.textContent; payBtn.textContent = "جارٍ الترحيل…"; }
+  try {
+    await checkoutInner(mount);
+  } finally {
+    POS.busy = false;
+    const b2 = document.getElementById("pos-pay");
+    if (b2) { b2.disabled = false; if (b2.dataset.label) b2.textContent = b2.dataset.label; }
+  }
+}
+
+async function checkoutInner(mount) {
   if (!CART.lines.length) { toast("السلة فاضية", "err"); return; }
   const t = cartTotals();
   t.total = roundCash(t.total).total;
@@ -582,7 +604,8 @@ async function checkout(mount) {
   if (cardAmt > 0) payments.push({ method: "card", amount: Math.min(cardAmt, Math.max(0, t.total - Math.min(cashAmt, t.total))), account_id: accId });
   if (dueAmt > 0) payments.push({ method: "credit", amount: dueAmt });
   const payload = {
-    id: uid(),
+    // معرّف ثابت للسلة: لو اتبعت مرتين (شبكة بطيئة) السيرفر بيرفض التكرار بنفس الـid
+    id: CART.opId || (CART.opId = uid()),
     warehouse_id: S.warehouseId,
     customer_id: CART.customerId,
     payment_method: dueAmt > 0 ? (covered > 0 ? "mixed" : "credit") : (cardAmt > 0 && cashAmt > 0 ? "mixed" : (cardAmt > 0 ? "card" : "cash")),
@@ -619,7 +642,13 @@ async function checkout(mount) {
       payload.approval_pin = pin;
       r = await rpc("api_post_sale", { p: payload });
     }
-    if (!r || !r.ok) throw new Error((r && r.message) || "تعذر ترحيل الفاتورة");
+    // رفض من السيرفر: نعرض السبب ونخرج من غير طابور ومن غير إيصال
+    if (!r || !r.ok) {
+      const msg = (r && (r.message || r.error)) || "تعذر ترحيل الفاتورة";
+      toast("الفاتورة ما اترحلتش: " + msg, "err");
+      if (r && r.error === "insufficient_stock" && r.items) LS.set("sm.conflict", (LS.get("sm.conflict", []) || []).concat([{ at: Date.now(), message: msg, items: r.items }]));
+      return;
+    }
     snapshot.invoice_no = r.invoice_no;
     if (POS.fromDoc && r.sale_id) {
       rpc("api_sales_doc_invoiced", { p_id: POS.fromDoc, p_sale_id: r.sale_id })
@@ -634,7 +663,9 @@ async function checkout(mount) {
     if (screenCfg("pos").auto_print !== false) printReceipt(snapshot);
     refreshAll(["items", "item_stock", "sales"]).then(() => route());
   } catch (e) {
-    // أوفلاين: نحفظ في طابور
+    // رفض السيرفر (مخزون/صلاحية/خطأ قاعدة بيانات) مش انقطاع نت: نعرض السبب ومفيش إيصال ولا طابور
+    if (S.online && !isNetError(e)) { toast("الفاتورة ما اترحلتش: " + (e.message || "خطأ من السيرفر"), "err"); return; }
+    // أوفلاين حقيقي: نحفظ في طابور
     queueOp({ kind: "sale", payload });
     snapshot.invoice_no = "محلي-" + String(Date.now()).slice(-6);
     toast("النت قطع — الفاتورة اتحفظت وهتترحّل لوحدها", "warn");
@@ -716,6 +747,11 @@ async function ensureShift(mount) {
   let r = null;
   try { r = await rpc("api_shift_current", {}); } catch (e) { return; }
   SHIFT = r && r.ok ? r.shift : null;
+  S.shift = SHIFT;   // كان بيتسجل في SHIFT بس، فشريط الوردية فوق كان دايمًا "مقفولة"
+  const ptShift = document.getElementById("pt-shift");
+  if (ptShift) ptShift.textContent = SHIFT ? "مفتوحة" : "مقفولة";
+  const dot = document.querySelector("#pt-shift") && document.querySelector("#pt-shift").closest(".pos-top-item")?.querySelector(".dot");
+  if (dot) dot.className = "dot " + (SHIFT ? "on" : "off");
   const me = (S.session && S.session.user) || {};
   if (SHIFT) {
     const hoursOpen = (Date.now() - new Date(SHIFT.opened_at).getTime()) / 36e5;

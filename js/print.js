@@ -222,8 +222,10 @@ function printDoc(part, bodyHtml, data) {
   printStyleEl().textContent = printPageCss(part, cfg, pageH);
   document.body.classList.add("printing-area");
   box.innerHTML = new Array(copies).fill(one).join("");
+  try { window.addEventListener("afterprint", printExit, { once: true }); } catch (e) {}
   window.print();
-  setTimeout(printExit, 600);
+  // احتياطي لو afterprint مش مدعوم (بعض متصفحات الموبايل)
+  setTimeout(printExit, 4000);
 }
 
 /* قياس طول الإيصال الحراري عشان صفحة الطباعة تطلع على قد المحتوى بالظبط */
@@ -263,8 +265,10 @@ function printPage(part) {
   foot.id = "print-foot"; foot.className = "print-only";
   foot.innerHTML = printFootHtml(p, null);
   host.appendChild(foot);
+  try { window.addEventListener("afterprint", printExit, { once: true }); } catch (e) {}
   window.print();
-  setTimeout(printExit, 600);
+  // احتياطي لو afterprint مش مدعوم (بعض متصفحات الموبايل)
+  setTimeout(printExit, 4000);
 }
 
 /* ---------- ملصقات الباركود ---------- */
@@ -306,8 +310,10 @@ function printLabels(rows) {
     #print-area .lbl-code{font-size:.85em;font-family:monospace;letter-spacing:.2px}
     #print-area svg{display:block;margin:0 auto}
   </style>${sheets}`;
+  try { window.addEventListener("afterprint", printExit, { once: true }); } catch (e) {}
   window.print();
-  setTimeout(printExit, 600);
+  // احتياطي لو afterprint مش مدعوم (بعض متصفحات الموبايل)
+  setTimeout(printExit, 4000);
 }
 
 /* ---------- صفحات تجريبية (زرار «طباعة تجريبية») ---------- */

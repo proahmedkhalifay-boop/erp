@@ -1,4 +1,13 @@
 /* documents.js — سجل المستندات الموحّد: بحث، فلترة، تفاصيل، إلغاء بعكس الأثر */
+
+/* روابط المرفقات: بس data:image/* أو data:application/pdf أو https — عشان javascript: وأمثالها ما تتفتحش */
+function safeAttachmentHref(a) {
+  const u = String((a && a.data_url) || "");
+  if (/^data:image\//i.test(u)) return u;
+  if (/^data:application\/pdf/i.test(u)) return u;
+  if (/^https:\/\//i.test(u)) return u;
+  return "";
+}
 const DOC_TYPES = [["", "كل الأنواع"], ["sales", "فواتير البيع"], ["purchases", "فواتير الشراء"], ["returns", "المرتجعات"], ["vouchers", "السندات"]];
 
 function docBadge(status) {
@@ -105,7 +114,7 @@ async function openDoc(d, after) {
       const rows = await rest("doc_attachments", { filters: "store_id=eq." + storeId() + "&doc_id=eq." + d.id, order: "created_at.desc", limit: 20 });
       attWrap.querySelector("#att-list").innerHTML = rows.length ? rows.map(a =>
         `<div style="display:flex;gap:8px;align-items:center;margin:4px 0">
-          <a href="${esc(a.data_url || "#")}" target="_blank" rel="noopener" download="${esc(a.filename || "file")}">${esc(a.filename || "ملف")}</a>
+          ${safeAttachmentHref(a) ? `<a href="${esc(safeAttachmentHref(a))}" target="_blank" rel="noopener" download="${esc(a.filename || "file")}">${esc(a.filename || "ملف")}</a>` : `<span class="muted">${esc(a.filename || "ملف")} — رابط غير مسموح</span>`}
           <span class="muted">${a.byte_size ? Math.round(a.byte_size / 1024) + " ك.ب" : ""}</span>
           <button class="icon-btn" data-del-att="${esc(a.id)}">🗑️</button></div>`).join("")
         : "مفيش مرفقات";

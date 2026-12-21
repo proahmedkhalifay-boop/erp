@@ -48,10 +48,15 @@ function tafqit(num) {
     }
   });
   if (rest) parts.push(below1000(rest));
-  let words = parts.length ? parts.join(" و") : "صفر";
-  words += " جنيهًا";
-  if (frac) words += " و" + below1000(frac) + " قرشًا";
-  return words + " فقط";
+  const words = parts.length ? parts.join(" و") : "صفر";
+  // صيغة العدد المعدود: ١ جنيه واحد، ٢ جنيهان، ٣–١٠ جنيهات، ١١+ جنيهًا
+  const unit = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : (n >= 3 && n <= 10) ? few : many);
+  let out = int === 1 ? "جنيه واحد" : int === 2 ? "جنيهان" : words + " " + unit(int, "جنيه", "جنيهان", "جنيهات", "جنيهًا");
+  if (frac) {
+    const fw = below1000(frac);
+    out += " و" + (frac === 1 ? "قرش واحد" : frac === 2 ? "قرشان" : fw + " " + unit(frac, "قرش", "قرشان", "قروش", "قرشًا"));
+  }
+  return out + " فقط";
 }
 
 function docMetaTable(rows) {

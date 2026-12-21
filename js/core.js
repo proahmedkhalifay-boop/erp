@@ -20,7 +20,12 @@ const TABLES = ["warehouses", "categories", "units", "items", "item_units", "ite
 const $ = (sel, root) => (root || document).querySelector(sel);
 const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+const uid = () => {
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  // بديل بشكل UUID صالح — "id-..." كان بيترفض في أعمدة uuid
+  const h = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, "0");
+  return (h() + h() + "-" + h() + "-4" + h().slice(1) + "-a" + h().slice(1) + "-" + h() + h() + h()).toLowerCase();
+};
 
 function money(n) {
   const v = Number(n || 0);
@@ -235,13 +240,65 @@ async function refreshAll(tables) {
 /* ---------- طابور الكتابة (أوفلاين) ---------- */
 function outbox() { return LS.get("sm.outbox", []); }
 function outboxSet(q) { LS.set("sm.outbox", q); renderOutboxBadge(); }
-function queueOp(op) { const q = outbox(); q.push(Object.assign({ op_id: uid(), ts: Date.now() }, op)); outboxSet(q); }
+function queueOp(op) {
+  const q = outbox();
+  q.push(Object.assign({ op_id: uid(), ts: Date.now(), store_id: storeId(), user_id: (S.session && S.session.user ? S.session.user.id : null) }, op));
+  outboxSet(q);
+}
+/* عمليات اترفضت من السيرفر — بتفضل محفوظة لحد ما حد يراجعها بدل ما تختفي */
+function failedOps() { return LS.get("sm.outbox.failed", []); }
+function failedSet(q) { LS.set("sm.outbox.failed", q); renderOutboxBadge(); }
+function moveToFailed(item, reason) {
+  const f = failedOps();
+  f.push(Object.assign({}, item, { failed_at: Date.now(), reason: reason || "" }));
+  failedSet(f);
+}
 function renderOutboxBadge() {
-  const n = outbox().length;
+  const n = outbox().length, f = failedOps().length;
   const pill = $("#net-pill");
   if (!pill) return;
-  if (n) { pill.textContent = "بانتظار المزامنة: " + n; pill.classList.add("warn"); }
-  else { pill.textContent = S.online ? "متصل" : "أوفلاين"; pill.classList.toggle("warn", !S.online); }
+  if (f) { pill.textContent = "عمليات محتاجة مراجعة: " + f; pill.classList.add("warn"); pill.style.cursor = "pointer"; pill.onclick = openFailedOps; }
+  else if (n) { pill.textContent = "بانتظار المزامنة: " + n; pill.classList.add("warn"); pill.onclick = null; }
+  else { pill.textContent = S.online ? "متصل" : "أوفلاين"; pill.classList.toggle("warn", !S.online); pill.onclick = null; }
+}
+
+/* شاشة العمليات المرفوضة: إعادة محاولة أو حذف يدوي */
+function openFailedOps() {
+  const list = failedOps();
+  const m = modal({
+    title: "عمليات محتاجة مراجعة (" + list.length + ")",
+    wide: true,
+    body: list.length ? `<div class="table-wrap" style="max-height:55vh"><table>
+        <thead><tr><th>النوع</th><th>الوقت</th><th>السبب</th><th></th></tr></thead>
+        <tbody>${list.map((f, i) => `<tr>
+          <td>${esc(opLabel(f))}</td>
+          <td>${esc(fmtDT(new Date(f.failed_at || f.ts).toISOString()))}</td>
+          <td class="wrap">${esc(f.reason || "—")}</td>
+          <td><button class="btn btn-ghost btn-sm" data-retry="${i}">إعادة محاولة</button>
+              <button class="icon-btn" data-drop="${i}" title="حذف">${ic("trash", 14)}</button></td>
+        </tr>`).join("")}</tbody></table></div>`
+      : `<p class="muted">مفيش عمليات مرفوضة.</p>`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+  });
+  m.body.querySelectorAll("[data-retry]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.retry, f = failedOps()[i];
+    if (!f) return;
+    const rest2 = failedOps().filter((_, x) => x !== i);
+    failedSet(rest2);
+    const q = outbox(); q.push(f); outboxSet(q);
+    m.close(); toast("هنحاول ترحيلها تاني"); flushOutbox();
+  });
+  m.body.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.drop;
+    failedSet(failedOps().filter((_, x) => x !== i));
+    m.close(); openFailedOps();
+  });
+}
+function opLabel(f) {
+  if (f.kind === "sale") return "فاتورة بيع";
+  if (f.kind === "rpc") return "عملية " + (f.fn || "");
+  if (f.kind === "delete") return "حذف في " + (f.table || "");
+  return (f.kind === "update" ? "تعديل " : "إضافة ") + (f.table || "");
 }
 
 async function flushOutbox() {
@@ -250,7 +307,13 @@ async function flushOutbox() {
   if (!q.length) { renderOutboxBadge(); return; }
   S.syncing = true;
   const remain = [];
+  const myStore = storeId(), myUser = (S.session && S.session.user ? S.session.user.id : null);
   for (const item of q) {
+    // عمليات اتعملت في جلسة/محل تاني: منرحّلهاش باسم الجلسة الحالية
+    if ((item.store_id && myStore && item.store_id !== myStore) || (item.user_id && myUser && item.user_id !== myUser)) {
+      moveToFailed(item, "اتعملت في جلسة/محل تاني — راجعها يدويًا");
+      continue;
+    }
     try {
       if (item.table === "items") {
         // الأصناف ملهاش كتابة مباشرة من الـAPI — بتمر على الدالة
@@ -264,18 +327,22 @@ async function flushOutbox() {
       else if (item.kind === "sale") {
         const r = await rpc("api_post_sale", { p: item.payload });
         if (!r || !r.ok) {
-          if (r && (r.error === "forbidden" || r.error === "no_shift")) { toast("فواتير أوفلاين مرفوضة: " + (r.message || ""), "err"); continue; }
+          if (r && (r.error === "forbidden" || r.error === "no_shift")) { moveToFailed(item, (r.message || r.error)); continue; }
           if (r && r.error === "insufficient_stock") {
             // تعارض أوفلاين: صنف اتباع على جهاز تاني وخلص
             toast("فاتورة أوفلاين مرفوضة — " + (r.message || "الرصيد مش كافي") + ". راجع الفاتورة قبل إعادة المحاولة.", "err");
             LS.set("sm.conflict", (LS.get("sm.conflict", []) || []).concat([{ at: Date.now(), message: r.message, items: r.items }]));
+            moveToFailed(item, (r.message || "الرصيد مش كافي"));
             continue;
           }
           throw new Error((r && r.message) || "sale failed");
         }
       }
     } catch (e) {
-      if (e.status && e.status >= 400 && e.status < 500) { toast("عملية لم تُقبل: " + e.message, "err"); continue; }
+      // 401: الجلسة انتهت — نوقف التفريغ ونحتفظ بكل حاجة لحد ما يدخل تاني
+      if (e.status === 401 || e.status === 403) { remain.push(item); toast("انتهت الجلسة — سجّل دخول تاني وكمّل المزامنة", "err"); break; }
+      // 4xx تاني: مفيش فايدة من إعادة المحاولة بصمت → تنقل لقائمة «محتاجة مراجعة»
+      if (e.status && e.status >= 400 && e.status < 500) { moveToFailed(item, e.message); continue; }
       remain.push(item);
     }
   }
@@ -288,6 +355,7 @@ async function flushOutbox() {
 async function saveRow(table, row, isNew) {
   const now = new Date().toISOString();
   const payload = Object.assign({}, row);
+  const before = cacheGet(table).slice();   // للحالة اللي نرجعها لو السيرفر رفض
   if (isNew) {
     payload.id = payload.id || uid();
     payload.created_at = payload.created_at || now;
@@ -305,7 +373,11 @@ async function saveRow(table, row, isNew) {
       const out = await rest(table, { method: "POST", body: payload, prefer: "return=representation" });
       if (out && out[0]) cacheMerge(table, out);
       return (out && out[0]) || payload;
-    } catch (e) { if (isNetError(e)) setNet(false); if (isNetError(e)) queueOp({ kind: "insert", table, payload }); throw e; }
+    } catch (e) {
+      if (isNetError(e)) { setNet(false); queueOp({ kind: "insert", table, payload }); return payload; }  // اتحفظ محليًا
+      cacheSet(table, before);   // رفض من السيرفر → نشيل الصف الوهمي من الكاش
+      throw e;
+    }
   }
   payload.updated_at = now;
   delete payload.created_at;
@@ -321,10 +393,15 @@ async function saveRow(table, row, isNew) {
     const out = await rest(table, { method: "PATCH", filters: "id=eq." + row.id, body: payload, prefer: "return=representation" });
     if (out && out[0]) cacheMerge(table, out);
     return (out && out[0]) || row;
-  } catch (e) { if (isNetError(e)) setNet(false); if (isNetError(e)) queueOp({ kind: "update", table, id: row.id, payload }); throw e; }
+  } catch (e) {
+    if (isNetError(e)) { setNet(false); queueOp({ kind: "update", table, id: row.id, payload }); return row; }
+    cacheSet(table, before);
+    throw e;
+  }
 }
 
 async function deleteRow(table, id) {
+  const before = cacheGet(table).slice();
   cacheRemove(table, id);
   if (!S.online) { queueOp({ kind: "delete", table, id }); return; }
   try {
@@ -334,8 +411,11 @@ async function deleteRow(table, id) {
       return;
     }
     await rest(table, { method: "DELETE", filters: "id=eq." + id });
+  } catch (e) {
+    if (isNetError(e)) { setNet(false); queueOp({ kind: "delete", table, id }); return; }
+    cacheSet(table, before);   // الحذف اترفض → الصف يرجع للكاش
+    throw e;
   }
-  catch (e) { if (isNetError(e)) setNet(false); if (isNetError(e)) queueOp({ kind: "delete", table, id }); throw e; }
 }
 
 /* ---------- حالة الشبكة ---------- */

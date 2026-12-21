@@ -40,6 +40,9 @@
 <script>
 const CH = ("BroadcastChannel" in window) ? new BroadcastChannel("sm-pos") : null;
 const fmt = n => (Math.round(Number(n || 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ج.م";
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 function render(d) {
   if (d.store) document.getElementById("c-store").textContent = d.store;
   const body = document.getElementById("c-body");
@@ -49,7 +52,7 @@ function render(d) {
   }
   body.innerHTML = `<table>
       <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-      <tbody>${d.lines.map(l => `<tr><td>${l.name}</td><td>${l.qty}</td><td>${fmt(l.unit_price)}</td>
+      <tbody>${d.lines.map(l => `<tr><td>${esc(l.name)}</td><td>${esc(l.qty)}</td><td>${fmt(l.unit_price)}</td>
         <td>${fmt(l.qty * l.unit_price - (l.discount || 0))}</td></tr>`).join("")}</tbody>
     </table>
     ${d.discount ? `<div class="total"><span>خصم</span><b class="discount" style="font-size:30px">${fmt(d.discount)}</b></div>` : ""}
