@@ -756,6 +756,7 @@ function renderSettings(mount) {
           <button class="btn btn-primary" id="save-settings">حفظ الإعدادات</button>
         </div>
       </div>`;
+    wireImageField(body.querySelector('[data-k="logo_url"]'), { maxDim: 600 });
     body.querySelector("#save-settings").onclick = async () => {
       const g = k => body.querySelector(`[data-k="${k}"]`).value;
       const payload = {

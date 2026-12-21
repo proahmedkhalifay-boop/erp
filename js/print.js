@@ -141,9 +141,20 @@ function printQrText(p, data) {
 /* ---------- هيكل المستند: لوجو، اسم المحل، ملاحظات، تذييل، QR ---------- */
 function printMultiline(s) { return esc(String(s || "")).replace(/\n/g, "<br>"); }
 
+/* لوجو المحل من الإعدادات العامة (يُستخدم لو إعدادات الطباعة ملهاش لوجو) */
+function storeLogoUrl() {
+  try {
+    const rows = cacheGet("store_settings") || [];
+    const key = (typeof storeId === "function" ? storeId() : null);
+    const row = rows.find(x => !key || x.store_id === key) || rows[0];
+    return (row && row.logo_url) || "";
+  } catch (e) { return ""; }
+}
+
 function printLogo(p, name) {
   const size = Math.max(6, Math.min(45, Number(p.logo_size) || (printIsRoll(p.size) ? 9 : 16)));
-  if (p.logo_url) return `<img class="pd-logo" src="${esc(p.logo_url)}" alt="" style="width:${size}mm;height:${size}mm">`;
+  const logo = p.logo_url || storeLogoUrl();
+  if (logo) return `<img class="pd-logo" src="${esc(logo)}" alt="" style="width:${size}mm;height:${size}mm">`;
   const ch = String(name || "").trim().charAt(0) || "م";
   return `<div class="pd-logo pd-mono" style="width:${size}mm;height:${size}mm;font-size:${Math.round(size * 1.15)}pt">${esc(ch)}</div>`;
 }
@@ -437,7 +448,7 @@ function printOptsHtml(p, part) {
       <label class="field"><span>رقم الفاتورة</span>${sel("show_invoice_no", [["true", "يظهر"], ["false", "مخفي"]], String(p.show_invoice_no !== false))}</label>
     </div>` : ""}
     <div class="grid2" style="margin-top:10px">
-      <label class="field"><span>رابط اللوجو (اتركه فاضي لاسم المحل)</span><input data-p="logo_url" dir="ltr" value="${esc(p.logo_url || "")}" placeholder="https://.../logo.png"></label>
+      <label class="field"><span>لوجو الإيصال (اتركه فاضي لاسم المحل)</span><input data-p="logo_url" dir="ltr" value="${esc(p.logo_url || "")}" placeholder="https://.../logo.png"></label>
       <label class="field"><span>نص التذييل (لو فاضي بياخد «تذييل الإيصال» من الإعدادات ← عام)</span><input data-p="footer_text" value="${esc(p.footer_text || "")}"></label>
       <label class="field"><span>ملاحظات تُطبع تحت الفاتورة</span><input data-p="notes_text" value="${esc(p.notes_text || "")}" placeholder="مثال: البضاعة المباعة لا تُرد إلا خلال ١٤ يوم"></label>
       <label class="field"><span>نص QR المخصص</span><input data-p="qr_custom" value="${esc(p.qr_custom || "")}"></label>
@@ -469,6 +480,7 @@ function renderPrintTab(body, storeKey) {
         </div>
       </div>`).join("")}`;
   if (!editable) body.querySelectorAll("[data-part] input,[data-part] select,[data-save]").forEach(e => { e.disabled = true; });
+  body.querySelectorAll('[data-p="logo_url"]').forEach(el => { if (editable) wireImageField(el, { maxDim: 600, clearLabel: "شيل اللوجو" }); });
   body.querySelectorAll("[data-part] select,[data-part] input").forEach(el => {
     if (el.hasAttribute("disabled")) return;
     el.onchange = () => { const part = el.closest("[data-part]").dataset.part; const box = body.querySelector("#pv-" + part); if (box) box.innerHTML = printPreview(part, storeKey); };
