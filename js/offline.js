@@ -110,6 +110,7 @@ function shiftSummaryLocal(shiftId) {
     returns_total: offR2(returns.reduce((a, r) => a + Number(r.total || 0), 0)),
     credit_total: offR2(creditTotal),
     cash_in: offR2(cashIn), cash_out: offR2(cashOut),
-    expected_cash: offR2(Number(shift.opening_float || 0) + cashIn - cashOut),
+    // العهدة الافتتاحية مسجلة كحركة دخول، فالمتوقع = الداخل − الخارج (نفس api_shift_summary)
+    expected_cash: offR2(cashIn - cashOut),
     local: true, queued_sales: queued.length };
 }

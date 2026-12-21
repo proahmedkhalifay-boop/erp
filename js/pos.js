@@ -679,6 +679,7 @@ async function checkoutInner(mount) {
     // معرّف ثابت للسلة: لو اتبعت مرتين (شبكة بطيئة) السيرفر بيرفض التكرار بنفس الـid
     id: CART.opId || (CART.opId = uid()),
     warehouse_id: S.warehouseId,
+    shift_id: (S.shift && S.shift.id) || (SHIFT && SHIFT.id) || null,
     customer_id: CART.customerId,
     payment_method: dueAmt > 0 ? (covered > 0 ? "mixed" : "credit") : (cardAmt > 0 && cashAmt > 0 ? "mixed" : (cardAmt > 0 ? "card" : "cash")),
     discount: Number(CART.discount || 0),
