@@ -941,19 +941,20 @@ function openSellByAmount() {
     if (!(price > 0)) { prev.textContent = "الصنف مالوش سعر بيع محدد — ظبط السعر الأول."; prev.className = "alert alert-amber"; return; }
     const weighty = unitIsWeighty(unitId, item);
     if (weighty) {
-      const qty = Math.floor((amount / price) * 1000) / 1000;   // ٣ خانات للكيلو/اللتر
+      // بنقرّب الكمية لفوق ٣ خانات، وبعدين بنخصم الفرق على السطر — كده الإجمالي = المبلغ بالظبط
+      const qty = Math.ceil((amount / price) * 1000 - 1e-9) / 1000;
       const lineTotal = Math.round(qty * price * 100) / 100;
-      const diff = Math.round((amount - lineTotal) * 100) / 100;
-      calc = { item, unitId, price, qty, lineTotal, diff, weighty };
+      const diff = Math.round((lineTotal - amount) * 100) / 100;
+      calc = { item, unitId, price, qty, lineTotal, diff, amount, weighty };
       prev.className = "alert alert-green";
       prev.innerHTML = `الكمية المحسوبة: <b>${num(qty, 3)} ${esc(refName("units", unitId) || "")}</b> × ${money(price)} = <b>${money(lineTotal)}</b>`
-        + (Math.abs(diff) > 0.004 ? ` · هيضاف فرق <b>${money(diff)}</b> على السطر عشان الإجمالي يساوي ${money(amount)} بالظبط` : "");
+        + (diff > 0.004 ? ` · هيتم خصم <b>${money(diff)}</b> من السطر عشان الإجمالي يساوي ${money(amount)} بالظبط` : "");
     } else {
       const qty = Math.floor((amount / price) * 1000) / 1000;
       const whole = Math.floor(qty);
       const lineTotal = Math.round(whole * price * 100) / 100;
       const left = Math.round((amount - lineTotal) * 100) / 100;
-      calc = { item, unitId, price, qty: whole, lineTotal, diff: left, weighty: false };
+      calc = { item, unitId, price, qty: whole, lineTotal, diff: left, amount, weighty: false };
       prev.className = "alert alert-amber";
       prev.innerHTML = `الكمية المحسوبة: <b>${num(whole, 0)} ${esc(refName("units", unitId) || "وحدة")}</b> × ${money(price)} = <b>${money(lineTotal)}</b>`
         + (left > 0.004 ? ` · الباقي <b>${money(left)}</b> مش مكمّل وحدة كاملة — هيفضل على العميل أو تحوّله لصنف تاني` : "");
@@ -979,12 +980,11 @@ function openSellByAmount() {
     const line = CART.lines.find(l => l.item_id === calc.item.id && l.unit_id === calc.unitId);
     if (line) {
       line.unit_price = calc.price;
-      // نظبط إجمالي السطر على المبلغ المطلوب بالظبط
+      // نظبط إجمالي السطر على المبلغ المطلوب بالظبط (خصم فرق التقريب)
       const raw = Math.round(line.qty * line.unit_price * 100) / 100;
-      const target = Math.round((calc.lineTotal + (calc.diff || 0)) * 100) / 100;
+      const target = Math.round(Number(calc.amount || 0) * 100) / 100;
       const delta = Math.round((raw - target) * 100) / 100;
-      if (delta > 0.004) line.discount = delta;        // خصم بالفرق
-      else if (delta < -0.004) line.addition = -delta; // زيادة بالفرق
+      line.discount = delta > 0.004 ? delta : 0;
       drawCart();
     }
     toast("اتضاف: " + calc.item.name + " — " + num(calc.qty, 3));
