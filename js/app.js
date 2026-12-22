@@ -290,8 +290,13 @@ async function bootApp() {
   initGlobalSearch();
   try { printApply(); } catch (e) {}
   try { applyBranding(); } catch (e) {}
-  if (me.role === "store_manager") {
-    setTimeout(() => { rpc("api_backup_daily", { p_force: false }).catch(() => {}); }, 4000);
+  // نسخة احتياطية تلقائية يومية: أول ما المالك/المدير يفتح البرنامج في اليوم
+  if ((me.role === "store_manager" || me.role === "super_admin") && storeId()) {
+    setTimeout(() => {
+      rpc("api_backup_daily", { p_force: false }).then(r => {
+        if (r && r.ok && r.created) toast("اتعملت نسخة احتياطية تلقائية لليوم ✅");
+      }).catch(() => {});
+    }, 5000);
   }
 
   // ارسم فورًا من الكاش (أوفلاين أولًا) وبعدين حدّث في الخلفية
@@ -868,20 +873,21 @@ function renderSettings(mount) {
   const drawBackup = () => {
     const bcfg = screenCfgStore(storeKey, "backup");
     const autoOn = bcfg.auto !== false;
-    const keep = Number(bcfg.keep || 14);
+    const keep = Number(bcfg.keep || 30);
     body.innerHTML = `<div class="panel"><div class="panel-head"><h3>${ic("folder")} نسخة احتياطية</h3></div>
         <div class="panel-body" style="padding:16px">
           <div class="grid2" style="margin-bottom:12px">
             <label class="field"><span>نسخة تلقائية يومية</span><select id="bk-auto">
-              <option value="true" ${autoOn ? "selected" : ""}>مفعّلة (أول دخول كل يوم)</option>
+              <option value="true" ${autoOn ? "selected" : ""}>مفعّلة (كل ٢٤ ساعة — أول دخول في اليوم)</option>
               <option value="false" ${!autoOn ? "selected" : ""}>موقوفة</option></select></label>
-            <label class="field"><span>عدد النسخ التلقائية المحفوظة</span><input id="bk-keep" type="number" min="1" max="90" value="${keep}"></label>
+            <label class="field"><span>عدد النسخ التلقائية المحفوظة (الافتراضي ٣٠)</span><input id="bk-keep" type="number" min="1" max="90" value="${keep}"></label>
           </div>
           <button class="btn btn-ghost btn-sm" id="bk-savecfg" style="margin-bottom:14px">حفظ إعدادات النسخ التلقائي</button>
           <div class="toolbar" style="margin-bottom:12px">
             <button class="btn btn-primary btn-sm" id="bk-now">نسخة احتياطية الآن (على السيرفر)</button>
             <button class="btn btn-ghost btn-sm" id="bk-download">تنزيل نسخة على الجهاز</button>
           </div>
+          <div id="bk-lastauto" class="alert alert-green" style="margin-bottom:10px">جارٍ تحميل حالة النسخ…</div>
           <div id="bk-list"><div class="muted">جارٍ تحميل النسخ…</div></div>
           <p class="muted">النسخة بتشمل: الأصناف، الفواتير، المرتجعات، الخزينة، السندات، الفترات، والإعدادات.</p>
           ${isSuper ? `<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
@@ -907,11 +913,17 @@ function renderSettings(mount) {
       try {
         const r = await rpc("api_backup_list", {});
         const rows = (r && r.rows) || [];
+        const lastEl = body.querySelector("#bk-lastauto");
+        if (lastEl) {
+          lastEl.innerHTML = r && r.last_auto
+            ? `آخر نسخة تلقائية: <b>${esc(fmtDT(r.last_auto))}</b> · محفوظ ${num(r.auto_count || 0, 0)} نسخة تلقائية (بيتحفظ آخر ${keep})`
+            : "لسه مفيش نسخة تلقائية — هتتعمل أول ما تفتح البرنامج (مرة كل ٢٤ ساعة).";
+        }
         box.innerHTML = rows.length ? `<div class="table-wrap"><table>
           <thead><tr><th>التاريخ</th><th>النوع</th><th>الحجم</th><th></th></tr></thead>
           <tbody>${rows.map(b => `<tr>
             <td>${fmtDT(b.created_at)}</td>
-            <td>${b.kind === "auto" ? '<span class="badge badge-green">تلقائية</span>' : (b.kind === "pre_reset" ? '<span class="badge badge-amber">قبل تصفير</span>' : '<span class="badge badge-gray">يدوية</span>')}</td>
+            <td>${(b.kind === "auto" || b.kind === "auto_daily") ? '<span class="badge badge-green">تلقائية يومية</span>' : (b.kind === "pre_reset" ? '<span class="badge badge-amber">قبل تصفير</span>' : '<span class="badge badge-gray">يدوية</span>')}</td>
             <td>${num((b.size_bytes || 0) / 1024, 0)} ك.ب</td>
             <td><button class="btn btn-ghost btn-sm" data-bkdl="${esc(b.id)}">تنزيل</button></td></tr>`).join("")}</tbody></table></div>`
           : `<div class="empty">مفيش نسخ محفوظة على السيرفر — اضغط «نسخة احتياطية الآن»</div>`;
