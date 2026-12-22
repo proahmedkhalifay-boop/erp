@@ -973,7 +973,7 @@ function renderSettings(mount) {
     const loadBk = async () => {
       const box = body.querySelector("#bk-list");
       try {
-        const r = await rpc("api_backup_list", {});
+        const r = await rpc("api_backup_list", { p_store: storeKey || null });
         const rows = (r && r.rows) || [];
         const lastEl = body.querySelector("#bk-lastauto");
         if (lastEl) {
@@ -1012,7 +1012,7 @@ function renderSettings(mount) {
     };
     body.querySelector("#bk-now").onclick = async () => {
       try {
-        const r = await rpc("api_backup_daily", { p_force: true });
+        const r = await rpc("api_backup_daily", { p_force: true, p_store: storeKey || null });
         if (!r || !r.ok) throw new Error((r && r.message) || "تعذر النسخ");
         toast("اتعملت نسخة على السيرفر ✅");
         loadBk();
