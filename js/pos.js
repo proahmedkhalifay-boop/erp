@@ -71,6 +71,7 @@ function renderPOS(mount) {
       <button class="btn btn-ghost btn-sm" id="pt-return">مرتجع</button>
       <button class="btn btn-ghost btn-sm" id="pt-expense">${ic("wallet", 14)} مصروفات</button>
       <button class="btn btn-ghost btn-sm" id="pt-wa">${ic("receipt", 14)} واتساب</button>
+      <button class="btn btn-ghost btn-sm" id="pt-byamount">بيع بالمبلغ</button>
       <button class="btn btn-ghost btn-sm" id="pt-shift-btn">قفل الوردية</button>
     </div>
     <div class="pos-wrap">
@@ -346,6 +347,7 @@ function renderPOS(mount) {
   const ptShift = mount.querySelector("#pt-shift-btn"); if (ptShift) ptShift.onclick = () => closeShiftDialog();
   const ptExp = mount.querySelector("#pt-expense"); if (ptExp) ptExp.onclick = () => openExpenseDialog();
   const ptWa = mount.querySelector("#pt-wa"); if (ptWa) ptWa.onclick = () => waSendLastSale();
+  const ptAmt = mount.querySelector("#pt-byamount"); if (ptAmt) ptAmt.onclick = () => openSellByAmount();
   mount.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => {
     const m = b.dataset.pm;
     const cashEl = mount.querySelector("#pay-cash"), cardEl = mount.querySelector("#pay-card");
@@ -878,6 +880,116 @@ async function openShiftDialog() {
       } catch (e) { toast(e.message, "err"); resolve(false); }
     };
   });
+}
+
+/* بيع بالمبلغ: العميل يقول «بـ٥٠ جنيه جبنة» → البرنامج يحسب الكمية من سعر الوحدة */
+const WEIGHTY = ["كيلو", "كجم", "كيلوجرام", "جرام", "لتر", "مل", "متر"];
+function unitIsWeighty(unitId, item) {
+  const u = (cacheGet("units") || []).find(x => x.id === unitId);
+  const nm = (u && u.name) || "";
+  if (WEIGHTY.some(w => nm.includes(w))) return true;
+  const base = (cacheGet("units") || []).find(x => x.id === (item && item.base_unit_id));
+  return !!(base && WEIGHTY.some(w => (base.name || "").includes(w)));
+}
+
+function openSellByAmount() {
+  const items = (cacheGet("items") || []).filter(i => i.active !== false);
+  if (!items.length) { toast("مفيش أصناف محمّلة", "warn"); return; }
+  const m = modal({
+    title: "بيع بالمبلغ",
+    wide: true,
+    body: `<div class="grid2">
+        <label class="field"><span>الصنف</span>
+          <input id="sba-find" placeholder="اكتب اسم أو كود الصنف…" autocomplete="off">
+          <select id="sba-item" size="1" style="margin-top:6px">
+            ${items.slice(0, 300).map(i => `<option value="${esc(i.id)}">${esc(i.name)} — ${money(i.sale_price)}</option>`).join("")}
+          </select></label>
+        <label class="field"><span>المبلغ المطلوب (جنيه)</span>
+          <input id="sba-amount" type="number" step="0.01" inputmode="decimal" placeholder="50"></label>
+        <label class="field"><span>الوحدة</span><select id="sba-unit"></select></label>
+      </div>
+      <div id="sba-preview" class="alert alert-green" style="margin-top:12px">اكتب المبلغ عشان تشوف الكمية المحسوبة قبل الإضافة.</div>
+      <div class="alert alert-amber" style="margin-top:8px">الكمية المحسوبة بتظهر قبل الإضافة، والإجمالي بيتظبط على المبلغ بالظبط (أي كسور تقريب بتتحسب في الخصم/الزيادة على السطر).</div>`,
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="sba-add">أضف للسلة</button>`
+  });
+  const find = m.body.querySelector("#sba-find");
+  const sel = m.body.querySelector("#sba-item");
+  const amountEl = m.body.querySelector("#sba-amount");
+  const unitSel = m.body.querySelector("#sba-unit");
+  const prev = m.body.querySelector("#sba-preview");
+  let calc = null;
+
+  const fillUnits = () => {
+    const item = items.find(i => i.id === sel.value);
+    if (!item) return;
+    const units = (cacheGet("item_units") || []).filter(u => u.item_id === item.id);
+    const base = units.find(u => u.is_default_sale) || units.find(u => u.is_base) || units[0];
+    unitSel.innerHTML = units.length
+      ? units.map(u => `<option value="${esc(u.unit_id)}" ${base && u.id === base.id ? "selected" : ""}>${esc(refName("units", u.unit_id))}${Number(u.factor) > 1 ? " ×" + num(u.factor, 3) : ""} — ${money(priceFor(item, u.unit_id))}</option>`).join("")
+      : `<option value="">${esc(refName("units", item.base_unit_id) || "وحدة")}</option>`;
+    compute();
+  };
+
+  const compute = () => {
+    const item = items.find(i => i.id === sel.value);
+    const amount = Number(amountEl.value || 0);
+    calc = null;
+    if (!item) { prev.textContent = "اختار صنف."; return; }
+    if (!(amount > 0)) { prev.textContent = "اكتب المبلغ عشان تشوف الكمية المحسوبة قبل الإضافة."; prev.className = "alert alert-green"; return; }
+    const unitId = unitSel.value || item.base_unit_id;
+    const price = priceFor(item, unitId);
+    if (!(price > 0)) { prev.textContent = "الصنف مالوش سعر بيع محدد — ظبط السعر الأول."; prev.className = "alert alert-amber"; return; }
+    const weighty = unitIsWeighty(unitId, item);
+    if (weighty) {
+      const qty = Math.floor((amount / price) * 1000) / 1000;   // ٣ خانات للكيلو/اللتر
+      const lineTotal = Math.round(qty * price * 100) / 100;
+      const diff = Math.round((amount - lineTotal) * 100) / 100;
+      calc = { item, unitId, price, qty, lineTotal, diff, weighty };
+      prev.className = "alert alert-green";
+      prev.innerHTML = `الكمية المحسوبة: <b>${num(qty, 3)} ${esc(refName("units", unitId) || "")}</b> × ${money(price)} = <b>${money(lineTotal)}</b>`
+        + (Math.abs(diff) > 0.004 ? ` · هيضاف فرق <b>${money(diff)}</b> على السطر عشان الإجمالي يساوي ${money(amount)} بالظبط` : "");
+    } else {
+      const qty = Math.floor((amount / price) * 1000) / 1000;
+      const whole = Math.floor(qty);
+      const lineTotal = Math.round(whole * price * 100) / 100;
+      const left = Math.round((amount - lineTotal) * 100) / 100;
+      calc = { item, unitId, price, qty: whole, lineTotal, diff: left, weighty: false };
+      prev.className = "alert alert-amber";
+      prev.innerHTML = `الكمية المحسوبة: <b>${num(whole, 0)} ${esc(refName("units", unitId) || "وحدة")}</b> × ${money(price)} = <b>${money(lineTotal)}</b>`
+        + (left > 0.004 ? ` · الباقي <b>${money(left)}</b> مش مكمّل وحدة كاملة — هيفضل على العميل أو تحوّله لصنف تاني` : "");
+    }
+  };
+
+  find.oninput = () => {
+    const q = find.value.trim().toLowerCase();
+    if (!q) return;
+    const found = items.filter(i => (i.name || "").toLowerCase().includes(q) || String(i.code || "").includes(q)).slice(0, 50);
+    sel.innerHTML = found.map(i => `<option value="${esc(i.id)}">${esc(i.name)} — ${money(i.sale_price)}</option>`).join("");
+    if (found.length) fillUnits();
+  };
+  sel.onchange = fillUnits;
+  unitSel.onchange = compute;
+  amountEl.oninput = compute;
+  fillUnits();
+  setTimeout(() => find.focus(), 80);
+
+  m.foot.querySelector("#sba-add").onclick = () => {
+    if (!calc || !(calc.qty > 0)) { toast("اختار صنف واكتب مبلغ صحيح", "err"); return; }
+    addToCart(calc.item.id, calc.unitId, calc.qty);
+    const line = CART.lines.find(l => l.item_id === calc.item.id && l.unit_id === calc.unitId);
+    if (line) {
+      line.unit_price = calc.price;
+      // نظبط إجمالي السطر على المبلغ المطلوب بالظبط
+      const raw = Math.round(line.qty * line.unit_price * 100) / 100;
+      const target = Math.round((calc.lineTotal + (calc.diff || 0)) * 100) / 100;
+      const delta = Math.round((raw - target) * 100) / 100;
+      if (delta > 0.004) line.discount = delta;        // خصم بالفرق
+      else if (delta < -0.004) line.addition = -delta; // زيادة بالفرق
+      drawCart();
+    }
+    toast("اتضاف: " + calc.item.name + " — " + num(calc.qty, 3));
+    m.close();
+  };
 }
 
 /* إرسال آخر فاتورة على واتساب */
