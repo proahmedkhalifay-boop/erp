@@ -72,6 +72,7 @@ function renderPOS(mount) {
       <button class="btn btn-ghost btn-sm" id="pt-expense">${ic("wallet", 14)} مصروفات</button>
       <button class="btn btn-ghost btn-sm" id="pt-wa">${ic("receipt", 14)} واتساب</button>
       <button class="btn btn-ghost btn-sm" id="pt-byamount">بيع بالمبلغ</button>
+      <button class="btn btn-ghost btn-sm" id="pt-cam">${ic("box", 14)} مسح بالكاميرا</button>
       <button class="btn btn-ghost btn-sm" id="pt-shift-btn">قفل الوردية</button>
     </div>
     <div class="pos-wrap">
@@ -224,24 +225,58 @@ function renderPOS(mount) {
 
   const search = mount.querySelector("#pos-search");
   search.oninput = () => drawGrid(search.value);
+  // مسح كود واحد: باركود صنف، كود صنف، أو باركود ميزان (محلي ثم سيرفر)
+  const scanCode = async (raw) => {
+    const code = String(raw || "").trim();
+    if (!code) return false;
+    const bc = cacheGet("item_barcodes").find(b => b.barcode === code);
+    if (bc) { addToCart(bc.item_id, bc.unit_id); if (search) search.value = ""; drawGrid(""); return true; }
+    const item = items.find(i => (i.code || "") === code);
+    if (item) { addToCart(item.id); if (search) search.value = ""; drawGrid(""); return true; }
+    // ممكن يكون باركود ميزان — بنفكّه محليًا (يشتغل أوفلاين) وبعدين السيرفر لو المحلي مش عارف
+    const loc = (typeof scaleParseLocal === "function") ? scaleParseLocal(code) : { ok: false };
+    if (loc && loc.ok) { addToCart(loc.item_id, null, loc.qty); if (search) search.value = ""; drawGrid(""); return true; }
+    try {
+      const r = await rpc("api_scale_parse", { p_barcode: code });
+      if (r && r.ok) { addToCart(r.item_id, null, r.qty); if (search) search.value = ""; drawGrid(""); return true; }
+    } catch (err) { /* أوفلاين: نكمل */ }
+    toast("الباركود مش معروف: " + code, "err");
+    return false;
+  };
+  window.__posScan = scanCode;
+
   search.onkeydown = async (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const code = search.value.trim();
     if (!code) return;
-    const bc = cacheGet("item_barcodes").find(b => b.barcode === code);
-    if (bc) { addToCart(bc.item_id, bc.unit_id); search.value = ""; drawGrid(""); return; }
-    const item = items.find(i => (i.code || "") === code);
-    if (item) { addToCart(item.id); search.value = ""; drawGrid(""); return; }
-    // ممكن يكون باركود ميزان — بنفكّه محليًا (يشتغل أوفلاين) وبعدين السيرفر لو المحلي مش عارف
-    const loc = (typeof scaleParseLocal === "function") ? scaleParseLocal(code) : { ok: false };
-    if (loc && loc.ok) { addToCart(loc.item_id, null, loc.qty); search.value = ""; drawGrid(""); return; }
-    try {
-      const r = await rpc("api_scale_parse", { p_barcode: code });
-      if (r && r.ok) { addToCart(r.item_id, null, r.qty); search.value = ""; drawGrid(""); return; }
-    } catch (err) { /* أوفلاين: نكمل */ }
-    toast("الباركود مش معروف: " + code, "err");
+    await scanCode(code);
   };
+
+  const camBtn = mount.querySelector("#pt-cam");
+  if (camBtn) camBtn.onclick = () => openCameraScan(scanCode);
+
+  // سكان الليزر: بيبعت الكود بسرعة وينهيه بـEnter — بنجمعه حتى لو التركيز مش على خانة البحث
+  if (!window.__laserScan) {
+    window.__laserScan = { buf: "", t: 0 };
+    document.addEventListener("keydown", (e) => {
+      const bar = document.querySelector("#pos-search");
+      if (!bar) return;                       // مش في الكاشير
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;  // الحقل بيتصرف لوحده
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const st = window.__laserScan, now = Date.now();
+      if (now - st.t > 150) st.buf = "";
+      st.t = now;
+      if (e.key === "Enter") {
+        const code = st.buf.trim();
+        st.buf = "";
+        if (code.length >= 3 && typeof window.__posScan === "function") { e.preventDefault(); window.__posScan(code); }
+        return;
+      }
+      if (e.key && e.key.length === 1) st.buf += e.key;
+    });
+  }
 
   mount.querySelector("#pos-scale").onclick = async () => {
     const code = prompt("باركود الميزان:");
@@ -534,6 +569,56 @@ async function openCustomerDisplay() {
     toast("الشاشة اتفتحت محليًا — التوكن محتاج نت", "warn");
   }
   setTimeout(broadcastDisplay, 800);
+}
+
+async function openCameraScan(scanFn) {
+  if (!("BarcodeDetector" in window)) {
+    toast("المتصفح ده مش بيدعم قراءة الباركود بالكاميرا — استخدم سكان الليزر أو اكتب الكود", "warn");
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast("مفيش وصول للكاميرا على الجهاز ده", "warn");
+    return;
+  }
+  const m = modal({
+    title: "مسح بالكاميرا",
+    body: `<video id="cam-video" playsinline muted style="width:100%;max-height:52vh;border-radius:12px;background:#000"></video>
+      <div id="cam-hint" class="muted" style="margin-top:8px">وجّه الكاميرا ناحية الباركود…</div>`,
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+  });
+  let stream = null, stop = false;
+  const stopCam = () => { try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {} };
+  m.el.addEventListener("click", (e) => { if (e.target === m.el || (e.target.closest && e.target.closest("[data-close]"))) { stop = true; stopCam(); } });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+  } catch (e) {
+    m.body.querySelector("#cam-hint").textContent = "مش قادر أفتح الكاميرا — اسمح للمتصفح بالوصول للكاميرا وأعد المحاولة";
+    return;
+  }
+  const v = m.body.querySelector("#cam-video");
+  v.srcObject = stream;
+  try { await v.play(); } catch (e) {}
+  let det = null;
+  try { det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "itf", "qr_code"] }); }
+  catch (e) { try { det = new BarcodeDetector(); } catch (e2) { det = null; } }
+  const hint = m.body.querySelector("#cam-hint");
+  const loop = async () => {
+    if (stop || !document.body.contains(v)) { stopCam(); return; }
+    try {
+      const codes = det ? await det.detect(v) : [];
+      if (codes && codes.length && codes[0].rawValue) {
+        stop = true;
+        stopCam();
+        m.close();
+        toast("اتقرأ: " + codes[0].rawValue);
+        if (typeof scanFn === "function") await scanFn(codes[0].rawValue);
+        return;
+      }
+    } catch (e) { /* إطار مش واضح — نكمل */ }
+    setTimeout(loop, 220);
+  };
+  if (hint) hint.textContent = "وجّه الكاميرا ناحية الباركود… (بيقرأ EAN وCode128 وQR)";
+  loop();
 }
 
 function drawTotals() {
