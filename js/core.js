@@ -243,7 +243,7 @@ function storeId() {
 function _isSuper() { return !!(S.session && S.session.user && S.session.user.role === "super_admin"); }
 function trainOn() { try { return _isSuper() && sessionStorage.getItem("sm.training") === "1"; } catch (e) { return false; } }
 
-const ADMIN_RPCS = /^api_(admin_|login|logout|me$|create_store|next_store_code|store_public|store_detail|store_subscription_save|store_payment_|change_password|2fa_|account_update|recovery_|sessions_list|session_revoke|plans|support_add|store_settings_ensure)/;
+const ADMIN_RPCS = /^api_(admin_|backup_list|backup_get|backup_restore_id|login|logout|me$|create_store|next_store_code|store_public|store_detail|store_subscription_save|store_payment_|change_password|2fa_|account_update|recovery_|sessions_list|session_revoke|plans|support_add|store_settings_ensure)/;
 
 /* بيانات وهمية للتدريب — في الذاكرة بس، عمرها ما تتبعت للسيرفر */
 function trainRows(table) {

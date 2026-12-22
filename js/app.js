@@ -983,7 +983,8 @@ function renderSettings(mount) {
         }
         const warnEl = body.querySelector("#bk-warn");
         if (warnEl) {
-          const hrs = r && r.last_auto ? (Date.now() - new Date(r.last_auto).getTime()) / 3600000 : null;
+          const lastAny = (r && (r.last_auto || r.last_any)) || null;
+          const hrs = lastAny ? (Date.now() - new Date(lastAny).getTime()) / 3600000 : null;
           if (hrs === null) warnEl.innerHTML = `<div class="alert alert-amber" style="margin-bottom:10px">مفيش أي نسخة محفوظة لسه — اعمل نسخة دلوقتي.</div>`;
           else if (hrs > 48) warnEl.innerHTML = `<div class="alert alert-amber" style="margin-bottom:10px">آخر نسخة أقدم من ٤٨ ساعة (${num(hrs / 24, 1)} يوم) — اعمل نسخة احتياطية دلوقتي.</div>`;
           else warnEl.innerHTML = "";
