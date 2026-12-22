@@ -114,27 +114,29 @@ function renderPOS(mount) {
               <input id="loy-redeem" type="number" step="1" value="0"></label>
           </div>
           <div class="tot-box">
-            <div class="row-between"><span>الإجمالي الفرعي</span><b id="t-sub">0.00</b></div>
-            ${pcfg.allow_discount === false || !can("items.price") ? "" : `<label class="field" style="margin:6px 0"><span>خصم / إضافة على الفاتورة</span>
-              <div class="type-row" style="grid-template-columns:86px 78px 1fr">
+            <div class="tot-line">
+              <span>الإجمالي <b id="t-sub">0.00</b></span>
+              <span id="pos-adj-inline" style="display:none">خصم <b id="pos-adj-val">0.00</b></span>
+              <span>ضريبة <b id="t-tax">0.00</b></span>
+              <span class="tot-final">الإجمالي <b id="t-total">0.00</b></span>
+            </div>
+            ${pcfg.allow_discount === false || !can("items.price") ? "" : `<div class="type-row" style="grid-template-columns:86px 78px 1fr;margin-top:6px">
                 <select id="pos-adj-kind">
                   <option value="discount" ${CART.adjKind === "addition" ? "" : "selected"}>خصم</option>
                   <option value="addition" ${CART.adjKind === "addition" ? "selected" : ""}>إضافة</option>
                 </select>
                 <select id="pos-discount-type"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select>
-                <input id="pos-discount" type="number" step="0.01" value="${CART.adjKind === "addition" ? (CART.addition || 0) : (CART.discount || 0)}">
-              </div></label>
-            <div class="row-between" id="pos-adj-row" style="display:none"><span id="pos-adj-label">خصم</span><b id="pos-adj-val">0.00</b></div>`}
-            <div class="row-between"><span>الضريبة</span><b id="t-tax">0.00</b></div>
-            <div class="row-between total"><span>الإجمالي النهائي</span><b id="t-total">0.00</b></div>
+                <input id="pos-discount" type="number" step="0.01" placeholder="خصم/إضافة" value="${CART.adjKind === "addition" ? (CART.addition || 0) : (CART.discount || 0)}">
+              </div>`}
           </div>
           <div class="pay-methods">
             <button class="pm pm-cash" data-pm="cash">كاش</button>
             <button class="pm pm-card" data-pm="card">فيزا</button>
             <button class="pm pm-wallet" data-pm="wallet">محفظة</button>
             <button class="pm pm-credit" data-pm="credit">آجل</button>
+            <button class="pm pm-mixed" id="pos-mixed" type="button" title="دفع مقسّم بين كاش وفيزا">مختلط</button>
           </div>
-          <div class="pay-split">
+          <div class="pay-split hidden" id="pay-split">
             <label class="field"><span>كاش</span><input id="pay-cash" type="number" step="0.01" value="0"></label>
             <label class="field"><span>فيزا</span><input id="pay-card" type="number" step="0.01" value="0"></label>
             <label class="field"><span>آجل</span><input id="pay-credit" type="number" step="0.01" value="0" readonly></label>
@@ -149,8 +151,10 @@ function renderPOS(mount) {
             <button class="btn btn-ghost" id="pos-last" type="button">آخر فاتورة</button>
           </div>
           <div id="pos-shift-bar" class="shift-bar"></div>
-          <button class="btn btn-primary btn-block" id="pos-pay">دفع وطباعة</button>
-          <p class="muted" id="pos-net">${S.online ? "متصل" : "أوفلاين — الفاتورة هتتحفظ وتترحّل لما النت يرجع"}</p>
+          <div class="pos-paybar">
+            <button class="btn btn-primary btn-block" id="pos-pay">دفع وطباعة</button>
+            <p class="muted" id="pos-net" style="margin:4px 0 0">${S.online ? "متصل" : "أوفلاين — الفاتورة هتتحفظ وتترحّل لما النت يرجع"}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -348,6 +352,15 @@ function renderPOS(mount) {
   const ptExp = mount.querySelector("#pt-expense"); if (ptExp) ptExp.onclick = () => openExpenseDialog();
   const ptWa = mount.querySelector("#pt-wa"); if (ptWa) ptWa.onclick = () => waSendLastSale();
   const ptAmt = mount.querySelector("#pt-byamount"); if (ptAmt) ptAmt.onclick = () => openSellByAmount();
+  const mixedBtn = mount.querySelector("#pos-mixed");
+  if (mixedBtn) mixedBtn.onclick = () => {
+    const box = mount.querySelector("#pay-split");
+    if (!box) return;
+    const show = box.classList.contains("hidden");
+    box.classList.toggle("hidden", !show);
+    mixedBtn.classList.toggle("active", show);
+    if (show) { const c = mount.querySelector("#pay-cash"); if (c) c.focus(); }
+  };
   mount.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => {
     const m = b.dataset.pm;
     const cashEl = mount.querySelector("#pay-cash"), cardEl = mount.querySelector("#pay-card");
@@ -522,15 +535,14 @@ function drawTotals() {
   }
   const redeemVal = Number(POS.redeem || 0) * Number(((cacheGet("store_settings") || [])[0] || {}).point_value || 0);
   // سطر واضح: خصم أو إضافة بالمبلغ
-  const adjRowEl = document.getElementById("pos-adj-row");
-  const adjLabelEl = document.getElementById("pos-adj-label");
+  const adjInlineEl = document.getElementById("pos-adj-inline");
   const adjValEl = document.getElementById("pos-adj-val");
   const adjAmt = CART.adjKind === "addition" ? Number(CART.addition || 0) : Number(CART.discount || 0);
-  if (adjRowEl && adjLabelEl && adjValEl) {
-    adjLabelEl.textContent = CART.adjKind === "addition" ? "إضافة" : "خصم";
+  if (adjInlineEl && adjValEl) {
+    adjInlineEl.firstChild.textContent = CART.adjKind === "addition" ? "إضافة " : "خصم ";
     adjValEl.textContent = money(adjAmt);
     adjValEl.style.color = CART.adjKind === "addition" ? "#0F766E" : "#B91C1C";
-    adjRowEl.style.display = adjAmt ? "" : "none";
+    adjInlineEl.style.display = adjAmt ? "" : "none";
   }
   const r = roundCash(Math.max(0, t.total - redeemVal));
   if (tt) tt.textContent = money(r.total) + (r.rounding ? ` (تقريب ${r.rounding > 0 ? "+" : ""}${money(r.rounding)})` : "");

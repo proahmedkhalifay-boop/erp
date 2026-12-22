@@ -552,3 +552,14 @@ input[type="date"]::-webkit-datetime-edit{text-align:right}
 .price-low, input.price-low { color: #B91C1C !important; font-weight: 800; }
 .cart-line.line-low { box-shadow: inset 3px 0 0 #B91C1C; }
 .price-hint { font-size: 11px; line-height: 1.4; margin-top: 3px; white-space: nowrap; font-weight: 700; }
+
+/* شريط الدفع: إجماليات في سطر + زر دفع ثابت تحت */
+.tot-line{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;font-size:13px}
+.tot-line b{font-weight:800}
+.tot-line .tot-final{background:#EAF6F1;border-radius:8px;padding:2px 8px;font-size:14px}
+html[data-theme="dark"] .tot-line .tot-final{background:#16281F}
+.pm-mixed{background:#F1F5F9;border:1px dashed #94A3B8}
+.pay-split.hidden{display:none}
+.pos-paybar{position:sticky;bottom:0;background:var(--card,#fff);padding:6px 0 2px;z-index:6;box-shadow:0 -6px 12px rgba(0,0,0,.04)}
+html[data-theme="dark"] .pos-paybar{background:#0F1A16}
+@media(max-width:480px){.tot-line{font-size:12.5px}.tot-line .tot-final{font-size:13px}}
