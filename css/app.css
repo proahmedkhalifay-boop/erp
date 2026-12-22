@@ -199,7 +199,7 @@ td.wrap{white-space:normal;min-width:200px}
 .prod-name{font-weight:800;font-size:14px;color:var(--ink)}
 .prod-price{color:var(--green-700);font-weight:800;font-size:14px}
 .prod-stock{font-size:11px;color:var(--muted)}
-.pos-cart{position:sticky;top:80px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column}
+.pos-cart{position:sticky;top:80px;max-height:calc(100vh - 252px);overflow:auto;display:flex;flex-direction:column}
 
 .cart-lines{max-height:38vh;overflow:auto;padding:4px 10px}
 .cart-line{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #F1F4F3}
@@ -218,7 +218,7 @@ td.wrap{white-space:normal;min-width:200px}
 .big-num{font-size:22px;font-weight:800;color:var(--green-800)}
 .receipt{display:none}
 body.print-measure #print-area .receipt{display:block}
-@media(max-width:900px){.pos-wrap{grid-template-columns:1fr}.pos-cart{position:static}}
+@media(max-width:900px){.pos-wrap{grid-template-columns:1fr}.pos-cart{position:static;max-height:none;overflow:visible}}
 
 @media print{#train-badge{display:none!important}}
 @media print{
