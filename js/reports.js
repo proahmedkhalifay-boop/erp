@@ -54,6 +54,17 @@ const REPORT_DEFS = [
         rows: rows.map(r => ({ ...r, kind_txt: r.kind === "in" ? "داخل" : "خارج", account_txt: r.account === "bank" ? "بنك" : "خزينة" })),
         money: ["amount"], summary: [["داخل", totalIn], ["خارج", totalOut], ["الصافي", totalIn - totalOut]] };
     } },
+  { key: "cashflow", section: "الخزينة والحسابات", title: "قائمة التدفقات النقدية", desc: "داخل وخارج الخزينة مقسّم تشغيل/استثمار/تمويل مع رصيد أول وآخر الفترة", range: true,
+    run: async (f, t) => {
+      const r = await rpc("api_report_cash_flow", { p_from: f, p_to: t });
+      if (!r || !r.ok) return { cols: [], rows: [], note: (r && r.message) || "محتاج نت" };
+      return {
+        cols: [["النشاط", "activity_label"], ["البند", "label"], ["داخل", "inflow"], ["خارج", "outflow"], ["الصافي", "net"]],
+        rows: r.rows || [], money: ["inflow", "outflow", "net"],
+        summary: [["رصيد أول الفترة", r.opening], ["إجمالي الداخل", r.inflow], ["إجمالي الخارج", r.outflow],
+                  ["صافي الحركة", r.net], ["رصيد آخر الفترة", r.closing]]
+      };
+    } },
   { key: "expenses-cc", section: "الخزينة والحسابات", title: "المصروفات بمركز التكلفة", desc: "إجمالي المصروفات لكل مركز تكلفة في الفترة", range: true,
     run: async (f, t) => {
       const r = await rpc("api_report_expenses_cc", { p_from: f, p_to: t });
