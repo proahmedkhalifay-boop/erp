@@ -514,11 +514,25 @@ function broadcastDisplay() {
   }
 }
 
-function openCustomerDisplay() {
+async function openCustomerDisplay() {
   if (!window.__displayCh && "BroadcastChannel" in window) window.__displayCh = new BroadcastChannel("sm-pos");
-  const sid = S.session && S.session.store ? S.session.store.id : "";
-  const w = window.open("customer.html?store=" + encodeURIComponent(sid), "sm-display", "width=900,height=650");
+  // توكن قصير للجهاز التاني — معرّف المحل لوحده مبقاش يفتح الشاشة
+  let tok = "";
+  try {
+    const r = await rpc("api_display_token_new", { p_hours: 8 });
+    if (r && r.ok) tok = r.token || "";
+  } catch (e) { /* أوفلاين: الشاشة هتشتغل محليًا على نفس الجهاز */ }
+  const w = window.open("customer.html?t=" + encodeURIComponent(tok), "sm-display", "width=900,height=650");
   if (!w) { toast("المتصفح منع فتح الشاشة — اسمح بالنوافذ المنبثقة", "warn"); return; }
+  if (tok) {
+    modal({ title: "شاشة العميل على جهاز تاني",
+      body: `<p class="muted">افتح اللينك ده على الجهاز التاني (تابلت/شاشة العميل). الكود صالح ٨ ساعات وبعدها اعمل واحد جديد.</p>
+        <label class="field"><span>كود الربط</span><input readonly value="${esc(tok)}" dir="ltr" style="font-size:20px;letter-spacing:2px;text-align:center"></label>
+        <label class="field"><span>اللينك</span><input readonly value="${esc(location.origin + location.pathname.replace(/index\.html$/, "") + "customer.html?t=" + tok)}" dir="ltr"></label>`,
+      footer: `<button class="btn btn-primary" data-close>تمام</button>` });
+  } else {
+    toast("الشاشة اتفتحت محليًا — التوكن محتاج نت", "warn");
+  }
   setTimeout(broadcastDisplay, 800);
 }
 

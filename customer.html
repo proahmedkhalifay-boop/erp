@@ -70,10 +70,10 @@ try {
 
 /* مزامنة من السحابة — عشان الشاشة تشتغل على جهاز تاني */
 const params = new URLSearchParams(location.search);
-const storeParam = params.get("store");
+const tokenParam = params.get("t");
 let CFG = null;
 async function pollCloud() {
-  if (!storeParam) return;
+  if (!tokenParam) return;
   try {
     if (!CFG) {
       const c = await fetch("js/config.js").then(r => r.text());
@@ -82,16 +82,25 @@ async function pollCloud() {
       if (!url || !key) return;
       CFG = { url, key };
     }
-    // بنقرا عبر دالة بدل الجدول مباشرة: الجدول بقى مقفول على جلسة المحل (كان بيسرّب معرّفات كل المحلات)
-    const res = await fetch(`${CFG.url}/rest/v1/rpc/api_display_get`,
+    // توكن قصير من الكاشير — معرّف المحل لوحده مبقاش يفتح الشاشة
+    const res = await fetch(`${CFG.url}/rest/v1/rpc/api_display_pull`,
       { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + CFG.key, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_store: storeParam }) });
+        body: JSON.stringify({ p_token: tokenParam }) });
     if (!res.ok) return;
     const out = await res.json();
-    if (out && out.ok && out.payload) apply(out.payload);
+    if (out && out.ok) {
+      if (out.store_name) document.getElementById("c-store").textContent = out.store_name;
+      if (out.payload) apply(out.payload);
+    } else if (out && out.error) {
+      document.getElementById("c-body").innerHTML = '<div class="empty">' +
+        (out.error === "expired" ? "انتهت صلاحية كود الشاشة — اعمل كود جديد من الكاشير" : "كود الشاشة مش صحيح — خده من الكاشير") + '</div>';
+    }
   } catch (e) { /* أوفلاين — نكمل بالبث المحلي */ }
 }
-if (storeParam) { pollCloud(); setInterval(pollCloud, 2500); }
+if (!tokenParam) {
+  document.getElementById("c-body").innerHTML = '<div class="empty">الشاشة دي محتاجة كود ربط من الكاشير (شاشة العميل ← كود الربط)</div>';
+}
+if (tokenParam) { pollCloud(); setInterval(pollCloud, 2500); }
 setInterval(() => {
   document.getElementById("c-clock").textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }, 1000);

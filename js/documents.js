@@ -181,7 +181,7 @@ async function openDoc(d, after) {
 async function voidDoc(d, after) {
   const m = modal({
     title: "إلغاء المستند",
-    body: `<p>هيتشال أثر ${esc(d.type_label)} <b dir="ltr">${esc(d.doc_no || "")}</b> بالكامل: الكميات ترجع للمخزون والفلوس ترجع للحساب، والمستند هيفضل ظاهر بحالة «ملغي» ومش هيدخل في التقارير.</p>
+    body: `<p>هيتعمل <b>قيد عكسي</b> لـ ${esc(d.type_label)} <b dir="ltr">${esc(d.doc_no || "")}</b>: الكميات ترجع للمخزون والفلوس ترجع للحساب بقيد معاكس، والمستند الأصلي وحركاته بيفضلوا في الدفاتر للمراجعة، والمستند بيظهر بحالة «ملغي» ومش بيدخل في التقارير.</p>
       <label class="field"><span>سبب الإلغاء</span><input id="void-reason" placeholder="مثال: خطأ في الكمية"></label>`,
     footer: `<button class="btn btn-ghost" data-close>رجوع</button><button class="btn btn-danger" data-go>إلغاء المستند</button>`
   });
