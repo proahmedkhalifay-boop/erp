@@ -889,7 +889,9 @@ function renderSettings(mount) {
           </div>
           <div id="bk-lastauto" class="alert alert-green" style="margin-bottom:10px">جارٍ تحميل حالة النسخ…</div>
           <div id="bk-list"><div class="muted">جارٍ تحميل النسخ…</div></div>
-          <p class="muted">النسخة بتشمل: الأصناف، الفواتير، المرتجعات، الخزينة، السندات، الفترات، والإعدادات.</p>
+          <div id="bk-warn"></div>
+          <p class="muted">النسخة بتشمل كل جداول المحل (أصناف، فواتير، عملاء، خزينة، قيود، مخزون…). النسخة التلقائية بتتعمل <b>أول ما حد يفتح البرنامج</b> بعد ٢٤ ساعة من آخر نسخة — مفيش تشغيل في الخلفية، فلو محدش فتح البرنامج مفيش نسخة.</p>
+          <div id="bk-arch"></div>
           ${isSuper ? `<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
           <p class="muted">استعادة نسخة على محل جديد: اختر ملف النسخة، واكتب كود واسم المحل الجديد.</p>
           <input type="file" id="bk-file" accept=".json" style="margin-bottom:10px">
@@ -908,6 +910,66 @@ function renderSettings(mount) {
         toast("اتحفظ ✅");
       } catch (e) { toast(e.message, "err"); }
     };
+    const drawArchived = (rows) => {
+      const box = body.querySelector("#bk-arch");
+      if (!box) return;
+      if (!isSuper || !rows.length) { box.innerHTML = ""; return; }
+      box.innerHTML = `<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+        <h4 style="margin:0 0 8px">نسخ محلات محذوفة (أرشيف — مش بتتمسح مع المحل)</h4>
+        <div class="table-wrap"><table>
+        <thead><tr><th>المحل</th><th>تاريخ النسخة</th><th>الحجم</th><th></th></tr></thead>
+        <tbody>${rows.map(b => `<tr>
+          <td><b dir="ltr">${esc(b.store_code || "—")}</b> ${esc(b.store_name || "")}</td>
+          <td>${fmtDT(b.created_at)}</td>
+          <td>${num((b.size_bytes || 0) / 1024, 0)} ك.ب</td>
+          <td><button class="btn btn-ghost btn-sm" data-bkdl="${esc(b.id)}">تنزيل</button>
+              <button class="btn btn-ghost btn-sm" data-bkrs="${esc(b.id)}" data-bkcode="${esc(b.store_code || "")}">استعادة على محل جديد</button></td></tr>`).join("")}</tbody></table></div>`;
+      box.querySelectorAll("[data-bkdl]").forEach(btn => btn.onclick = async () => {
+        try {
+          const data = await rpc("api_backup_get", { p_id: btn.dataset.bkdl });
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "backup-" + (btn.closest("tr").querySelector("b").textContent.trim() || "store") + "-" + today() + ".json";
+          document.body.appendChild(a); a.click(); a.remove();
+          toast("اتنزلت ✅");
+        } catch (e) { toast(e.message, "err"); }
+      });
+      box.querySelectorAll("[data-bkrs]").forEach(btn => btn.onclick = async () => {
+        const oldCode = btn.dataset.bkcode || "OLD";
+        const m = modal({
+          title: "استعادة نسخة محل محذوف",
+          body: `<div class="alert alert-green" style="margin-bottom:10px">النسخة دي لمحل <b dir="ltr">${esc(oldCode)}</b> — هتتعمل على محل جديد بكود واسم جديدين.</div>
+            <div class="grid2">
+              <label class="field"><span>كود المحل الجديد</span><input id="ar-code" placeholder="SM010" dir="ltr"></label>
+              <label class="field"><span>اسم المحل الجديد</span><input id="ar-name" placeholder="فرع جديد"></label>
+            </div>`,
+          footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="ar-go">استعادة</button>`
+        });
+        m.body.querySelector("#ar-go").onclick = async () => {
+          const code = m.body.querySelector("#ar-code").value.trim().toUpperCase();
+          const name = m.body.querySelector("#ar-name").value.trim();
+          if (!code || !name) { toast("اكتب الكود والاسم", "err"); return; }
+          try {
+            const res = await rpc("api_backup_restore_id", { p_id: btn.dataset.bkrs, p_code: code, p_name: name });
+            if (!res || !res.ok) throw new Error((res && res.message) || "تعذر الاستعادة");
+            m.close();
+            toast("تمت الاستعادة ✅ محل " + (res.code || code));
+            if (res.temp_password) {
+              modal({ title: "بيانات دخول المحل المستعاد",
+                body: `<div class="alert alert-amber" style="margin-bottom:10px">اكتب البيانات دي دلوقتي — كلمة السر مش هتظهر تاني.</div>
+                  <div class="grid2">
+                    <label class="field"><span>كود المحل</span><input readonly value="${esc(res.code || code)}" dir="ltr"></label>
+                    <label class="field"><span>اسم المستخدم</span><input readonly value="${esc(res.manager_username || "manager")}" dir="ltr"></label>
+                  </div>
+                  <label class="field"><span>كلمة السر المؤقتة</span><input readonly value="${esc(res.temp_password)}" dir="ltr"></label>`,
+                footer: `<button class="btn btn-primary" data-close>تمام</button>` });
+            }
+            loadBk();
+          } catch (e) { toast(e.message, "err"); }
+        };
+      });
+    };
     const loadBk = async () => {
       const box = body.querySelector("#bk-list");
       try {
@@ -919,6 +981,14 @@ function renderSettings(mount) {
             ? `آخر نسخة تلقائية: <b>${esc(fmtDT(r.last_auto))}</b> · محفوظ ${num(r.auto_count || 0, 0)} نسخة تلقائية (بيتحفظ آخر ${keep})`
             : "لسه مفيش نسخة تلقائية — هتتعمل أول ما تفتح البرنامج (مرة كل ٢٤ ساعة).";
         }
+        const warnEl = body.querySelector("#bk-warn");
+        if (warnEl) {
+          const hrs = r && r.last_auto ? (Date.now() - new Date(r.last_auto).getTime()) / 3600000 : null;
+          if (hrs === null) warnEl.innerHTML = `<div class="alert alert-amber" style="margin-bottom:10px">مفيش أي نسخة محفوظة لسه — اعمل نسخة دلوقتي.</div>`;
+          else if (hrs > 48) warnEl.innerHTML = `<div class="alert alert-amber" style="margin-bottom:10px">آخر نسخة أقدم من ٤٨ ساعة (${num(hrs / 24, 1)} يوم) — اعمل نسخة احتياطية دلوقتي.</div>`;
+          else warnEl.innerHTML = "";
+        }
+        drawArchived((r && r.archived) || []);
         box.innerHTML = rows.length ? `<div class="table-wrap"><table>
           <thead><tr><th>التاريخ</th><th>النوع</th><th>الحجم</th><th></th></tr></thead>
           <tbody>${rows.map(b => `<tr>
