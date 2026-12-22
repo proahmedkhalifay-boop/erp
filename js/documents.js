@@ -51,11 +51,18 @@ function renderDocuments(mount) {
           <td><div class="row-actions">
             <button class="icon-btn" data-open="${i}" title="فتح">${ic("eye")}</button>
             <button class="icon-btn" data-pdoc="${i}" title="طباعة">${ic("printer")}</button>
+            <button class="icon-btn" data-wa="${i}" title="إرسال على واتساب">💬</button>
             ${d.status !== "void" && ["sales", "purchases", "vouchers", "returns"].includes(d.doc_type) ? `<button class="icon-btn" data-edit="${i}" title="تعديل">${ic("edit")}</button>` : ""}
             ${d.status !== "void" ? `<button class="icon-btn" data-void="${i}" title="إلغاء">${ic("trash")}</button>` : ""}
           </div></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">مفيش مستندات في الفترة دي</div></td></tr>`;
       rowsEl.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openDoc(docs[+b.dataset.open], run));
       rowsEl.querySelectorAll("[data-pdoc]").forEach(b => b.onclick = () => printAnyDoc(docs[+b.dataset.pdoc]));
+      rowsEl.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => {
+        const d = docs[+b.dataset.wa];
+        if (!d) return;
+        if (d.kind === "sale" || d.type === "sale") waSendSale(d.id);
+        else toast("الإرسال على واتساب متاح لفواتير البيع", "warn");
+      });
       rowsEl.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDoc(docs[+b.dataset.edit], run));
       rowsEl.querySelectorAll("[data-void]").forEach(b => b.onclick = () => voidDoc(docs[+b.dataset.void], run));
     } catch (e) { rowsEl.innerHTML = `<tr><td colspan="7"><div class="empty">${esc(errMsg(e,"محتاج نت لجلب المستندات"))}</div></td></tr>`; }

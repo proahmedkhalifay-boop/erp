@@ -70,6 +70,9 @@ async function partyStatement(type, id) {
           <td dir="ltr">${esc(x.doc || "—")}</td><td>${money(x.total)}</td><td>${money(x.paid)}</td>
           <td><b>${money(x.due)}</b></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty">مفيش حركات</div></td></tr>`}</tbody>
       </table></div>`,
-    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
+    footer: `<button class="btn btn-ghost" data-close>إغلاق</button>
+             <button class="btn btn-primary" id="stmt-wa">إرسال الكشف على واتساب</button>`
   });
+  const waBtn = document.querySelector("#stmt-wa");
+  if (waBtn) waBtn.onclick = () => waSendStatement(type, id);
 }

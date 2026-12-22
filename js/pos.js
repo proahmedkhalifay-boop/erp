@@ -70,6 +70,7 @@ function renderPOS(mount) {
       <button class="btn btn-ghost btn-sm" id="pt-hold">تعليق (F6)</button>
       <button class="btn btn-ghost btn-sm" id="pt-return">مرتجع</button>
       <button class="btn btn-ghost btn-sm" id="pt-expense">${ic("wallet", 14)} مصروفات</button>
+      <button class="btn btn-ghost btn-sm" id="pt-wa">${ic("receipt", 14)} واتساب</button>
       <button class="btn btn-ghost btn-sm" id="pt-shift-btn">قفل الوردية</button>
     </div>
     <div class="pos-wrap">
@@ -344,6 +345,7 @@ function renderPOS(mount) {
   const ptRet = mount.querySelector("#pt-return"); if (ptRet) ptRet.onclick = () => { location.hash = "#/return-sale"; };
   const ptShift = mount.querySelector("#pt-shift-btn"); if (ptShift) ptShift.onclick = () => closeShiftDialog();
   const ptExp = mount.querySelector("#pt-expense"); if (ptExp) ptExp.onclick = () => openExpenseDialog();
+  const ptWa = mount.querySelector("#pt-wa"); if (ptWa) ptWa.onclick = () => waSendLastSale();
   mount.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => {
     const m = b.dataset.pm;
     const cashEl = mount.querySelector("#pay-cash"), cardEl = mount.querySelector("#pay-card");
@@ -876,6 +878,26 @@ async function openShiftDialog() {
       } catch (e) { toast(e.message, "err"); resolve(false); }
     };
   });
+}
+
+/* إرسال آخر فاتورة على واتساب */
+async function waSendLastSale() {
+  try {
+    const rows = await rest("sales", { filters: "store_id=eq." + storeId() + "&status=eq.posted", order: "created_at.desc", limit: 1 });
+    const last = (rows || [])[0];
+    if (!last) { toast("مفيش فواتير لسه", "warn"); return; }
+    if (!last.customer_id) {
+      const custs = (cacheGet("customers") || []).filter(c => c.phone);
+      if (!custs.length) { toast("مفيش عميل برقم مسجل — اختار عميل على الفاتورة الأول", "warn"); return; }
+      const pick = prompt("فاتورة بدون عميل — اكتب رقم واتساب:", "");
+      if (!pick) return;
+      const r = await rpc("api_sale_receipt", { p_sale_id: last.id });
+      if (!r || !r.ok) throw new Error((r && r.message) || "تعذر جلب الفاتورة");
+      waOpen(pick, waReceiptText(r));
+      return;
+    }
+    waSendSale(last.id);
+  } catch (e) { toast(errMsg(e, "محتاج نت لجلب الفاتورة"), "err"); }
 }
 
 /* تسجيل مصروف من الكاشير (بيخصم من المتوقع وبيتعمل له قيد) */

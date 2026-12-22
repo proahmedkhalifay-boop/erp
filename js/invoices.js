@@ -445,9 +445,11 @@ async function loadInvList(mount, kind) {
         <td><b>${money(r.total)}</b></td>
         <td>${money(r.paid || 0)}</td>
         <td>${money(r.due || 0)}</td>
-        <td><button class="btn btn-ghost btn-sm" data-pdoc="${esc(r.id)}">${ic("printer", 14)} طباعة</button></td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">مفيش فواتير</div></td></tr>`;
+        <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-pdoc="${esc(r.id)}">${ic("printer", 14)} طباعة</button>
+          ${isSale ? `<button class="btn btn-ghost btn-sm" data-wa="${esc(r.id)}" title="إرسال على واتساب">واتساب</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">مفيش فواتير</div></td></tr>`;
     box.querySelectorAll("[data-pdoc]").forEach(b => b.onclick = () =>
       (isPurchase ? printPurchaseDoc(b.dataset.pdoc) : (isSale ? printSaleDoc(b.dataset.pdoc) : printReturnDoc(b.dataset.pdoc))));
+    box.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => waSendSale(b.dataset.wa));
   } catch (e) { box.innerHTML = `<tr><td colspan="6"><div class="empty">${esc(errMsg(e,"محتاج نت لعرض الفواتير"))}</div></td></tr>`; }
 }
 
