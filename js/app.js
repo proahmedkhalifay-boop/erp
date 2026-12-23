@@ -1275,6 +1275,11 @@ function renderSettings(mount) {
               <div><b>${esc(d.title)}</b><div class="muted" style="font-size:12px;margin-top:2px">${esc(d.desc)}</div></div></div></label>`).join("")}
           </div>
           <p class="muted" style="margin:12px 0 0;font-size:12px">ملاحظة: «التقارير» مش جدول في قاعدة البيانات — بتتحسب من الفواتير والحركات، فمفيش بند ليها (بتتأثر تلقائيًا لما تصفّر اللي تحتها).</p>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+            <h4 style="margin:0 0 6px;font-size:13px">إصلاح أرقام الخزينة بعد تصفير جزئي</h4>
+            <p class="muted" style="margin:0 0 8px;font-size:12px">لو صفّرت الفواتير أو حركات الخزينة لوحدهم، الأرقام ممكن ما تتطابقش. الزرار ده بيعيد بناء حركات الخزينة <b>من الفواتير المسجلة</b> (تحصيل كل فاتورة، وخروج الفواتير الملغية) — مش بيمسح فواتير.</p>
+            <button class="btn btn-ghost btn-sm" id="dz-rebuild">إصلاح حركات الخزينة من الفواتير</button>
+          </div>
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <span class="muted" style="font-size:12px">مسح كل حاجة مرة واحدة (المستخدمين وإعدادات المحل واللوجو برّه التصفير):</span>
             <button class="btn btn-danger btn-sm" id="dz-everything">تصفير كل حاجة</button>
@@ -1355,6 +1360,24 @@ function renderSettings(mount) {
       const titles = keys.map(k => (GROUPS.find(g => g.key === k) || DETAIL.find(d => d.key === k) || {}).title).filter(Boolean);
       run(keys, titles.join(" + ") || "—");
     };
+    const rebuildBtn = body.querySelector("#dz-rebuild");
+    if (rebuildBtn) rebuildBtn.onclick = async () => {
+      const ok = await typedConfirm("إصلاح الخزينة",
+        "هيتم حذف حركات الخزينة المرتبطة بالفواتير وإعادة بنائها من الفواتير المسجلة.\nالفواتير نفسها مش هتتغير.\n\nتحب نكمّل؟", "إصلاح");
+      if (!ok) return;
+      rebuildBtn.disabled = true; rebuildBtn.textContent = "بيصلّح…";
+      try {
+        const r = await rpc("api_rebuild_cash_from_sales", { p_store: storeKey || null });
+        if (!r || !r.ok) throw new Error((r && r.message) || "تعذر الإصلاح");
+        await refreshAll(["cash_movements", "sales"]);
+        toast("تم الإصلاح ✅ اتشال " + num(r.removed || 0, 0) + " حركة واتبنى " + num(r.inserted || 0, 0) + " — صافي الخزينة " + money(r.net || 0));
+        drawDanger();
+      } catch (e) {
+        toast(errMsg(e, "تعذر الإصلاح"), "err");
+        rebuildBtn.disabled = false; rebuildBtn.textContent = "إصلاح حركات الخزينة من الفواتير";
+      }
+    };
+
     body.querySelector("#dz-everything").onclick = () => run(["everything"], "كل حاجة");
   };
 

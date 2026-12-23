@@ -29,6 +29,14 @@ function hasUnsavedWork() {
     // احتياطي: صفوف جدول الفاتورة اللي عليها صنف فعلًا (مش صف العناوين)
     const rows = document.querySelectorAll("#inv-lines tr[data-row], #inv-lines tr[data-item-id]");
     if (rows.length > 0) return "فاتورة مفتوحة فيها أصناف";
+    // أي فورم تاني (نافذة صنف/عميل/مورد/مصروف/مستخدم...) فيه بيانات متكتبة ومش متحفظة
+    const dirty = [...document.querySelectorAll(".modal input, .modal select, .modal textarea, form input, form select, form textarea")]
+      .filter(el => el && !el.disabled && !el.readOnly && el.type !== "hidden" && el.type !== "file"
+        && el.dataset && el.dataset.orig !== undefined && String(el.value) !== String(el.dataset.orig));
+    if (dirty.length > 0) {
+      const label = dirty[0].closest(".modal") ? (dirty[0].closest(".modal").querySelector("h3") || {}).textContent : "";
+      return "فيه بيانات متكتبة في فورم مش متحفظة" + (label ? " — " + label : "");
+    }
   } catch (e) {}
   return null;
 }
@@ -48,6 +56,11 @@ function startUpdGuardWatch() {
     if (!UPD.bar) { clearInterval(_updPoll); _updPoll = null; return; }
     refreshUpdGuard();
   }, 1000);
+  // نسجّل القيمة الأصلية لأي حقل أول ما المستخدم يلمسه، عشان نعرف إذا اتغيّرت
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (el && el.dataset && el.dataset.orig === undefined && "value" in el) el.dataset.orig = String(el.value);
+  }, true);
   document.addEventListener("click", () => setTimeout(refreshUpdGuard, 120), true);
   document.addEventListener("input", () => setTimeout(refreshUpdGuard, 120), true);
   document.addEventListener("change", () => setTimeout(refreshUpdGuard, 120), true);
