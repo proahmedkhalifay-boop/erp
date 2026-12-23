@@ -572,12 +572,14 @@ async function openCustomerDisplay() {
 }
 
 async function openCameraScan(scanFn) {
-  if (!("BarcodeDetector" in window)) {
-    toast("المتصفح ده مش بيدعم قراءة الباركود بالكاميرا — استخدم سكان الليزر أو اكتب الكود", "warn");
+  const hasDetector = ("BarcodeDetector" in window);
+  const hasZxing = !!(window.ZXing && (window.ZXing.BrowserMultiFormatReader || window.ZXing.MultiFormatReader));
+  if (!hasDetector && !hasZxing) {
+    toast("قارئ الباركود مش محمّل — اتأكد إن النت رجع وافتح الصفحة تاني، أو استخدم سكان الليزر", "warn");
     return;
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    toast("مفيش وصول للكاميرا على الجهاز ده", "warn");
+    toast("مفيش وصول للكاميرا على الجهاز ده — استخدم سكان الليزر أو اكتب الكود", "warn");
     return;
   }
   const m = modal({
@@ -586,8 +588,11 @@ async function openCameraScan(scanFn) {
       <div id="cam-hint" class="muted" style="margin-top:8px">وجّه الكاميرا ناحية الباركود…</div>`,
     footer: `<button class="btn btn-ghost" data-close>إغلاق</button>`
   });
-  let stream = null, stop = false;
-  const stopCam = () => { try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {} };
+  let stream = null, stop = false, zx = null;
+  const stopCam = () => {
+    try { if (zx && zx.reset) zx.reset(); } catch (e) {}
+    try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  };
   m.el.addEventListener("click", (e) => { if (e.target === m.el || (e.target.closest && e.target.closest("[data-close]"))) { stop = true; stopCam(); } });
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
@@ -596,29 +601,66 @@ async function openCameraScan(scanFn) {
     return;
   }
   const v = m.body.querySelector("#cam-video");
+  const hint = m.body.querySelector("#cam-hint");
   v.srcObject = stream;
   try { await v.play(); } catch (e) {}
+
+  const done = (code) => {
+    if (stop) return;
+    stop = true;
+    stopCam();
+    m.close();
+    toast("اتقرأ: " + code);
+    if (typeof scanFn === "function") scanFn(code);
+  };
+
+  // ١) BarcodeDetector لو المتصفح بيدعمها — أسرع وأخف
   let det = null;
-  try { det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "itf", "qr_code"] }); }
-  catch (e) { try { det = new BarcodeDetector(); } catch (e2) { det = null; } }
-  const hint = m.body.querySelector("#cam-hint");
-  const loop = async () => {
+  if (hasDetector) {
+    try { det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "itf", "qr_code"] }); }
+    catch (e) { try { det = new BarcodeDetector(); } catch (e2) { det = null; } }
+  }
+  const detLoop = async () => {
     if (stop || !document.body.contains(v)) { stopCam(); return; }
     try {
       const codes = det ? await det.detect(v) : [];
-      if (codes && codes.length && codes[0].rawValue) {
-        stop = true;
-        stopCam();
-        m.close();
-        toast("اتقرأ: " + codes[0].rawValue);
-        if (typeof scanFn === "function") await scanFn(codes[0].rawValue);
-        return;
-      }
+      if (codes && codes.length && codes[0].rawValue) { done(codes[0].rawValue); return; }
     } catch (e) { /* إطار مش واضح — نكمل */ }
-    setTimeout(loop, 220);
+    setTimeout(detLoop, 220);
   };
-  if (hint) hint.textContent = "وجّه الكاميرا ناحية الباركود… (بيقرأ EAN وCode128 وQR)";
-  loop();
+
+  // ٢) ZXing — المكتبة المضمّنة (بتشتغل على ويندوز/لينكس كمان)
+  const zxingLoop = () => {
+    if (stop || !document.body.contains(v)) { stopCam(); return; }
+    if (!window.ZXing || !window.ZXing.BrowserMultiFormatReader) {
+      if (hint) hint.textContent = "مكتبة قراءة الباركود مش محمّلة — استخدم سكان الليزر";
+      return;
+    }
+    const hints = new Map();
+    try {
+      const BF = window.ZXing.BarcodeFormat, DH = window.ZXing.DecodeHintType;
+      if (BF && DH) hints.set(DH.POSSIBLE_FORMATS, [BF.EAN_13, BF.EAN_8, BF.CODE_128, BF.CODE_39, BF.UPC_A, BF.UPC_E, BF.ITF, BF.QR_CODE]);
+      if (DH) hints.set(DH.TRY_HARDER, true);
+    } catch (e) {}
+    try {
+      zx = new window.ZXing.BrowserMultiFormatReader(hints);
+      zx.decodeFromStream(stream, v, (result) => {
+        if (result && result.getText) done(result.getText());
+      });
+    } catch (e) {
+      if (hint) hint.textContent = "تعذّر تشغيل قارئ الباركود — استخدم سكان الليزر";
+    }
+  };
+
+  if (det) {
+    if (hint) hint.textContent = "وجّه الكاميرا ناحية الباركود… (EAN / Code128 / QR)";
+    detLoop();
+  } else if (hasZxing) {
+    if (hint) hint.textContent = "وجّه الكاميرا ناحية الباركود… (قارئ ZXing)";
+    zxingLoop();
+  } else if (hint) {
+    hint.textContent = "قارئ الباركود مش محمّل — استخدم سكان الليزر";
+  }
 }
 
 function drawTotals() {
