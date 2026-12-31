@@ -771,6 +771,9 @@ function renderSettings(mount) {
             <label class="field"><span>السماح بالبيع بدون رصيد</span><select data-k="allow_negative_stock">
               <option value="false" ${s.allow_negative_stock !== true ? "selected" : ""}>ممنوع (الأفضل)</option>
               <option value="true" ${s.allow_negative_stock === true ? "selected" : ""}>مسموح</option></select></label>
+            <label class="field"><span>عدّ الدرج الأعمى (الكاشير مايشوفش المتوقع قبل ما يعدّ)</span><select data-k="blind_shift_count">
+              <option value="true" ${s.blind_shift_count !== false ? "selected" : ""}>مفعّل (الأفضل — بيمنع التلاعب)</option>
+              <option value="false" ${s.blind_shift_count === false ? "selected" : ""}>موقوف (الكاشير يشوف المتوقع)</option></select></label>
           </div>
           <h3 style="font-size:15px;margin:18px 0 10px">هوية المحل (تظهر في صفحة الدخول والتطبيق والإيصالات)</h3>
           <div class="grid3">
@@ -815,6 +818,7 @@ function renderSettings(mount) {
         credit_policy: g("credit_policy") || "warn",
         credit_remind_hours: Math.max(1, Math.round(Number(g("credit_remind_value") || 3) * (g("credit_remind_unit") === "hours" ? 1 : 24))),
         allow_negative_stock: g("allow_negative_stock") === "true",
+        blind_shift_count: g("blind_shift_count") === "true",
         display_name: g("display_name") || null,
         logo_url: g("logo_url") || null,
         brand_color: g("brand_color") || null,

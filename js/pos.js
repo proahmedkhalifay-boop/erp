@@ -1224,42 +1224,47 @@ async function closeShiftDialog() {
     sum = shiftSummaryLocal(SHIFT.id);
   }
   if (!sum || !sum.ok) { toast((sum && sum.message) || "تعذر جلب ملخص الوردية", "err"); return; }
+  const blind = sum.blind != null ? !!sum.blind : blindCountOn();
+  const expD = Number((sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash) || 0);
+  const expS = Number(sum.expected_safe || 0);
+  const cashTotal = sum.sales_cash != null ? Number(sum.sales_cash) : null;
+  const cardTotal = sum.sales_card != null ? Number(sum.sales_card) : null;
   const m = modal({
     title: "تقفيل وردية",
     wide: true,
     body: `<div class="grid2">
         <div class="row-between"><span>عدد الفواتير</span><b>${num(sum.sales_count, 0)}</b></div>
-      ${sum.expected_safe != null ? `<div class="row-between"><span>المتوقع خزنة</span><b>${money(sum.expected_safe)}</b></div>
-      <div class="row-between"><span>الموجود خزنة</span><b>${money(sum.counted_safe || 0)}</b></div>` : ""}
         <div class="row-between"><span>إجمالي المبيعات</span><b>${money(sum.sales_total)}</b></div>
-        <div class="row-between"><span>المرتجعات</span><b>${money(sum.returns_total)}</b></div>
+        <div class="row-between"><span>مبيعات نقدية</span><b>${cashTotal == null ? "—" : money(cashTotal)}</b></div>
+        <div class="row-between"><span>مبيعات فيزا / محفظة</span><b>${cardTotal == null ? "—" : money(cardTotal)}</b></div>
         <div class="row-between"><span>مبيعات آجلة</span><b>${money(sum.credit_total)}</b></div>
+        <div class="row-between"><span>المرتجعات</span><b>${money(sum.returns_total)}</b></div>
         <div class="row-between"><span>عهدة افتتاحية</span><b>${money(sum.shift.opening_float)}</b></div>
-        <div class="row-between"><span>مصروفات الوردية</span><b>${money(sum.expenses_total || 0)}${sum.expenses_count ? ` <span class="muted">(${num(sum.expenses_count,0)})</span>` : ""}</b></div>
+        <div class="row-between"><span>مصروفات الوردية</span><b>${money(sum.expenses_total || 0)}${sum.expenses_count ? ` <span class="muted">(${num(sum.expenses_count, 0)})</span>` : ""}</b></div>
       </div>
-      <div class="grid2" style="margin-top:10px">
-        <div class="row-between"><span>المتوقع في الدرج</span><b id="sh-exp-d">${money(sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash)}</b></div>
-        <div class="row-between"><span>المتوقع في الخزنة</span><b id="sh-exp-s">${money(sum.expected_safe || 0)}</b></div>
-      </div>
+      ${blind
+        ? `<div class="alert alert-amber" style="margin-top:10px">عدّ أعمى: اكتب المبلغ اللي عديته في الدرج بنفسك. الفرق هيظهرلك بعد ما تدوس «تقفيل».</div>`
+        : `<div class="grid2" style="margin-top:10px">
+        <div class="row-between"><span>المتوقع في الدرج</span><b id="sh-exp-d">${money(expD)}</b></div>
+        <div class="row-between"><span>المتوقع في الخزنة</span><b id="sh-exp-s">${money(expS)}</b></div>
+      </div>`}
       <div class="grid2" style="margin-top:10px">
         <label class="field"><span>الكاش الموجود في الدرج</span>
-          <input id="sh-counted-d" type="number" step="0.01" inputmode="decimal" value="${sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash}"></label>
+          <input id="sh-counted-d" type="number" step="0.01" inputmode="decimal" placeholder="اكتب المبلغ اللي عديته" value=""></label>
         <label class="field"><span>الكاش الموجود في الخزنة</span>
-          <input id="sh-counted-s" type="number" step="0.01" inputmode="decimal" value="${sum.expected_safe || 0}"></label>
+          <input id="sh-counted-s" type="number" step="0.01" inputmode="decimal" placeholder="اختياري" value=""></label>
       </div>
-      <div class="grid3" style="margin-top:6px">
+      ${blind ? "" : `<div class="grid3" style="margin-top:6px">
         <div class="row-between"><span>فرق الدرج</span><b id="sh-diff-d">0.00</b></div>
         <div class="row-between"><span>فرق الخزنة</span><b id="sh-diff-s">0.00</b></div>
         <div class="row-between"><span>إجمالي الفرق</span><b id="sh-diff-t">0.00</b></div>
-      </div>
+      </div>`}
       ${sum.local ? `<div class="alert alert-amber" style="margin-top:10px">الملخص محسوب على الجهاز (أوفلاين)${sum.queued_sales ? ` — فيه ${num(sum.queued_sales, 0)} فاتورة لسه بتتزامن` : ""}. هيتطابق مع السيرفر لما النت يرجع.</div>` : ""}
       <label class="field" style="margin-top:10px"><span>ملاحظات</span><input id="sh-notes" placeholder="اختياري"></label>`,
-    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>تقفيل وطباعة</button>`
+    footer: `<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-ok>تقفيل</button>`
   });
   const counted = m.body.querySelector("#sh-counted-d");
   const countedS = m.body.querySelector("#sh-counted-s");
-  const expD = Number((sum.expected_drawer != null ? sum.expected_drawer : sum.expected_cash) || 0);
-  const expS = Number(sum.expected_safe || 0);
   const paintDiff = (el, v) => {
     if (!el) return;
     el.textContent = (v > 0 ? "+" : "") + money(v);
@@ -1267,6 +1272,7 @@ async function closeShiftDialog() {
     el.style.fontWeight = v ? "800" : "";
   };
   const upd = () => {
+    if (blind) return;   // الأعمى: مفيش فرق ظاهر قبل التقفيل
     const d = Math.round((Number(counted.value || 0) - expD) * 100) / 100;
     const sv = Math.round((Number(countedS.value || 0) - expS) * 100) / 100;
     paintDiff(m.body.querySelector("#sh-diff-d"), d);
@@ -1275,16 +1281,25 @@ async function closeShiftDialog() {
   };
   counted.oninput = upd; countedS.oninput = upd; upd();
   m.foot.querySelector("[data-ok]").onclick = async () => {
+    if (String(counted.value).trim() === "") { toast("اكتب المبلغ اللي عديته في الدرج الأول", "warn"); counted.focus(); return; }
     const countedVal = Number(counted.value || 0);
     const countedSafe = Number(countedS.value || 0);
     const notesVal = m.body.querySelector("#sh-notes").value || null;
     const goOffline = async () => {
+      const localExp = Number(sum.expected_drawer != null ? sum.expected_drawer : (sum.expected_cash || 0));
       queueOp({ kind: "rpc", fn: "api_shift_close", args: { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal, p_counted_safe: countedSafe } });
       LS.del("sm.shift");
       m.close();
       toast("الوردية اتقفلت على الجهاز — هتتسجل على السيرفر لما النت يرجع", "warn");
       printShiftReceipt(Object.assign({}, sum, { expected_safe: expS, counted_safe: countedSafe }),
-        countedVal, Math.round((countedVal - expD) * 100) / 100);
+        countedVal, Math.round((countedVal - localExp) * 100) / 100);
+      showShiftResult({
+        expected_drawer: localExp, counted_drawer: countedVal,
+        diff_drawer: Math.round((countedVal - localExp) * 100) / 100,
+        diff_safe: Math.round((countedSafe - expS) * 100) / 100,
+        sales_cash: sum.sales_cash, sales_card: sum.sales_card, sales_credit: sum.credit_total,
+        offline: true
+      });
       SHIFT = null; S.shift = null;
       ensureShift();
     };
@@ -1293,9 +1308,9 @@ async function closeShiftDialog() {
       const r = await rpc("api_shift_close", { p_shift_id: SHIFT.id, p_counted_cash: countedVal, p_notes: notesVal, p_counted_safe: countedSafe });
       if (!r || !r.ok) throw new Error((r && r.message) || "تعذر تقفيل الوردية");
       m.close();
-      toast("الوردية اتقفلت ✅");
       printShiftReceipt(Object.assign({}, sum, { expected_safe: r.expected_safe, counted_safe: r.counted_safe }),
         countedVal, r.difference);
+      showShiftResult(r);
       LS.del("sm.shift");
       SHIFT = null;
       ensureShift();
@@ -1306,16 +1321,56 @@ async function closeShiftDialog() {
   };
 }
 
+/* المفتاح: عدّ أعمى للكاشير (المدير والمالك بيشوفوا كل حاجة دايمًا) */
+function blindCountOn() {
+  const st = (cacheGet("store_settings") || [])[0] || {};
+  const role = (S.session && S.session.user && S.session.user.role) || "";
+  return role === "cashier" && st.blind_shift_count !== false;
+}
+
+/* نتيجة التقفيل: عجز أحمر بالسالب، متطابق أخضر، زيادة خضراء بالموجب */
+function showShiftResult(r) {
+  const d = Number(r.diff_drawer != null ? r.diff_drawer : (r.difference || 0));
+  const ds = Number(r.diff_safe || 0);
+  const label = d < 0 ? "عجز" : (d > 0 ? "زيادة" : "متطابق");
+  const color = d < 0 ? "#B91C1C" : "#0F766E";
+  const signed = (v) => (v > 0 ? "+" : "") + money(v);
+  const m = modal({
+    title: "نتيجة تقفيل الوردية",
+    body: `<div style="text-align:center;padding:6px 0 12px">
+        <div class="muted">فرق الدرج</div>
+        <div style="font-size:30px;font-weight:800;color:${color};direction:ltr">${signed(d)}</div>
+        <div style="font-weight:800;color:${color}">${label}</div>
+      </div>
+      <div class="grid2">
+        <div class="row-between"><span>المتوقع في الدرج</span><b>${money(r.expected_drawer != null ? r.expected_drawer : r.expected_cash)}</b></div>
+        <div class="row-between"><span>المعدود في الدرج</span><b>${money(r.counted_drawer != null ? r.counted_drawer : r.counted_cash)}</b></div>
+        ${r.diff_safe != null ? `<div class="row-between"><span>فرق الخزنة</span><b style="color:${ds < 0 ? "#B91C1C" : (ds > 0 ? "#0F766E" : "")}">${signed(ds)}</b></div>` : ""}
+        ${r.sales_cash != null ? `<div class="row-between"><span>مبيعات نقدية</span><b>${money(r.sales_cash)}</b></div>` : ""}
+        ${r.sales_card != null ? `<div class="row-between"><span>مبيعات فيزا / محفظة</span><b>${money(r.sales_card)}</b></div>` : ""}
+        ${r.sales_credit != null ? `<div class="row-between"><span>مبيعات آجلة</span><b>${money(r.sales_credit)}</b></div>` : ""}
+      </div>
+      ${r.offline ? `<div class="alert alert-amber" style="margin-top:10px">النت مقطوع — التقفيل محفوظ على الجهاز وهيتسجل لما النت يرجع.</div>` : ""}`,
+    footer: `<button class="btn btn-primary" data-close>تم</button>`
+  });
+  return m;
+}
+
 function printShiftReceipt(sum, counted, difference) {
+  const d = Number(difference || 0);
+  const label = d < 0 ? "عجز" : (d > 0 ? "زيادة" : "متطابق");
   const html = `<div id="receipt" class="receipt">
-      <p class="muted">تقفيل وردية — ${esc(new Date().toLocaleString("en-GB"))}</p>
+      <p class="muted">تقفيل وردية — ${esc(fmtDT(new Date().toISOString()))}</p>
       <div class="row-between"><span>عدد الفواتير</span><b>${num(sum.sales_count, 0)}</b></div>
       <div class="row-between"><span>إجمالي المبيعات</span><b>${money(sum.sales_total)}</b></div>
+      ${sum.sales_cash != null ? `<div class="row-between"><span>مبيعات نقدية</span><b>${money(sum.sales_cash)}</b></div>` : ""}
+      ${sum.sales_card != null ? `<div class="row-between"><span>مبيعات فيزا / محفظة</span><b>${money(sum.sales_card)}</b></div>` : ""}
+      <div class="row-between"><span>مبيعات آجلة</span><b>${money(sum.credit_total || sum.sales_credit || 0)}</b></div>
       <div class="row-between"><span>المرتجعات</span><b>${money(sum.returns_total)}</b></div>
       <div class="row-between"><span>عهدة افتتاحية</span><b>${money(sum.shift.opening_float)}</b></div>
       <div class="row-between"><span>الكاش المتوقع</span><b>${money(sum.expected_cash)}</b></div>
       <div class="row-between"><span>الكاش المعدود</span><b>${money(counted)}</b></div>
-      <div class="row-between total"><span>الفرق</span><b>${money(difference)}</b></div>
+      <div class="row-between total"><span>الفرق (${label})</span><b>${(d > 0 ? "+" : "") + money(d)}</b></div>
       <p class="muted">توقيع الكاشير: ____________</p>
     </div>`;
   printDoc("receipt", html, { title: "تقفيل وردية", total: sum.sales_total });
