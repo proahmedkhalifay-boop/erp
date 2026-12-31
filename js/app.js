@@ -563,8 +563,8 @@ function renderDashboard(mount) {
   const bcs = cacheGet("item_barcodes");
   const noBarcode = items.filter(i => !bcs.some(b => b.item_id === i.id));
   const lowMin = items.filter(i => Number(i.min_qty || 0) > 0);
-  const today = today();   // تاريخ القاهرة (نفس اللي التقارير بتستخدمه)
-  const todaysSales = cacheGet("sales").filter(x => x.status === "posted" && cairoDay(x.sale_date) === today);
+  const todayD = today();   // تاريخ القاهرة (نفس اللي التقارير بتستخدمه)
+  const todaysSales = cacheGet("sales").filter(x => x.status === "posted" && cairoDay(x.sale_date) === todayD);
   const todayTotal = todaysSales.reduce((a, x) => a + Number(x.total || 0), 0);
   const totalDue = cacheGet("sales").filter(x => x.status === "posted").reduce((a, x) => a + Number(x.due || 0), 0);
   const cashBalance = (cacheGet("cash_movements") || []).reduce((a, m) => a + (m.kind === "in" ? Number(m.amount) : -Number(m.amount)), 0);
