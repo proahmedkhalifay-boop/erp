@@ -1268,7 +1268,7 @@ async function closeShiftDialog() {
   const paintDiff = (el, v) => {
     if (!el) return;
     el.textContent = (v > 0 ? "+" : "") + money(v);
-    el.style.color = v < 0 ? "#B91C1C" : (v > 0 ? "#0F766E" : "");
+    el.style.color = v < 0 ? "#B91C1C" : (v > 0 ? "#1D4ED8" : "#0F766E");
     el.style.fontWeight = v ? "800" : "";
   };
   const upd = () => {
@@ -1333,7 +1333,7 @@ function showShiftResult(r) {
   const d = Number(r.diff_drawer != null ? r.diff_drawer : (r.difference || 0));
   const ds = Number(r.diff_safe || 0);
   const label = d < 0 ? "عجز" : (d > 0 ? "زيادة" : "متطابق");
-  const color = d < 0 ? "#B91C1C" : "#0F766E";
+  const color = d < 0 ? "#B91C1C" : (d > 0 ? "#1D4ED8" : "#0F766E");
   const signed = (v) => (v > 0 ? "+" : "") + money(v);
   const m = modal({
     title: "نتيجة تقفيل الوردية",
@@ -1345,7 +1345,7 @@ function showShiftResult(r) {
       <div class="grid2">
         <div class="row-between"><span>المتوقع في الدرج</span><b>${money(r.expected_drawer != null ? r.expected_drawer : r.expected_cash)}</b></div>
         <div class="row-between"><span>المعدود في الدرج</span><b>${money(r.counted_drawer != null ? r.counted_drawer : r.counted_cash)}</b></div>
-        ${r.diff_safe != null ? `<div class="row-between"><span>فرق الخزنة</span><b style="color:${ds < 0 ? "#B91C1C" : (ds > 0 ? "#0F766E" : "")}">${signed(ds)}</b></div>` : ""}
+        ${r.diff_safe != null ? `<div class="row-between"><span>فرق الخزنة</span><b style="color:${ds < 0 ? "#B91C1C" : (ds > 0 ? "#1D4ED8" : "#0F766E")}">${signed(ds)}</b></div>` : ""}
         ${r.sales_cash != null ? `<div class="row-between"><span>مبيعات نقدية</span><b>${money(r.sales_cash)}</b></div>` : ""}
         ${r.sales_card != null ? `<div class="row-between"><span>مبيعات فيزا / محفظة</span><b>${money(r.sales_card)}</b></div>` : ""}
         ${r.sales_credit != null ? `<div class="row-between"><span>مبيعات آجلة</span><b>${money(r.sales_credit)}</b></div>` : ""}
