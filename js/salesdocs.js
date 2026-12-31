@@ -43,7 +43,7 @@ async function renderSalesDocs(mount) {
           const its = items.filter(i => i.doc_id === d.id);
           return `<tr>
             <td dir="ltr"><b>${esc(d.doc_no || "")}</b></td>
-            <td>${esc(String(d.doc_date || "").slice(0, 10))}</td>
+            <td>${esc(cairoDay(d.doc_date))}</td>
             <td class="wrap">${esc(refName("customers", d.customer_id) || "عميل نقدي")}</td>
             <td>${its.length}</td>
             <td><b>${money(d.total)}</b></td>
@@ -230,7 +230,7 @@ function printSalesDoc(d, lines) {
       <td>${num(l.qty, 3)}</td><td>${money(l.unit_price)}</td><td>${money(l.qty * l.unit_price - l.discount)}</td></tr>`).join("");
   const html = `<div class="receipt" style="display:block">
       <p class="muted" style="text-align:center;margin:0 0 6px">${sdKindLabel(d.kind)} — ${esc(sdStatusLabel(d.status))}</p>
-      <p class="muted">رقم: ${esc(d.doc_no || "")} — ${esc(String(d.doc_date || "").slice(0, 10))}</p>
+      <p class="muted">رقم: ${esc(d.doc_no || "")} — ${esc(cairoDay(d.doc_date))}</p>
       <p class="muted">العميل: ${esc(refName("customers", d.customer_id) || "عميل نقدي")}</p>
       <table><thead><tr><th>الصنف</th><th>كمية</th><th>سعر</th><th>إجمالي</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="row-between"><span>الإجمالي</span><b>${money(d.total)}</b></div>

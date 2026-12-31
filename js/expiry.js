@@ -94,7 +94,7 @@ async function renderReorder(mount) {
     const days = Number(mount.querySelector("#ro-days").value || 30);
     const box = mount.querySelector("#ro-body");
     try {
-      const sales = await rest("sales", { filters: "store_id=eq." + storeId() + "&status=eq.posted&sale_date=gte." + new Date(Date.now() - days * 864e5).toISOString().slice(0, 10), limit: 2000 });
+      const sales = await rest("sales", { filters: "store_id=eq." + storeId() + "&status=eq.posted&sale_date=gte." + cairoDay(new Date(Date.now() - days * 864e5)), limit: 2000 });
       const ids = (sales || []).map(s => s.id);
       let lines = [];
       if (ids.length) {

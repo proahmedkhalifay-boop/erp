@@ -537,7 +537,7 @@ function openUserPerms(u, after) {
 /* تقرير مجمّع لكل المحلات — للأدمن الأعلى */
 async function renderAdminOverview(mount) {
   const stores = cacheGet("stores") || [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cairoToday();
   mount.innerHTML = `<div class="panel">
       <div class="panel-head"><h3>تقرير مجمّع — كل المحلات</h3><div class="spacer"></div>
         <label class="field" style="margin:0"><span>من</span><input id="ov-from" type="date" value="${today.slice(0, 8)}01"></label>

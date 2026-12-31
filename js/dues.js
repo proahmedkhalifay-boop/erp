@@ -66,7 +66,7 @@ async function partyStatement(type, id) {
       </div>
       <div class="table-wrap" style="max-height:none"><table>
         <thead><tr><th>التاريخ</th><th>المستند</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
-        <tbody>${(r.rows || []).map(x => `<tr><td dir="ltr">${esc(String(x.date || "").slice(0, 10))}</td>
+        <tbody>${(r.rows || []).map(x => `<tr><td dir="ltr">${esc(cairoDay(x.date))}</td>
           <td dir="ltr">${esc(x.doc || "—")}</td><td>${money(x.total)}</td><td>${money(x.paid)}</td>
           <td><b>${money(x.due)}</b></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty">مفيش حركات</div></td></tr>`}</tbody>
       </table></div>`,

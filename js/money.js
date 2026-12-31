@@ -223,7 +223,7 @@ async function renderRecurring(mount) {
 
 /* تسوية بنكية */
 async function renderBankRecon(mount) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = cairoToday();
   const monthStart = today.slice(0, 8) + "01";
   mount.innerHTML = `<div class="panel">
       <div class="panel-head"><h3>تسوية بنكية</h3><div class="spacer"></div>
@@ -256,7 +256,7 @@ async function renderBankRecon(mount) {
           <thead><tr><th><input type="checkbox" id="br-all"></th><th>التاريخ</th><th>البيان</th><th>داخل</th><th>خارج</th><th>الحالة</th></tr></thead>
           <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}" data-amt="${r.kind === "in" ? r.amount : -r.amount}">
             <td>${r.reconciled_at ? "" : `<input type="checkbox" data-pick value="${esc(r.id)}">`}</td>
-            <td>${esc(String(r.move_date).slice(0, 10))}</td>
+            <td>${esc(cairoDay(r.move_date))}</td>
             <td class="wrap">${esc(r.note || "—")}</td>
             <td>${r.kind === "in" ? money(r.amount) : ""}</td>
             <td>${r.kind === "out" ? money(r.amount) : ""}</td>

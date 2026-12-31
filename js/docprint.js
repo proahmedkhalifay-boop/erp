@@ -132,7 +132,7 @@ async function printSaleDoc(saleId) {
   const wh = (cacheGet("warehouses") || []).find(w => w.id === sale.warehouse_id);
   const body = docBody({
     title: "فاتورة مبيعات", cls: DOC_STYLE.sale.cls,
-    meta: [["رقم الفاتورة", sale.invoice_no], ["التاريخ", String(sale.sale_date || sale.created_at).slice(0, 10)],
+    meta: [["رقم الفاتورة", sale.invoice_no], ["التاريخ", cairoDay(sale.sale_date || sale.created_at)],
       ["العميل", cust ? cust.name : "عميل نقدي"], ["المخزن", wh ? wh.name : ""],
       ["طريقة الدفع", sale.payment_method === "credit" ? "آجل" : sale.payment_method === "card" ? "فيزا" : "كاش"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "الإضافة", "الإجمالي"],
@@ -168,7 +168,7 @@ async function printPurchaseDoc(purchaseId) {
   const wh = (cacheGet("warehouses") || []).find(w => w.id === p.warehouse_id);
   const body = docBody({
     title: "فاتورة مشتريات", cls: DOC_STYLE.purchase.cls,
-    meta: [["رقم الفاتورة", p.invoice_no], ["التاريخ", String(p.purchase_date || p.created_at).slice(0, 10)],
+    meta: [["رقم الفاتورة", p.invoice_no], ["التاريخ", cairoDay(p.purchase_date || p.created_at)],
       ["المورد", sup ? sup.name : "—"], ["المخزن", wh ? wh.name : ""],
       ["فاتورة المورد", p.supplier_invoice_no || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "خصم", "الإضافة", "الإجمالي"],
@@ -203,7 +203,7 @@ async function printReturnDoc(returnId) {
     : (cacheGet("suppliers") || []).find(s => s.id === r.party_id);
   const body = docBody({
     title: DOC_STYLE[kind].label, cls: DOC_STYLE[kind].cls,
-    meta: [["رقم المستند", r.return_no || r.id.slice(0, 8)], ["التاريخ", String(r.return_date || r.created_at).slice(0, 10)],
+    meta: [["رقم المستند", r.return_no || r.id.slice(0, 8)], ["التاريخ", cairoDay(r.return_date || r.created_at)],
       [r.kind === "sale" ? "العميل" : "المورد", party ? party.name : "—"],
       ["السبب", r.reason || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],
@@ -234,7 +234,7 @@ async function printTransferDoc(transferId) {
   const accName = id => (accs.find(a => a.id === id) || {}).name || "—";
   const body = docBody({
     title: cash ? "سند تحويل خزينة" : "تحويل مخزني", cls: DOC_STYLE.transfer.cls,
-    meta: [["رقم التحويل", t.transfer_no || t.id.slice(0, 8)], ["التاريخ", String(t.created_at || "").slice(0, 10)],
+    meta: [["رقم التحويل", t.transfer_no || t.id.slice(0, 8)], ["التاريخ", cairoDay(t.created_at)],
       cash ? ["من خزينة", accName(t.from_account_id)] : ["من مخزن", from ? from.name : "—"],
       cash ? ["إلى خزينة", accName(t.to_account_id)] : ["إلى مخزن", to ? to.name : "—"],
       ["استلم", t.received_by || "—"],
@@ -259,7 +259,7 @@ async function printPODoc(poId) {
   const sup = (cacheGet("suppliers") || []).find(s => s.id === po.supplier_id);
   const body = docBody({
     title: "أمر شراء", cls: DOC_STYLE.purchase_order.cls,
-    meta: [["رقم الأمر", po.po_no || po.id.slice(0, 8)], ["التاريخ", String(po.order_date || po.created_at || "").slice(0, 10)],
+    meta: [["رقم الأمر", po.po_no || po.id.slice(0, 8)], ["التاريخ", cairoDay(po.order_date || po.created_at)],
       ["المورد", sup ? sup.name : "—"], ["الحالة", po.status || "—"]],
     items: docItemsTable(["الصنف", "الكمية", "السعر", "الإجمالي"],
       lines.map(l => {
@@ -293,7 +293,7 @@ async function printVoucherDoc(voucherId) {
   const kind = v.kind === "receipt" ? "receipt" : "payment";
   const body = docBody({
     title: DOC_STYLE[kind].label, cls: DOC_STYLE[kind].cls,
-    meta: [["رقم السند", v.voucher_no], ["التاريخ", String(v.voucher_date || v.created_at).slice(0, 10)],
+    meta: [["رقم السند", v.voucher_no], ["التاريخ", cairoDay(v.voucher_date || v.created_at)],
       ["الخزينة / الحساب", acc ? acc.name : "—"], ["الجهة", partyName || "—"],
       ["طريقة الدفع", v.mode === "bank" ? "بنك" : "نقدي"]],
     amount: v.amount,
@@ -311,7 +311,7 @@ async function printJournalDoc(entryId) {
   const accounts = await rest("coa_accounts", {});
   const body = docBody({
     title: "قيد يومية", cls: DOC_STYLE.journal.cls,
-    meta: [["رقم القيد", e.entry_no], ["التاريخ", String(e.entry_date || "").slice(0, 10)],
+    meta: [["رقم القيد", e.entry_no], ["التاريخ", cairoDay(e.entry_date)],
       ["البيان", e.memo || "—"], ["المصدر", e.source || "—"]],
     items: docItemsTable(["الحساب", "مدين", "دائن", "بيان"],
       lines.map(l => {

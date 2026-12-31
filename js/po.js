@@ -83,7 +83,7 @@ function openPOCreate(mount, existing) {
           ${sups.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select></label>
         <label class="field"><span>المخزن</span><select id="po-wh">
           ${whs.map(w => `<option value="${esc(w.id)}" ${w.id === S.warehouseId ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
-        <label class="field"><span>تاريخ الأمر</span><input id="po-date" type="date" lang="ar-EG" value="${new Date().toISOString().slice(0, 10)}"></label>
+        <label class="field"><span>تاريخ الأمر</span><input id="po-date" type="date" lang="ar-EG" value="${today()}"></label>
       </div>
       <div class="grid2">
         <label class="field"><span>تاريخ متوقع للاستلام</span><input id="po-exp" type="date" lang="ar-EG"></label>

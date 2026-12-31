@@ -52,6 +52,12 @@ function fmtDT(v) {
   } catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
 }
 
+/* تاريخ النهاردة بتوقيت القاهرة — نسخة آمنة للنداء من جوه سكوب فيه متغير اسمه today */
+function cairoToday() {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+
 /* تاريخ اليوم بتوقيت القاهرة لأي timestamp جاي من السيرفر (UTC) */
 function cairoDay(v) {
   if (!v) return "";
