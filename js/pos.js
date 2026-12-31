@@ -1267,17 +1267,19 @@ async function closeShiftDialog() {
   const countedS = m.body.querySelector("#sh-counted-s");
   const paintDiff = (el, v) => {
     if (!el) return;
+    if (v == null) { el.textContent = "—"; el.style.color = ""; el.style.fontWeight = ""; return; }
     el.textContent = (v > 0 ? "+" : "") + money(v);
     el.style.color = v < 0 ? "#B91C1C" : (v > 0 ? "#1D4ED8" : "#0F766E");
     el.style.fontWeight = v ? "800" : "";
   };
   const upd = () => {
     if (blind) return;   // الأعمى: مفيش فرق ظاهر قبل التقفيل
+    const typed = String(counted.value).trim() !== "";
     const d = Math.round((Number(counted.value || 0) - expD) * 100) / 100;
     const sv = Math.round((Number(countedS.value || 0) - expS) * 100) / 100;
-    paintDiff(m.body.querySelector("#sh-diff-d"), d);
-    paintDiff(m.body.querySelector("#sh-diff-s"), sv);
-    paintDiff(m.body.querySelector("#sh-diff-t"), Math.round((d + sv) * 100) / 100);
+    paintDiff(m.body.querySelector("#sh-diff-d"), typed ? d : null);
+    paintDiff(m.body.querySelector("#sh-diff-s"), typed ? sv : null);
+    paintDiff(m.body.querySelector("#sh-diff-t"), typed ? Math.round((d + sv) * 100) / 100 : null);
   };
   counted.oninput = upd; countedS.oninput = upd; upd();
   m.foot.querySelector("[data-ok]").onclick = async () => {
