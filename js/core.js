@@ -52,6 +52,15 @@ function fmtDT(v) {
   } catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
 }
 
+/* تاريخ اليوم بتوقيت القاهرة لأي timestamp جاي من السيرفر (UTC) */
+function cairoDay(v) {
+  if (!v) return "";
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return String(v).slice(0, 10);
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d); }
+  catch (e) { return d.toISOString().slice(0, 10); }
+}
+
 function today() {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ }).format(new Date()); }
   catch (e) { return new Date().toISOString().slice(0, 10); }

@@ -567,12 +567,13 @@ html[data-theme="dark"] .pos-paybar{background:#0F1A16}
 /* ===== شريط التحديث: مساحة تحت عشان ما يغطّيش المحتوى (خصوصًا على الموبايل) ===== */
 body.upd-bar-open .page{padding-bottom:132px}
 body.upd-bar-open #app-footer{padding-bottom:110px}
-#update-bar{font-family:inherit}
+#update-bar{font-family:inherit;position:relative}
+#update-bar #upd-close{position:absolute;top:4px;inset-inline-end:6px;margin:0}
 #update-bar button{font-family:inherit;cursor:pointer}
 #update-bar #upd-now{background:linear-gradient(145deg,#0B3D2E,#137a58);color:#fff;border:0;font-weight:800}
 #update-bar #upd-now[disabled]{cursor:not-allowed}
 @media(max-width:600px){
   #update-bar{padding:10px 11px;font-size:12.5px;gap:6px}
-  #update-bar span[style*="min-width"]{min-width:140px}
+  #update-bar span[style*="min-width"]{min-width:140px;padding-inline-end:14px}
   body.upd-bar-open .page{padding-bottom:150px}
 }

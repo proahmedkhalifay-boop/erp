@@ -418,6 +418,9 @@ function route() {
   const key = raw.split("/")[0];
   const param = raw.split("/")[1] || null;
   const role = S.session.user.role;
+  // الشاشة دي مش من شاشات الدور ده؟ نرجّعه للوحة التحكم بدل رسالة خطأ
+  const navEntry = NAV.find(n => n.id === key);
+  if (navEntry && navEntry.roles && !navEntry.roles.includes(role)) { location.replace("#/dashboard"); return; }
   $("#sidebar").classList.remove("open");
   $("#nav").querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("active", a.dataset.id === key));
   const page = $("#page");
@@ -560,8 +563,8 @@ function renderDashboard(mount) {
   const bcs = cacheGet("item_barcodes");
   const noBarcode = items.filter(i => !bcs.some(b => b.item_id === i.id));
   const lowMin = items.filter(i => Number(i.min_qty || 0) > 0);
-  const today = new Date().toLocaleDateString("en-CA");
-  const todaysSales = cacheGet("sales").filter(x => x.status === "posted" && String(x.sale_date || "").slice(0, 10) === today);
+  const today = today();   // تاريخ القاهرة (نفس اللي التقارير بتستخدمه)
+  const todaysSales = cacheGet("sales").filter(x => x.status === "posted" && cairoDay(x.sale_date) === today);
   const todayTotal = todaysSales.reduce((a, x) => a + Number(x.total || 0), 0);
   const totalDue = cacheGet("sales").filter(x => x.status === "posted").reduce((a, x) => a + Number(x.due || 0), 0);
   const cashBalance = (cacheGet("cash_movements") || []).reduce((a, m) => a + (m.kind === "in" ? Number(m.amount) : -Number(m.amount)), 0);
