@@ -138,7 +138,7 @@ async function renderOwnerSettings(page) {
     const out = page.querySelector("#os-check-out");
     if (out) out.textContent = "بيفحص…";
     await checkUpdate(true);
-    if (out) out.textContent = UPD.bar ? "فيه تحديث جديد — ظهرلك الإشعار تحت" : "أنت على آخر نسخة ✅";
+    if (out) out.textContent = UPD.bar ? ("فيه تحديث جديد" + (UPD.remote ? " (" + UPD.remote + ")" : "") + " — ظهرلك الإشعار تحت") : ("أنت على آخر نسخة ✅ (" + (UPD.boot || "—") + ")");
   };
   page.querySelector("#os-save").onclick = async () => {
     const payload = {

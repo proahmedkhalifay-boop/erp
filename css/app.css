@@ -563,3 +563,16 @@ html[data-theme="dark"] .tot-line .tot-final{background:#16281F}
 .pos-paybar{position:sticky;bottom:0;margin-top:auto;background:var(--card,#fff);padding:8px 0 4px;z-index:6;box-shadow:0 -6px 12px rgba(0,0,0,.06)}
 html[data-theme="dark"] .pos-paybar{background:#0F1A16}
 @media(max-width:480px){.tot-line{font-size:12.5px}.tot-line .tot-final{font-size:13px}}
+
+/* ===== شريط التحديث: مساحة تحت عشان ما يغطّيش المحتوى (خصوصًا على الموبايل) ===== */
+body.upd-bar-open .page{padding-bottom:132px}
+body.upd-bar-open #app-footer{padding-bottom:110px}
+#update-bar{font-family:inherit}
+#update-bar button{font-family:inherit;cursor:pointer}
+#update-bar #upd-now{background:linear-gradient(145deg,#0B3D2E,#137a58);color:#fff;border:0;font-weight:800}
+#update-bar #upd-now[disabled]{cursor:not-allowed}
+@media(max-width:600px){
+  #update-bar{padding:10px 11px;font-size:12.5px;gap:6px}
+  #update-bar span[style*="min-width"]{min-width:140px}
+  body.upd-bar-open .page{padding-bottom:150px}
+}
